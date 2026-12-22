@@ -171,6 +171,17 @@ function stepForward() {
     }
     const entry = current.actions[cursor];
     let combat = null;
+    let movement = null;
+    if (entry.action === 'move') {
+        const mover = findReplayUnit(entry.unitId);
+        if (mover) {
+            movement = {
+                unit: snapshotUnit(mover),
+                from: { row: mover.row, col: mover.col },
+                to: { row: entry.row, col: entry.col }
+            };
+        }
+    }
     if (entry.action === 'attack') {
         const attacker = findReplayUnit(entry.unitId);
         const target = findReplayUnit(entry.targetId);
@@ -189,6 +200,9 @@ function stepForward() {
         return;
     }
     graphics.recentActions = applied.trace || [];
+    if (movement && graphics.playMoveAnimation) {
+        graphics.playMoveAnimation(movement.unit, movement.from, movement.to);
+    }
     if (combat) {
         graphics.playAttackAnimation(combat.attacker, combat.target, {
             attackerSnap: combat.attacker,

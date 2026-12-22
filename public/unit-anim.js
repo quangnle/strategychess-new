@@ -1,4 +1,4 @@
-/** Shared unit animation: idle loops, melee approach/attack/return, ranged projectiles. */
+/** Shared unit animation: focused idle, walk on move, melee/ranged combat. */
 
 import { UNIT_TYPES } from '/core-logic/definitions.js';
 import { fillTriangle } from './canvas-2d.js';
@@ -56,13 +56,6 @@ export function animationImagePaths() {
         }
     }
     return paths;
-}
-
-export function meleeStrikeCell(target, flipped = false) {
-    return {
-        row: target.row,
-        col: flipped ? target.col + 1 : target.col - 1
-    };
 }
 
 function dist(a, b) {
@@ -125,13 +118,25 @@ export class UnitAnimator {
         }
     }
 
-    playAttack(spec) {
-        if (!spec?.attacker || !spec?.target) return;
+    playMove(spec) {
+        if (!spec?.unit || !spec.from || !spec.to) return;
+        if (spec.from.row === spec.to.row && spec.from.col === spec.to.col) return;
+        const item = { kind: 'move', ...spec };
         if (this.seq) {
-            this.queue.push(spec);
+            this.queue.push(item);
             return;
         }
-        this._startAttack(spec);
+        this._startMove(item);
+    }
+
+    playAttack(spec) {
+        if (!spec?.attacker || !spec?.target) return;
+        const item = { kind: 'attack', ...spec };
+        if (this.seq) {
+            this.queue.push(item);
+            return;
+        }
+        this._startAttack(item);
     }
 
     poseFor(unitId) {
@@ -168,11 +173,14 @@ export class UnitAnimator {
         return Math.floor((this.now / IDLE_MS) + offset) % FRAME_COUNT;
     }
 
-    drawUnitSprite(ctx, unit, color, fallbackImg, x, y, size) {
+    drawUnitSprite(ctx, unit, color, fallbackImg, x, y, size, focused = false) {
         const pose = this.poseFor(unit.id);
-        const action = pose?.action || 'idle';
-        const frame = pose?.frame ?? this.idleFrame(unit);
-        const img = this.frameImage(unit, color, action, frame) || fallbackImg;
+        if (pose) {
+            const img = this.frameImage(unit, color, pose.action, pose.frame) || fallbackImg;
+            return drawSprite(ctx, img, x, y, size, size);
+        }
+        if (!focused) return false;
+        const img = this.frameImage(unit, color, 'idle', this.idleFrame(unit)) || fallbackImg;
         return drawSprite(ctx, img, x, y, size, size);
     }
 
@@ -213,28 +221,40 @@ export class UnitAnimator {
         ctx.restore();
     }
 
+    _startMove(spec) {
+        const cells = dist(spec.from, spec.to);
+        const duration = Math.max(MIN_MOVE_MS, cells * APPROACH_MS_PER_CELL);
+        const startedAt = this.now || performance.now();
+        this.seq = {
+            kind: 'move',
+            spec,
+            unit: { ...spec.unit },
+            from: { row: spec.from.row, col: spec.from.col },
+            to: { row: spec.to.row, col: spec.to.col },
+            startedAt,
+            endsAt: startedAt + duration,
+            poses: new Map()
+        };
+        this._syncPoses();
+    }
+
     _startAttack(spec) {
         const attacker = { ...spec.attacker };
         const target = { ...spec.target };
         const melee = spec.melee ?? isMeleeAttacker(attacker);
         const home = { row: attacker.row, col: attacker.col };
-        const strike = melee ? meleeStrikeCell(target, this.layout.flipped) : home;
-        const approachMs = melee ? Math.max(MIN_MOVE_MS, dist(home, strike) * APPROACH_MS_PER_CELL) : 0;
         const attackMs = FRAME_COUNT * ATTACK_MS;
         const impactHold = melee ? 0 : Math.max(
             MIN_PROJECTILE_MS,
             dist(home, target) * PROJECTILE_MS_PER_CELL
         );
         const hitMs = (spec.killed ? FRAME_COUNT * DEATH_MS : FRAME_COUNT * HIT_MS);
-        const returnMs = melee ? Math.max(MIN_MOVE_MS, dist(strike, home) * APPROACH_MS_PER_CELL) : 80;
         const startedAt = this.now || performance.now();
-        const approachEnd = startedAt + approachMs;
-        const attackEnd = approachEnd + attackMs;
-        const projectileStart = melee ? attackEnd : approachEnd + ATTACK_MS;
-        const impactAt = melee ? approachEnd + ATTACK_MS * 2 : projectileStart + impactHold;
+        const attackEnd = startedAt + attackMs;
+        const projectileStart = melee ? attackEnd : startedAt + ATTACK_MS;
+        const impactAt = melee ? startedAt + ATTACK_MS * 2 : projectileStart + impactHold;
         const hitEnd = impactAt + hitMs;
-        const returnStart = Math.max(attackEnd, hitEnd);
-        const endsAt = returnStart + returnMs;
+        const endsAt = Math.max(attackEnd, hitEnd);
 
         const seq = {
             spec,
@@ -242,14 +262,11 @@ export class UnitAnimator {
             target,
             melee,
             home,
-            strike,
             startedAt,
-            approachEnd,
             attackEnd,
             projectileStart,
             impactAt,
             hitEnd,
-            returnStart,
             endsAt,
             poses: new Map(),
             projectile: null,
@@ -262,11 +279,15 @@ export class UnitAnimator {
     _syncPoses() {
         const seq = this.seq;
         if (!seq) return;
+        if (seq.kind === 'move') {
+            this._syncMovePoses();
+            return;
+        }
         const now = this.now || performance.now();
         const poses = new Map();
         const attackerPose = {
-            action: 'idle',
-            frame: this.idleFrame(seq.attacker),
+            action: 'attack',
+            frame: frameIndex(now - seq.startedAt, ATTACK_MS),
             row: seq.home.row,
             col: seq.home.col,
             hp: seq.attacker.hp
@@ -279,28 +300,8 @@ export class UnitAnimator {
             hp: seq.target.hp
         };
 
-        if (seq.melee && now < seq.approachEnd) {
-            const t = clamp01((now - seq.startedAt) / Math.max(1, seq.approachEnd - seq.startedAt));
-            attackerPose.action = 'walk';
-            attackerPose.frame = Math.floor(now / WALK_MS) % FRAME_COUNT;
-            attackerPose.row = lerp(seq.home.row, seq.strike.row, t);
-            attackerPose.col = lerp(seq.home.col, seq.strike.col, t);
-        } else if (now < seq.attackEnd) {
-            attackerPose.action = 'attack';
-            attackerPose.frame = frameIndex(now - seq.approachEnd, ATTACK_MS);
-            attackerPose.row = seq.strike.row;
-            attackerPose.col = seq.strike.col;
-        } else if (seq.melee && now < seq.returnStart) {
-            attackerPose.action = 'idle';
-            attackerPose.frame = this.idleFrame(seq.attacker);
-            attackerPose.row = seq.strike.row;
-            attackerPose.col = seq.strike.col;
-        } else if (seq.melee && now < seq.endsAt) {
-            const t = clamp01((now - seq.returnStart) / Math.max(1, seq.endsAt - seq.returnStart));
-            attackerPose.action = 'walk';
-            attackerPose.frame = Math.floor(now / WALK_MS) % FRAME_COUNT;
-            attackerPose.row = lerp(seq.strike.row, seq.home.row, t);
-            attackerPose.col = lerp(seq.strike.col, seq.home.col, t);
+        if (now < seq.attackEnd) {
+            poses.set(seq.attacker.id, attackerPose);
         }
 
         if (!seq.melee && now >= seq.projectileStart && now < seq.impactAt) {
@@ -332,8 +333,9 @@ export class UnitAnimator {
             }
         }
 
-        poses.set(seq.attacker.id, attackerPose);
-        poses.set(seq.target.id, targetPose);
+        if (now >= seq.impactAt) {
+            poses.set(seq.target.id, targetPose);
+        }
         seq.poses = poses;
 
         if (seq.spec.killed && now >= seq.impactAt) {
@@ -346,14 +348,30 @@ export class UnitAnimator {
         }
     }
 
+    _syncMovePoses() {
+        const seq = this.seq;
+        if (!seq) return;
+        const now = this.now || performance.now();
+        const t = clamp01((now - seq.startedAt) / Math.max(1, seq.endsAt - seq.startedAt));
+        seq.poses = new Map([[seq.unit.id, {
+            action: 'walk',
+            frame: Math.floor(now / WALK_MS) % FRAME_COUNT,
+            row: lerp(seq.from.row, seq.to.row, t),
+            col: lerp(seq.from.col, seq.to.col, t),
+            hp: seq.unit.hp
+        }]]);
+    }
+
     _finishSequence() {
         const seq = this.seq;
         this.seq = null;
-        if (seq?.spec?.killed) {
+        if (seq?.kind !== 'move' && seq?.spec?.killed) {
             this.ghosts.delete(seq.target.id);
         }
         const next = this.queue.shift();
-        if (next) this._startAttack(next);
+        if (!next) return;
+        if (next.kind === 'move') this._startMove(next);
+        else this._startAttack(next);
     }
 
     update() {

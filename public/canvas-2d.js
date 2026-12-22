@@ -1,5 +1,15 @@
 /** Canvas 2D host: HiDPI sizing, pointer coords in CSS pixels, image load, rAF loop. */
 
+const ACTION_ARROW_FADE_MS = 3000;
+const ACTION_ARROW_END_OPACITY = 0.1;
+
+/** Fade action arrows from full opacity to 10% over 3 seconds, then hold. */
+export function actionArrowOpacity(shownAt, now = performance.now()) {
+    if (shownAt == null) return 1;
+    const t = Math.max(0, Math.min(1, (now - shownAt) / ACTION_ARROW_FADE_MS));
+    return 1 - t * (1 - ACTION_ARROW_END_OPACITY);
+}
+
 export function rgba(...args) {
     if (args.length === 1 && typeof args[0] === 'string') return args[0];
     if (args.length === 1) {

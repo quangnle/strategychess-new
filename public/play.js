@@ -227,6 +227,9 @@ function initializeGame(matchId) {
                 // This ensures every new action gets fresh arrow visualization
                 battleGraphics.clearActionArrows();
                 battleGraphics.addActionVisualization(data.actionDetails);
+                if ((data.actionDetails.type === 'move_unit' || data.actionDetails.type === 'move') && battleGraphics.captureMoveAnimation) {
+                    battleGraphics.captureMoveAnimation(data.actionDetails);
+                }
                 if (data.actionDetails.type === 'attack' && battleGraphics.captureAttackAnimation) {
                     battleGraphics.captureAttackAnimation(data.actionDetails);
                 }
@@ -238,6 +241,7 @@ function initializeGame(matchId) {
             }
             
             battleGraphics.updateGameState(data.gameState);
+            if (battleGraphics.playPendingMoveAnimation) battleGraphics.playPendingMoveAnimation();
             if (battleGraphics.playPendingAttackAnimation) battleGraphics.playPendingAttackAnimation();
             
             // Update skip turn button after game state changes

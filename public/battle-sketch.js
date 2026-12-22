@@ -4,7 +4,7 @@ import MatchInfo from '/core-logic/match-info.js';
 import GameLogic from '/core-logic/game-logic.js';
 import Processor from '/ai-processor/processor.js';
 import { AIDriver, AI_MODE } from './ai-driver.js';
-import { mountCanvas, loadImages, drawImage, rgba, fillTriangle, strokeCircle, drawHpHearts, drawActedMarker, unitHasActed } from './canvas-2d.js';
+import { mountCanvas, loadImages, drawImage, rgba, fillTriangle, strokeCircle, drawHpHearts, drawActedMarker, unitHasActed, actionArrowOpacity } from './canvas-2d.js';
 import { UnitAnimator, animationImagePaths, snapshotUnit, isMeleeAttacker } from './unit-anim.js';
 
 class BattleGraphics {
@@ -30,7 +30,7 @@ class BattleGraphics {
                 this.recentActions = trace;
                 this._playCombatFromTrace(trace);
             },
-            shouldHoldAdvance: (plan) => plan?.action?.type === 'attack',
+            shouldHoldAdvance: (plan) => !!plan?.dest || plan?.action?.type === 'attack',
             onLoggedActions: (entries) => this._logReplay(entries),
             onUpdate: (driver) => {
                 if (aiOptions.onUpdate) aiOptions.onUpdate(driver);
@@ -188,6 +188,15 @@ class BattleGraphics {
         return this.gameLogic._getAllUnits().find(unit => unit.id === unitId) || null;
     }
 
+    playMoveAnimation(unit, from, to) {
+        if (!unit || !from || !to) return;
+        this.animator.playMove({
+            unit: snapshotUnit(unit),
+            from: { row: from.row, col: from.col },
+            to: { row: to.row, col: to.col }
+        });
+    }
+
     playAttackAnimation(attacker, target, extras = {}) {
         if (!attacker || !target) return;
         const attackerSnap = extras.attackerSnap || snapshotUnit(attacker);
@@ -208,22 +217,33 @@ class BattleGraphics {
     }
 
     _playCombatFromTrace(trace) {
+        const move = (trace || []).find(action => action.type === 'move');
         const attack = (trace || []).find(action => action.type === 'attack');
-        if (!attack) return;
-        const attacker = this.gameLogic.currentTurnUnit ||
-            this._findUnitById(attack.unitId) ||
-            this.gameLogic._getUnitByPosition(attack.from.row, attack.from.col);
-        const target = this._findUnitById(attack.targetId) ||
-            this.gameLogic._getAllUnits().find(unit =>
-                unit.row === attack.to.row && unit.col === attack.to.col
-            );
-        if (!attacker || !target) return;
-        this.playAttackAnimation(attacker, target, {
-            targetHpBefore: target.hp + 1,
-            targetHpAfter: target.hp,
-            killed: target.hp <= 0
-        });
-        this._pendingAdvance = this.gameLogic.isGameEnd() === 0;
+        if (move) {
+            const mover = this.gameLogic.currentTurnUnit ||
+                this._findUnitById(move.unitId) ||
+                this.gameLogic._getUnitByPosition(move.to.row, move.to.col);
+            if (mover) this.playMoveAnimation(mover, move.from, move.to);
+        }
+        if (attack) {
+            const attacker = this.gameLogic.currentTurnUnit ||
+                this._findUnitById(attack.unitId) ||
+                this.gameLogic._getUnitByPosition(attack.from.row, attack.from.col);
+            const target = this._findUnitById(attack.targetId) ||
+                this.gameLogic._getAllUnits().find(unit =>
+                    unit.row === attack.to.row && unit.col === attack.to.col
+                );
+            if (attacker && target) {
+                this.playAttackAnimation(attacker, target, {
+                    targetHpBefore: target.hp + 1,
+                    targetHpAfter: target.hp,
+                    killed: target.hp <= 0
+                });
+            }
+        }
+        if ((move || attack) && this.gameLogic.isGameEnd() === 0) {
+            this._pendingAdvance = true;
+        }
     }
 
     _finishCombatIfNeeded() {
@@ -333,7 +353,8 @@ class BattleGraphics {
         const imgSize = this.cellSize * 0.8;
         const imgX = x + (this.cellSize - imgSize) / 2;
         const imgY = y + (this.cellSize - imgSize) / 2;
-        const drawn = this.animator.drawUnitSprite(ctx, unit, color, this.images[imageKey], imgX, imgY, imgSize);
+        const focused = this.gameLogic.currentTurnUnit && this.gameLogic.currentTurnUnit.id === unit.id;
+        const drawn = this.animator.drawUnitSprite(ctx, unit, color, this.images[imageKey], imgX, imgY, imgSize, focused);
         if (!drawn && this.images[imageKey]) {
             drawImage(ctx, this.images[imageKey], imgX, imgY, imgSize, imgSize);
         }
@@ -446,22 +467,27 @@ class BattleGraphics {
         }
     }
 
+    _arrowFadeAlpha(action, startAlpha) {
+        if (action.shownAt == null) action.shownAt = performance.now();
+        return startAlpha * actionArrowOpacity(action.shownAt);
+    }
+
     drawRecentActions() {
         this.recentActions.forEach(action => {
             switch (action.type) {
                 case 'move':
-                    this.drawArrowIndicator(action.from, action.to, rgba(0, 255, 0, 220));
+                    this.drawArrowIndicator(action.from, action.to, rgba(0, 255, 0, this._arrowFadeAlpha(action, 220)));
                     break;
                 case 'attack':
                     if (!this.animator.isBusy()) {
-                        this.drawArrowIndicator(action.from, action.to, rgba(255, 0, 0, 230));
+                        this.drawArrowIndicator(action.from, action.to, rgba(255, 0, 0, this._arrowFadeAlpha(action, 230)));
                     }
                     break;
                 case 'heal':
-                    this.drawArrowIndicator(action.from, action.to, rgba(0, 0, 255, 220));
+                    this.drawArrowIndicator(action.from, action.to, rgba(0, 0, 255, this._arrowFadeAlpha(action, 220)));
                     break;
                 case 'sacrifice':
-                    this.drawArrowIndicator(action.from, action.to, rgba(255, 255, 0, 230));
+                    this.drawArrowIndicator(action.from, action.to, rgba(255, 255, 0, this._arrowFadeAlpha(action, 230)));
                     break;
                 case 'stay':
                 case 'pass':
@@ -570,6 +596,7 @@ class BattleGraphics {
                 this.recentActions = [];
                 this.recentActions.push({ type: 'move', from: oldCell, to: { row, col } });
                 this._logReplay([{ action: 'move', unitId: currentUnit.id, row, col }]);
+                this.playMoveAnimation(currentUnit, oldCell, { row, col });
 
                 const canAttack = this.gameLogic.getAttackableTargets(currentUnit).length > 0;
                 const canHeal = this.gameLogic.getHealableTargets(currentUnit).length > 0;
@@ -577,7 +604,7 @@ class BattleGraphics {
 
                 if (!canAttack && !canHeal && !canSacrifice) {
                     console.log('No valid action for current unit, switching to next turn');
-                    this.gameLogic.newTurn();
+                    this._pendingAdvance = true;
                 }
             }
         }

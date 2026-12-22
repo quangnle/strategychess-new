@@ -2,7 +2,7 @@
 import { BOARD_COLS, BOARD_ROWS, UNIT_TYPES } from '/core-logic/definitions.js';
 import { t } from './i18n.js';
 import GameLogic from '/core-logic/game-logic.js';
-import { mountCanvas, loadImages, drawImage, rgba, fillTriangle, drawHpHearts, drawActedMarker, unitHasActed } from './canvas-2d.js';
+import { mountCanvas, loadImages, drawImage, rgba, fillTriangle, drawHpHearts, drawActedMarker, unitHasActed, actionArrowOpacity } from './canvas-2d.js';
 import { UnitAnimator, animationImagePaths, snapshotUnit, isMeleeAttacker } from './unit-anim.js';
 
 class BattleGraphicsMultiplayer {
@@ -641,6 +641,28 @@ class BattleGraphicsMultiplayer {
         return unit.teamId === this.playerTeam ? 'blue' : 'red';
     }
 
+    captureMoveAnimation(actionDetails) {
+        if (!this.gameLogic || !actionDetails) return;
+        if (actionDetails.type !== 'move_unit' && actionDetails.type !== 'move') return;
+        const arrow = actionDetails.arrowData && actionDetails.arrowData[0];
+        const unitId = actionDetails.unit?.id;
+        if (!unitId || !arrow?.from || !arrow?.to) return;
+        const allUnits = [...this.gameLogic.matchInfo.team1.units, ...this.gameLogic.matchInfo.team2.units];
+        const live = allUnits.find(unit => unit.id === unitId);
+        this._pendingMoveAnim = {
+            unit: snapshotUnit(live || actionDetails.unit),
+            from: { row: arrow.from.row, col: arrow.from.col },
+            to: { row: arrow.to.row, col: arrow.to.col }
+        };
+    }
+
+    playPendingMoveAnimation() {
+        const pending = this._pendingMoveAnim;
+        this._pendingMoveAnim = null;
+        if (!pending) return;
+        this.animator.playMove(pending);
+    }
+
     captureAttackAnimation(actionDetails) {
         if (!this.gameLogic || !actionDetails || actionDetails.type !== 'attack') return;
         const attackerId = actionDetails.unit?.id;
@@ -880,8 +902,10 @@ class BattleGraphicsMultiplayer {
         const explosionCenters = new Set();
         
         this.currentTurnActionArrows.forEach((arrow, index) => {
+            if (arrow.shownAt == null) arrow.shownAt = performance.now();
+            const opacity = actionArrowOpacity(arrow.shownAt);
             // ✅ Draw basic arrow
-            this.drawArrow(arrow.from, arrow.to, arrow.color, arrow.style, arrow.width);
+            this.drawArrow(arrow.from, arrow.to, arrow.color, arrow.style, arrow.width, opacity);
             
             // ✅ Add death effects if applicable
             if (arrow.metadata && this.shouldShowDeathEffect(arrow.metadata.style)) {
@@ -934,7 +958,7 @@ class BattleGraphicsMultiplayer {
         ctx.fillText('☠️', centerX, centerY + 5);
     }
 
-    drawArrow(from, to, color, style = 'solid', width = 8) {
+    drawArrow(from, to, color, style = 'solid', width = 8, opacity = 1) {
         if (!from || !to) {
             console.warn('❌ drawArrow: Invalid from/to positions:', { from, to });
             return;
@@ -959,7 +983,7 @@ class BattleGraphicsMultiplayer {
         if (x1 === x2 && y1 === y2) return;
         
         const ctx = this.ctx;
-        ctx.strokeStyle = rgba(color[0], color[1], color[2], 210);
+        ctx.strokeStyle = rgba(color[0], color[1], color[2], 210 * opacity);
         ctx.lineWidth = width;
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
@@ -974,7 +998,7 @@ class BattleGraphicsMultiplayer {
         }
         
         // Draw arrowhead
-        this.drawArrowHead(x1, y1, x2, y2, color, width);
+        this.drawArrowHead(x1, y1, x2, y2, color, width, opacity);
     }
 
     drawDashedLine(x1, y1, x2, y2, dashLength, gapLength) {
@@ -999,7 +1023,7 @@ class BattleGraphicsMultiplayer {
         }
     }
 
-    drawArrowHead(x1, y1, x2, y2, color, width) {
+    drawArrowHead(x1, y1, x2, y2, color, width, opacity = 1) {
         const angle = Math.atan2(y2 - y1, x2 - x1);
         const arrowSize = Math.max(18, width * 2.6);
         
@@ -1010,7 +1034,7 @@ class BattleGraphicsMultiplayer {
         const y4 = y2 - arrowSize * Math.sin(angle + Math.PI / 6);
         
         const ctx = this.ctx;
-        ctx.fillStyle = rgba(color[0], color[1], color[2], 235);
+        ctx.fillStyle = rgba(color[0], color[1], color[2], 235 * opacity);
         fillTriangle(ctx, x2, y2, x3, y3, x4, y4);
     }
 
@@ -1065,7 +1089,8 @@ class BattleGraphicsMultiplayer {
         const imgSize = Math.min(this.cellWidth, this.cellHeight) * 0.8;
         const imgX = x + (this.cellWidth - imgSize) / 2;
         const imgY = y + (this.cellHeight - imgSize) / 2;
-        const drawn = this.animator.drawUnitSprite(ctx, unit, unitColor, this.images[imageKey], imgX, imgY, imgSize);
+        const focused = this.selectedUnit && this.selectedUnit.id === unit.id;
+        const drawn = this.animator.drawUnitSprite(ctx, unit, unitColor, this.images[imageKey], imgX, imgY, imgSize, focused);
         if (!drawn && this.images[imageKey]) {
             drawImage(ctx, this.images[imageKey], imgX, imgY, imgSize, imgSize);
         }
