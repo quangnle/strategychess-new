@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { RULES_VERSION } from '../core-logic/definitions.js';
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -233,6 +234,9 @@ export function upsertAiReplay(body) {
 
     const record = {
         version: 1,
+        rulesVersion: Number.isInteger(body.rulesVersion) && body.rulesVersion >= 1 && body.rulesVersion <= RULES_VERSION
+            ? body.rulesVersion
+            : 1,
         matchId: body.matchId,
         source: 'ai',
         createdAt: existing?.createdAt || validTime(body.createdAt) || new Date().toISOString(),

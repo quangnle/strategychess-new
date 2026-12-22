@@ -395,5 +395,62 @@ console.log('\n=== Movement point quyết định lượt ===');
         gl2.currentTurnTeamId === gl2.priorityTeamId);
 }
 
+console.log('\n=== Rào chắn của hai Tanker ===');
+{
+    const units = ['Tanker', 'Tanker', 'Tanker', 'Ranger', 'Assassin'];
+    const setup = (redHero = 'Taki') => {
+        const gl = scenario('Trezdin', redHero, units);
+        const [t1, t2, t3] = gl.matchInfo.team1.units.filter(u => u.name === 'Tanker');
+        const foe = find(gl, 'team2', 'Assassin'), hero = gl.matchInfo.team2.units[0], ally = find(gl, 'team1', 'Assassin');
+        isolate(gl, []);
+        place(t1, 5, 4); place(t2, 5, 6);
+        return { gl, t1, t2, t3, foe, hero, ally };
+    };
+    const cells = (gl) => gl.getBarrierCells('blue').map(c => `${c.row},${c.col}`).sort().join(' ');
+    const reaches = (gl, u, r, c) => gl.getReachableCells(u).some(x => x.row === r && x.col === c);
+
+    let s = setup();
+    check('cùng hàng, cách 2: ô giữa là rào', cells(s.gl) === '5,5');
+    place(s.foe, 4, 5);
+    check('địch không vào được ô rào', !reaches(s.gl, s.foe, 5, 5));
+    check('địch đi vòng thì vẫn qua được', !reaches(s.gl, s.foe, 6, 5) && reaches(s.gl, s.foe, 4, 7));
+    giveTurn(s.gl, s.foe);
+    check('makeMove từ chối bước vào ô rào', s.gl.makeMove(s.foe, 5, 5) === false && s.foe.row === 4);
+    place(s.foe, -50, -50); place(s.ally, 4, 5);
+    check('quân cùng phe đi qua được', reaches(s.gl, s.ally, 5, 5) && reaches(s.gl, s.ally, 6, 5));
+
+    s = setup();
+    place(s.t2, 5, 7);
+    check('cách 3 thì không có rào', cells(s.gl) === '');
+    place(s.t2, 6, 5);
+    check('đứng chéo thì không có rào', cells(s.gl) === '');
+    place(s.t2, 7, 4);
+    check('cùng cột cũng tạo rào', cells(s.gl) === '6,4');
+    place(s.foe, 6, 4);
+    check('ô giữa có quân đứng thì không có rào', cells(s.gl) === '');
+
+    s = setup();
+    s.t2.hp = 0;
+    check('một Tanker chết là mất rào', cells(s.gl) === '');
+    s = setup();
+    place(s.t3, 5, 8);
+    check('ba Tanker thẳng hàng tạo hai ô rào', cells(s.gl) === '5,5 5,7');
+
+    s = setup('Nizza');
+    place(s.hero, 4, 5);
+    check('Nizza bay qua rào nhưng không đáp xuống', reaches(s.gl, s.hero, 6, 5) && !reaches(s.gl, s.hero, 5, 5));
+
+    s = setup();
+    const ranger = s.gl.matchInfo.team2.units.find(u => u.name === 'Ranger');
+    const target = find(s.gl, 'team1', 'Ranger');
+    place(ranger, 3, 5); place(target, 6, 5);
+    giveTurn(s.gl, ranger);
+    check('rào không chặn đòn đánh xa', s.gl.getAttackableTargets(ranger).includes(target));
+
+    s = setup();
+    s.gl.barriersEnabled = false;
+    check('replay cũ: tắt được rào', cells(s.gl) === '' );
+}
+
 console.log(`\n${pass} đạt, ${fail} hỏng\n`);
 if (fail > 0) process.exitCode = 1;

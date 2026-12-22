@@ -7,10 +7,10 @@
 //
 // Quy ước:
 //  - speed lưu dạng nhân 2 (speedX2) để 2.5 / 3.5 / 5.5 thành số nguyên.
-//    Phần lẻ .5 không tạo thêm bước đi, nó chỉ dùng để phá hòa movement point.
+//    Quân đi bộ làm tròn LÊN (2.5 đi được 3 bước), Wind Walk làm tròn xuống: xem steps().
 //  - quân chết đặt row = col = -1, mọi phép tính đều phải lọc hp > 0 trước.
 
-import { BOARD_COLS, BOARD_ROWS, UNIT_TYPES } from '../../core-logic/definitions.js';
+import { BOARD_COLS, BOARD_ROWS, BARRIER_DISTANCE, UNIT_TYPES } from '../../core-logic/definitions.js';
 
 export const N_CELLS = BOARD_ROWS * BOARD_COLS;
 
@@ -22,6 +22,7 @@ export const AB_BERSERK = 1 << 3;
 export const AB_HEAL = 1 << 4;
 export const AB_SUICIDE = 1 << 5;
 export const AB_WIND_WALK = 1 << 6;
+export const AB_BARRIER = 1 << 7;
 
 // bitmask effects
 export const EF_ADJACENT_PENALTY = 1 << 0;
@@ -36,7 +37,8 @@ const ABILITY_BITS = {
     'berserk': AB_BERSERK,
     'heal': AB_HEAL,
     'suicide': AB_SUICIDE,
-    'wind walk': AB_WIND_WALK
+    'wind walk': AB_WIND_WALK,
+    'barrier': AB_BARRIER
 };
 
 const EFFECT_BITS = {
@@ -63,6 +65,7 @@ export const TEAM2_WIN = 2;
 export const DRAW = 3;
 
 export const MAX_ROUNDS = 20;
+const BARRIER_MARK = 99; // đánh dấu tạm ô rào trong occ khi tính đường đi
 const DASH_CAP_X2 = 9; // trần 4.5 khi có DASH, khớp _getCurrentSpeed
 
 // ---------------------------------------------------------------- mã hoá move
@@ -199,6 +202,7 @@ export class SearchState {
         this._bfsQueue = new Int16Array(N_CELLS);
         this._bfsStamp = new Int32Array(N_CELLS);
         this._bfsEpoch = 0;
+        this._barrierBuf = [];
     }
 
     // ------------------------------------------------------------ truy vấn cơ bản
@@ -211,10 +215,33 @@ export class SearchState {
         return s;
     }
 
+    // Số ô đi được trong một lượt, khớp hai nhánh của GameLogic: BFS mở rộng khi
+    // d < speed nên làm tròn lên, Wind Walk nhận ô khi dist <= speed nên làm tròn xuống.
+    steps(i) {
+        const s = this.currentSpeedX2(i);
+        return (this.abilities[i] & AB_WIND_WALK) ? s >> 1 : (s + 1) >> 1;
+    }
+
     manhattan(r1, c1, r2, c2) { return Math.abs(r1 - r2) + Math.abs(c1 - c2); }
 
     distUnits(a, b) {
         return Math.abs(this.row[a] - this.row[b]) + Math.abs(this.col[a] - this.col[b]);
+    }
+
+    // Ô rào chắn của phe team, khớp GameLogic.getBarrierCells.
+    barrierCells(team, out = []) {
+        out.length = 0;
+        for (let i = 0; i < this.n; i++) {
+            if (this.team[i] !== team || this.hp[i] <= 0 || !(this.abilities[i] & AB_BARRIER)) continue;
+            for (let j = i + 1; j < this.n; j++) {
+                if (this.team[j] !== team || this.hp[j] <= 0 || !(this.abilities[j] & AB_BARRIER)) continue;
+                if (this.row[i] !== this.row[j] && this.col[i] !== this.col[j]) continue;
+                if (this.distUnits(i, j) !== BARRIER_DISTANCE) continue;
+                const cell = ((this.row[i] + this.row[j]) >> 1) * BOARD_COLS + ((this.col[i] + this.col[j]) >> 1);
+                if (this.occ[cell] === -1) out.push(cell);
+            }
+        }
+        return out;
     }
 
     // Ô mà unit i có thể đi tới. Trả về mảng chỉ số ô (không gồm ô đang đứng).
@@ -222,12 +249,21 @@ export class SearchState {
         out.length = 0;
         if (!this.alive(i) || this.isBase[i]) return out;
 
+        const walls = this.barrierCells(this.team[i] ^ 1, this._barrierBuf);
+        for (let k = 0; k < walls.length; k++) this.occ[walls[k]] = BARRIER_MARK;
+        this._reachableOnOcc(i, out);
+        for (let k = 0; k < walls.length; k++) this.occ[walls[k]] = -1;
+        return out;
+    }
+
+    _reachableOnOcc(i, out) {
+
         const rangeX2 = this.currentSpeedX2(i);
         if (rangeX2 <= 0) return out;
 
         if (this.abilities[i] & AB_WIND_WALK) {
             // xuyên vật cản: mọi ô trống trong bán kính Manhattan
-            const steps = rangeX2 >> 1;
+            const steps = this.steps(i);
             const r0 = this.row[i], c0 = this.col[i];
             for (let r = Math.max(0, r0 - steps); r <= Math.min(BOARD_ROWS - 1, r0 + steps); r++) {
                 const budget = steps - Math.abs(r - r0);
@@ -239,7 +275,7 @@ export class SearchState {
             return out;
         }
 
-        const steps = rangeX2 >> 1;
+        const steps = this.steps(i);
         const epoch = ++this._bfsEpoch;
         const stamp = this._bfsStamp, dist = this._bfsDist, queue = this._bfsQueue;
 

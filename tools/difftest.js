@@ -205,6 +205,20 @@ function snapshotOf(ss) {
     };
 }
 
+// Hai bên phải cho cùng tập ô đi được, kể cả khi có rào chắn.
+let barrierTurns = 0;
+function checkReach(gl, ss) {
+    const all = gl._getAllUnits();
+    if (gl.getBarrierCells('blue').length || gl.getBarrierCells('red').length) barrierTurns++;
+    for (let i = 0; i < ss.n; i++) {
+        if (ss.hp[i] <= 0 || ss.isBase[i] || (ss.effects[i] & 2)) continue;
+        const a = [...ss.reachableCells(i)].sort((x, y) => x - y).join();
+        const b = gl.getReachableCells(all.find(u => u.id === ss.unitIds[i]))
+            .map(c => c.row * BOARD_COLS + c.col).sort((x, y) => x - y).join();
+        if (a !== b) throw new Error(`Ô đi được của ${ss.unitIds[i]} lệch:\n  SearchState ${a}\n  GameLogic   ${b}`);
+    }
+}
+
 function runOne(seed) {
     const rng = mulberry32(seed);
     const matchInfo = MatchInfo.createNewMatch(1, 'diff',
@@ -217,6 +231,7 @@ function runOne(seed) {
 
     let turns = 0;
     while (ss.gameResult() === ONGOING && turns < 400) {
+        checkReach(gl, ss);
         const move = randomMove(ss, rng);
         if (!move && move !== 0) break;
 
@@ -241,4 +256,4 @@ for (let s = 1; s <= games; s++) {
         process.exit(1);
     }
 }
-console.log(`difftest OK: ${games} ván, ${totalTurns} lượt, SearchState khớp GameLogic từng trường một.`);
+console.log(`difftest OK: ${games} ván, ${totalTurns} lượt, SearchState khớp GameLogic từng trường một (${barrierTurns} lượt có rào chắn).`);

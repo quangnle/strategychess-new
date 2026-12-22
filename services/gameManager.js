@@ -2,6 +2,7 @@ import MatchInfo from '../core-logic/match-info.js';
 import GameLogic from '../core-logic/game-logic.js';
 import { applyLoggedAction, isLoggedAction, toReplayEntry } from '../core-logic/replay-actions.js';
 import { saveReplay } from './replayStore.js';
+import { RULES_VERSION } from '../core-logic/definitions.js';
 
 // Mỗi game instance quản lý 1 trận đấu
 class GameInstance {
@@ -548,6 +549,7 @@ class GameInstance {
     _initReplay(blueTeamData, redTeamData) {
         this.replay = {
             version: 1,
+            rulesVersion: RULES_VERSION,
             matchId: String(this.matchId),
             source: 'pvp',
             createdAt: this.createdAt.toISOString(),

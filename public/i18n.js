@@ -66,6 +66,8 @@ const STRINGS = {
         'ai.skill.suicide': 'Suicide: còn 1 HP có thể tự sát; mọi quân/Base trong 8 ô quanh mất 1 HP.',
         'ai.skill.heal': 'Heal: +1 HP đồng đội hoặc Base nhà trong tầm phép 5 (kể cả bản thân).',
         'ai.skill.sacrifice': 'Sacrifice: tự −1 HP để hồi +1 cho đồng đội/Base sát 4 hướng.',
+        'ai.skill.barrier': 'Rào chắn: hai Tanker cùng hàng hoặc cột, cách nhau đúng 1 ô trống, chặn địch đi vào ô đó.',
+        'battle.barrierBlocked': 'Ô này bị rào chắn của hai Tanker địch chặn, phải đi vòng.',
         'ai.skill.trarex': 'Bắn xa, không dính Adjacent Penalty.',
         'ai.skillName.berserk': 'Berserk',
         'ai.skillName.lock': 'Lock',
@@ -74,6 +76,7 @@ const STRINGS = {
         'ai.skillName.suicide': 'Suicide',
         'ai.skillName.heal': 'Heal',
         'ai.skillName.sacrifice': 'Sacrifice',
+        'ai.skillName.barrier': 'Rào chắn',
         'ai.skillName.trarex': 'Không Adj. Penalty',
         'ai.maxUnits': 'Chỉ được chọn {n} quân thường!',
         'ai.loadingHeroes': 'Đang tải hero...',
@@ -362,6 +365,8 @@ const STRINGS = {
         'ai.skill.suicide': 'Suicide: at 1 HP, Nizza dies and every unit/Base in the 8 nearby squares loses 1 HP.',
         'ai.skill.heal': 'Heal: +1 HP to an ally or your Base within magic range 5 (including self).',
         'ai.skill.sacrifice': 'Sacrifice: lose 1 HP to heal +1 an orthogonally adjacent ally/Base.',
+        'ai.skill.barrier': 'Barrier: two Tankers in the same row or column with exactly 1 empty square between them close that square to enemies.',
+        'battle.barrierBlocked': 'Two enemy Tankers block this square with a barrier. Go around it.',
         'ai.skill.trarex': 'Ranged; does not take Adjacent Penalty.',
         'ai.skillName.berserk': 'Berserk',
         'ai.skillName.lock': 'Lock',
@@ -370,6 +375,7 @@ const STRINGS = {
         'ai.skillName.suicide': 'Suicide',
         'ai.skillName.heal': 'Heal',
         'ai.skillName.sacrifice': 'Sacrifice',
+        'ai.skillName.barrier': 'Barrier',
         'ai.skillName.trarex': 'No Adj. Penalty',
         'ai.maxUnits': 'You can only select {n} regular units!',
         'ai.loadingHeroes': 'Loading heroes...',
@@ -638,7 +644,7 @@ function rulesHtml(lang) {
 <div class="overflow-x-auto my-2"><table class="w-full text-xs border-collapse">
 <tr class="text-gray-400"><th class="text-left p-1">${vi ? 'Quân' : 'Unit'}</th><th>HP</th><th>Spd</th><th>Rng</th><th class="text-left">${vi ? 'Ghi chú' : 'Notes'}</th></tr>
 <tr><td class="p-1">${u('Ranger')}</td><td>2</td><td>3</td><td>4</td><td>Adjacent Penalty</td></tr>
-<tr><td class="p-1">${u('Tanker')}</td><td>5</td><td>2</td><td>1</td><td>Sacrifice</td></tr>
+<tr><td class="p-1">${u('Tanker')}</td><td>5</td><td>2</td><td>1</td><td>Sacrifice + ${vi ? 'Rào chắn' : 'Barrier'}</td></tr>
 <tr><td class="p-1">${u('Assassin')}</td><td>3</td><td>5</td><td>1</td><td>—</td></tr>
 </table></div>
 <div class="overflow-x-auto my-2"><table class="w-full text-xs border-collapse">
@@ -667,6 +673,7 @@ function rulesHtml(lang) {
 <li><strong>Suicide</strong> (${s('Nizza')}, ${vi ? 'còn 1 HP' : 'at 1 HP'}): ${vi ? 'chết và mọi quân/Base trong 8 ô quanh mất 1 HP.' : 'Nizza dies and every unit/Base in the 8 nearby squares loses 1 HP.'}</li>
 <li><strong>Heal</strong> (${s('Wizzi')}): ${vi ? '+1 HP đồng đội hoặc Base nhà trong tầm phép 5 (kể cả bản thân).' : '+1 HP to an ally or your Base within magic range 5 (including self).'}</li>
 <li><strong>Sacrifice</strong> (${s('Tanker')}): ${vi ? 'tự −1 HP để hồi +1 cho đồng đội/Base sát 4 hướng (không tự hồi mình).' : 'lose 1 HP to heal +1 an orthogonally adjacent ally/Base (not yourself).'}</li>
+<li><strong>${vi ? 'Rào chắn' : 'Barrier'}</strong> (2 ${s('Tanker')}): ${vi ? 'hai Tanker cùng phe, cùng hàng hoặc cột, cách nhau đúng 1 ô trống thì ô đó thành rào: địch không vào được, phải đi vòng. Quân mình vẫn qua được, đòn đánh xa không bị chặn, Nizza bay qua được nhưng không đứng vào. Rào mất khi một Tanker chết hoặc rời chỗ.' : 'two allied Tankers in the same row or column with exactly 1 empty square between them close that square: enemies cannot enter it and must go around. Allies may pass, shots are not blocked, and Nizza can fly over but not land there. The barrier ends when either Tanker dies or moves away.'}</li>
 </ul>
 `;
 }

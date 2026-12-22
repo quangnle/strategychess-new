@@ -2,8 +2,8 @@
 import { BOARD_COLS, BOARD_ROWS, UNIT_TYPES } from '/core-logic/definitions.js';
 import { t } from './i18n.js';
 import GameLogic from '/core-logic/game-logic.js';
-import { mountCanvas, loadImages, drawImage, rgba, fillTriangle, drawHpHearts, drawActedMarker, unitHasActed, actionArrowOpacity } from './canvas-2d.js';
-import { canSuicide, confirmSuicide } from './battle-ui.js';
+import { mountCanvas, loadImages, drawImage, rgba, fillTriangle, drawHpHearts, drawActedMarker, drawBarrier, unitHasActed, actionArrowOpacity } from './canvas-2d.js';
+import { canSuicide, confirmSuicide, explainBarrier } from './battle-ui.js';
 import { UnitAnimator, animationImagePaths, snapshotUnit, isMeleeAttacker } from './unit-anim.js';
 
 class BattleGraphicsMultiplayer {
@@ -439,7 +439,10 @@ class BattleGraphicsMultiplayer {
 
         this.drawTopPanel();
         this.drawBoard();
-        if (!this.animator.isBusy()) this.drawHighlights();
+        if (!this.animator.isBusy()) {
+            this.drawBarriers();
+            this.drawHighlights();
+        }
         this.drawUnits();
         this.drawActionArrows();
         this.drawActionIndicators();
@@ -702,6 +705,18 @@ class BattleGraphicsMultiplayer {
                 ctx.strokeRect(x + 0.5, y + 0.5, this.cellWidth - 1, this.cellHeight - 1);
             }
         }
+    }
+
+    drawBarriers() {
+        if (!this.gameLogic?.matchInfo) return;
+        const { team1, team2 } = this.gameLogic.matchInfo;
+        [team1, team2].forEach(team => {
+            const side = team.teamId === this.playerTeam ? 'blue' : 'red';
+            this.gameLogic.getBarrierCells(team.teamId).forEach(cell => {
+                const { x, y } = this.getBoardPosition(cell.row, cell.col);
+                drawBarrier(this.ctx, x, y, this.cellWidth, this.cellHeight, cell.horizontal, side);
+            });
+        });
     }
 
     drawHighlights() {
@@ -1285,7 +1300,7 @@ class BattleGraphicsMultiplayer {
                     row: row, 
                     col: col 
                 });
-        } else {
+        } else if (!explainBarrier(this.gameLogic, selectedUnit, row, col)) {
                 // console.log('❌ Not a moveable cell');
                 // Clear selection if clicked on invalid cell
                 this.clearSelection();

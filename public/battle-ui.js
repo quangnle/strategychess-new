@@ -61,6 +61,15 @@ export function showToast(message) {
     toastTimer = setTimeout(() => el.classList.add('hidden'), 3000);
 }
 
+// Clicking a square the enemy has closed: say why instead of ignoring the click
+export function explainBarrier(gameLogic, unit, row, col) {
+    const { team1, team2 } = gameLogic.matchInfo;
+    const enemy = unit.teamId === team1.teamId ? team2.teamId : team1.teamId;
+    if (!gameLogic.getBarrierCells(enemy).some(cell => cell.row === row && cell.col === col)) return false;
+    showToast(t('battle.barrierBlocked'));
+    return true;
+}
+
 // Why the side to move is the one moving, e.g. "Blue moves: higher MP (23.5 > 18)"
 export function turnReasonText(gameLogic, teamName) {
     const turnId = gameLogic.currentTurnTeamId;

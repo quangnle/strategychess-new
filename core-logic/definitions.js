@@ -11,6 +11,15 @@ const HEAL = "heal";
 const SUICIDE = "suicide";
 const WIND_WALK = "wind walk";
 const DASH = "dash";
+const BARRIER = "barrier";
+
+// Two allied units with BARRIER on the same row or column at exactly this distance
+// close the empty square between them to the enemy.
+const BARRIER_DISTANCE = 2;
+
+// Stored with every replay. Version 2 added barriers; replays without a version
+// were played before that and must be replayed without them.
+const RULES_VERSION = 2;
 
 // unit definitions
 const UNIT_TYPES = {
@@ -40,7 +49,7 @@ const UNIT_TYPES = {
         "speed": 2,
         "range": 1,
         "magicRange": 0,
-        "abilities": [SACRIFICE],
+        "abilities": [SACRIFICE, BARRIER],
         "image_blue": "./imgs/tanker_blue.png",
         "image_red": "./imgs/tanker_red.png",
     },
@@ -116,4 +125,4 @@ const UNIT_TYPES = {
     }
 }
 
-export { BOARD_COLS, BOARD_ROWS, ADJACENT_PENALTY, SACRIFICE, LOCK, DASH, BERSERK, HEAL, SUICIDE, WIND_WALK, UNIT_TYPES };
+export { BOARD_COLS, BOARD_ROWS, ADJACENT_PENALTY, SACRIFICE, LOCK, DASH, BERSERK, HEAL, SUICIDE, WIND_WALK, BARRIER, BARRIER_DISTANCE, RULES_VERSION, UNIT_TYPES };

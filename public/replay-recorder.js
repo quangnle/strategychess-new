@@ -1,6 +1,8 @@
 // Browser-side log for matches played in the page (AI / local). The server
 // stores the same JSON shape it writes for PvP.
 
+import { RULES_VERSION } from '/core-logic/definitions.js';
+
 const MINE_KEY = 'sc_my_replays';
 
 // Matches played on this device, newest first. There are no accounts to ask instead.
@@ -31,6 +33,7 @@ export function createReplayRecorder({ teams, players }) {
     const matchId = `ai_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
     const record = {
         version: 1,
+        rulesVersion: RULES_VERSION,
         matchId,
         source: 'ai',
         createdAt: new Date().toISOString(),

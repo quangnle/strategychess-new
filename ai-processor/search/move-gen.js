@@ -4,17 +4,18 @@
 // Ở mức đó thì depth 6 là bất khả thi. Bucketing gom các ô có cùng "chữ ký chiến
 // thuật" lại thành một, đưa ~50 ô xuống còn khoảng 8-10 ô đại diện.
 //
-// Chữ ký gồm 7 thành phần (A, T, P, S, X, G, K). Hai thành phần G và K tồn tại
+// Chữ ký gồm 8 thành phần (A, T, P, S, X, G, K, W). Ba thành phần G, K và W tồn tại
 // riêng để nước CHẶN ĐƯỜNG không bị cắt mất: G là "ô này canh vành đai tiếp cận
-// của đồng đội", K là "ô này nằm trên hành lang tiến quân của địch". Nếu thiếu
+// của đồng đội", K là "ô này nằm trên hành lang tiến quân của địch", W là "đứng ở
+// đây thì hai Tanker tạo thành rào chắn". Nếu thiếu
 // chúng thì AI sẽ không bao giờ nhìn thấy nước bịt đường, vì đứng chắn không
 // trực tiếp tạo ra đòn đánh nào.
 
-import { BOARD_COLS } from '../../core-logic/definitions.js';
+import { BOARD_COLS, BARRIER_DISTANCE } from '../../core-logic/definitions.js';
 import {
     encodeMove, NO_DEST,
     ACT_NONE, ACT_ATTACK, ACT_HEAL, ACT_SACRIFICE, ACT_SUICIDE, ACT_PASS,
-    AB_ADJACENT_PENALTY, AB_HEAL, AB_SACRIFICE, AB_SUICIDE,
+    AB_ADJACENT_PENALTY, AB_HEAL, AB_SACRIFICE, AB_SUICIDE, AB_BARRIER,
     EF_ADJACENT_PENALTY, EF_LOCK
 } from './search-state.js';
 
@@ -40,6 +41,7 @@ export class MoveGen {
         this.maxBuckets = maxBuckets;
         this._cells = [];
         this._reach = [];
+        this._partners = [];
         this._bucketMap = new Map();
         this._cands = [];
     }
@@ -99,6 +101,20 @@ export class MoveGen {
         }
     }
 
+    // Hàm lượng giá cố ý KHÔNG có số hạng nào cho rào chắn: thử thưởng điểm, tính rào
+    // vào bản đồ đường đi hay bản đồ đe doạ đều khiến AI mải giữ rào và thua nhiều hơn
+    // khi tự đấu. Chỉ cần bảo đảm search luôn thấy ô dựng rào, giá trị của nó tự lộ ra
+    // vì reachableCells của địch đã bị chặn.
+    _barrierPartners(state, i) {
+        const out = this._partners;
+        out.length = 0;
+        if (!(state.abilities[i] & AB_BARRIER)) return out;
+        for (let j = 0; j < state.n; j++) {
+            if (j !== i && state.team[j] === state.team[i] && state.hp[j] > 0 && (state.abilities[j] & AB_BARRIER)) out.push(j);
+        }
+        return out;
+    }
+
     // Gom ô theo chữ ký rồi chọn đại diện, có bảo hiểm cho các loại nước dễ bị cắt nhầm.
     _bucketCells(state, fields, i, cells, allyMask, enemyMask, myBase, selfBit) {
         const map = this._bucketMap;
@@ -117,6 +133,7 @@ export class MoveGen {
         const sacMask = ((state.abilities[i] & AB_SACRIFICE) && state.hp[i] > 1) ? fields.rangeMaskWounded[1] : null;
         const adjacentMask = fields.adjacentMask;
         const corridor = fields.corridor;
+        const partners = this._barrierPartners(state, i);
 
         for (let k = 0; k < cells.length; k++) {
             const cell = cells[k];
@@ -145,13 +162,15 @@ export class MoveGen {
                 cell,
                 dest: cell === homeCell ? NO_DEST : cell,
                 A, T, P, S, X, G, K,
+                // W: đứng ở đây thì tạo rào chắn với những Tanker nào
+                W: partners.length ? barrierMask(state, partners, cell, homeCell) : 0,
                 threatCount: popcount(T),
                 isHome: cell === homeCell
             };
 
             if (this.maxBuckets === Infinity) { cands.push(entry); continue; }
 
-            const key = hashSignature(A, T, P, S, X, G, K);
+            const key = hashSignature(A, T, P, S, X, G, K, entry.W);
             const prev = map.get(key);
             if (prev === undefined) {
                 map.set(key, cands.length);
@@ -180,6 +199,7 @@ export class MoveGen {
         take(e => e.P !== 0);                 // khoá cung thủ địch
         take(e => e.S !== 0);                 // hỗ trợ đồng đội
         take(e => e.G !== 0);                 // canh đồng đội (bảo hiểm chặn đường)
+        take(e => e.W !== 0);                 // dựng hoặc giữ rào chắn
         take(e => e.K === 2);                 // hành lang tiến quân của địch
         take(e => e.K === 1);
         take(e => e.T === 0);                 // an toàn tuyệt đối
@@ -268,6 +288,18 @@ export class MoveGen {
     }
 }
 
+function barrierMask(state, partners, cell, homeCell) {
+    const r = (cell / BOARD_COLS) | 0, c = cell - r * BOARD_COLS;
+    let mask = 0;
+    for (const j of partners) {
+        const dr = state.row[j] - r, dc = state.col[j] - c;
+        if ((dr !== 0 && dc !== 0) || Math.abs(dr) + Math.abs(dc) !== BARRIER_DISTANCE) continue;
+        const mid = (r + dr / 2) * BOARD_COLS + c + dc / 2;
+        if (state.occ[mid] === -1 || mid === homeCell) mask |= 1 << j;
+    }
+    return mask;
+}
+
 // Ưu tiên khi phải chọn một đại diện trong nhóm ô tương đương về chiến thuật.
 function tiebreak(state, i, e) {
     let s = 0;
@@ -282,7 +314,7 @@ function tiebreak(state, i, e) {
     return s;
 }
 
-function hashSignature(A, T, P, S, X, G, K) {
+function hashSignature(A, T, P, S, X, G, K, W) {
     let h = 2166136261;
     h = Math.imul(h ^ A, 16777619);
     h = Math.imul(h ^ T, 16777619);
@@ -290,6 +322,7 @@ function hashSignature(A, T, P, S, X, G, K) {
     h = Math.imul(h ^ S, 16777619);
     h = Math.imul(h ^ (X | (K << 1)), 16777619);
     h = Math.imul(h ^ G, 16777619);
+    h = Math.imul(h ^ W, 16777619);
     return h | 0;
 }
 

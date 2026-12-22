@@ -196,6 +196,7 @@ function mountAt(index) {
         autoPlay: false,
         replay: true
     });
+    graphics.gameLogic.barriersEnabled = (current.rulesVersion || 1) >= 2;
     cursor = 0;
     const target = Math.max(0, Math.min(index, current.actions.length));
     for (let i = 0; i < target; i++) {

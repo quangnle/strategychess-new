@@ -139,6 +139,38 @@ export function drawHpHearts(ctx, x, y, cellW, cellH, hp, maxHp, side = 'red') {
 }
 
 /** Dim overlay plus an amber check, for units that already finished their turn. */
+/** Barrier between two Tankers: a chained beam along the line that joins them. */
+export function drawBarrier(ctx, x, y, w, h, horizontal, side = 'red') {
+    const [fill, edge] = side === 'blue' ? ['rgba(37,99,235,0.22)', '#1d4ed8'] : ['rgba(220,38,38,0.20)', '#b91c1c'];
+    ctx.save();
+    ctx.fillStyle = fill;
+    ctx.fillRect(x, y, w, h);
+    ctx.translate(x + w / 2, y + h / 2);
+    if (!horizontal) ctx.rotate(Math.PI / 2);
+    const len = horizontal ? w : h;
+    const thick = (horizontal ? h : w) * 0.3;
+    ctx.fillStyle = '#64748b';
+    ctx.fillRect(-len / 2, -thick / 2, len, thick);
+    ctx.strokeStyle = edge;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(-len / 2 + 1, -thick / 2, len - 2, thick);
+    // spikes on both edges read as "cannot pass"
+    ctx.fillStyle = edge;
+    const step = len / 4;
+    for (let k = 0; k < 4; k++) {
+        const cx = -len / 2 + step * (k + 0.5);
+        for (const s of [-1, 1]) {
+            ctx.beginPath();
+            ctx.moveTo(cx - step * 0.28, s * thick / 2);
+            ctx.lineTo(cx + step * 0.28, s * thick / 2);
+            ctx.lineTo(cx, s * thick * 1.1);
+            ctx.closePath();
+            ctx.fill();
+        }
+    }
+    ctx.restore();
+}
+
 export function drawActedMarker(ctx, x, y, cellW, cellH) {
     const top = Math.min(cellH * 0.28, 14);
     ctx.fillStyle = 'rgba(15, 23, 42, 0.42)';

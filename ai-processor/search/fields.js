@@ -161,7 +161,7 @@ export class Fields {
 
             // threat: xấp xỉ đĩa steps + range. Bỏ qua vật cản nên đây là ước lượng
             // bi quan (rộng hơn thực tế), an toàn cho việc cắt tỉa nước đi.
-            const steps = state.currentSpeedX2(i) >> 1;
+            const steps = state.steps(i);
             fillDiamond(this.threatAny, r0, c0, steps + range, bit);
             if (!ended) fillDiamond(this.threatNow, r0, c0, steps + range, bit);
         }
@@ -185,7 +185,7 @@ export class Fields {
             this.nearestEnemy[i] = nearest;
             if (nearest === -1) { this.escape[i] = 1; continue; }
 
-            const steps = state.currentSpeedX2(i) >> 1;
+            const steps = state.steps(i);
             if (steps <= 0) { this.escape[i] = 0; continue; }
 
             const r0 = state.row[i], c0 = state.col[i];

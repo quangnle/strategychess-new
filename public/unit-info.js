@@ -8,7 +8,8 @@ const ABILITY_KEYS = {
     'wind walk': 'windwalk',
     suicide: 'suicide',
     heal: 'heal',
-    sacrifice: 'sacrifice'
+    sacrifice: 'sacrifice',
+    barrier: 'barrier'
 };
 
 function unitAbilityKeys(unit) {

@@ -1,8 +1,9 @@
-import { BOARD_COLS, BOARD_ROWS, ADJACENT_PENALTY, SACRIFICE, LOCK, BERSERK, HEAL, SUICIDE, WIND_WALK, DASH, UNIT_TYPES } from "./definitions.js";
+import { BOARD_COLS, BOARD_ROWS, ADJACENT_PENALTY, SACRIFICE, LOCK, BERSERK, HEAL, SUICIDE, WIND_WALK, DASH, BARRIER, BARRIER_DISTANCE, UNIT_TYPES } from "./definitions.js";
 
 class GameLogic {
     constructor(matchInfo) {
         this.matchInfo = matchInfo;
+        this.barriersEnabled = true; // tắt khi phát lại ván chơi trước khi có luật rào chắn
         this.roundNo = 0;
         this.priorityTeamId = matchInfo.team1.teamId;
         this.alreadyEndedTurnUnits = [];
@@ -676,8 +677,41 @@ class GameLogic {
         return occ;
     }
 
-    _getReachableCellsMahattan(unit, range) {
+    // Các ô rào chắn của một phe: ô trống nằm giữa hai quân BARRIER còn sống, cùng
+    // hàng hoặc cùng cột, cách nhau đúng BARRIER_DISTANCE.
+    getBarrierCells(teamId) {
+        if (!this.barriersEnabled) return [];
         const occ = this._buildOccupancy();
+        const holders = this._getAllUnits().filter(u =>
+            u.teamId === teamId && u.hp > 0 && u.row >= 0 && u.abilities.includes(BARRIER));
+        const cells = [];
+        for (let i = 0; i < holders.length; i++) {
+            for (let j = i + 1; j < holders.length; j++) {
+                const a = holders[i], b = holders[j];
+                if (a.row !== b.row && a.col !== b.col) continue;
+                if (this._getManhattanDistance(a, b) !== BARRIER_DISTANCE) continue;
+                const row = (a.row + b.row) / 2, col = (a.col + b.col) / 2;
+                if (occ[row * BOARD_COLS + col]) continue;
+                cells.push({ row, col, horizontal: a.row === b.row });
+            }
+        }
+        return cells;
+    }
+
+    // Ô mà unit không được bước vào: có quân đứng, hoặc là rào chắn của địch.
+    _buildBlockedCells(unit) {
+        const blocked = this._buildOccupancy();
+        const { team1, team2 } = this.matchInfo;
+        const enemyTeamId = unit.teamId === team1.teamId ? team2.teamId : team1.teamId;
+        for (const cell of this.getBarrierCells(enemyTeamId)) {
+            blocked[cell.row * BOARD_COLS + cell.col] = 1;
+        }
+        return blocked;
+    }
+
+    // Nizza bay qua được rào chắn, nhưng không được đáp xuống ô rào.
+    _getReachableCellsMahattan(unit, range) {
+        const occ = this._buildBlockedCells(unit);
         const reachableCells = [];
         for (let r = 0; r < BOARD_ROWS; r++) {
             for (let c = 0; c < BOARD_COLS; c++) {
@@ -691,7 +725,7 @@ class GameLogic {
     }
 
     _getReachableCellsBFS(unit, range) {
-        const occ = this._buildOccupancy();
+        const occ = this._buildBlockedCells(unit);
         const dist = new Int8Array(BOARD_ROWS * BOARD_COLS).fill(-1);
         const reachableCells = [];
 

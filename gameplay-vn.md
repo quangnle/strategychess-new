@@ -71,7 +71,7 @@ Mỗi bên chọn **1 hero + 5 quân lính** từ 3 binh chủng.
 | Quân | Máu | Tốc độ | Tầm | Đặc điểm |
 |---|---|---|---|---|
 | Ranger | 2 | 3 | 4 | Dính *Adjacent Penalty* |
-| Tanker | 5 | 2 | 1 | Có *Sacrifice* |
+| Tanker | 5 | 2 | 1 | Có *Sacrifice* và *Rào chắn* |
 | Assassin | 3 | 5 | 1 | Không kỹ năng |
 
 ### Hero
@@ -187,6 +187,24 @@ một trong **4 ô sát bên**:
 - Mục tiêu phải đang thiếu máu.
 
 Với 5 máu và tầm 1, Tanker vừa là bức tường chắn đường vừa là bình máu di động.
+
+### Rào chắn — hai Tanker
+
+Hai Tanker **cùng phe**, **cùng hàng hoặc cùng cột**, khoảng cách **đúng 2** (giữa
+hai con có đúng 1 ô trống) biến ô ở giữa thành **rào chắn**:
+
+- **Địch không đi vào được ô rào**, phải đi vòng. Quân cùng phe đi qua, đứng vào
+  bình thường.
+- **Không chặn đòn đánh.** Tầm đánh vẫn tính theo Manhattan như mọi khi, nên
+  Ranger vẫn bắn qua rào và vẫn khắc Tanker.
+- **Nizza bay qua được** nhờ Wind Walk, nhưng **không đáp xuống** ô rào.
+- Ô giữa đang có quân đứng thì không có rào ở ô đó.
+- Rào **mất ngay** khi một trong hai Tanker chết hoặc rời chỗ.
+
+Ba Tanker thẳng hàng, cách đều nhau, tạo ra hai ô rào. Bàn rộng 11 cột nên cả đội
+dàn hàng cũng không bịt kín được: luôn còn đường vòng.
+
+Replay của các ván chơi trước khi có luật này được phát lại theo luật cũ.
 
 ## VIII. Tam giác khắc chế
 

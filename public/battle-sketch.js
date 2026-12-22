@@ -4,8 +4,8 @@ import MatchInfo from '/core-logic/match-info.js';
 import GameLogic from '/core-logic/game-logic.js';
 import Processor from '/ai-processor/processor.js';
 import { AIDriver, AI_MODE } from './ai-driver.js';
-import { mountCanvas, loadImages, drawImage, rgba, fillTriangle, strokeCircle, drawHpHearts, drawActedMarker, unitHasActed, actionArrowOpacity } from './canvas-2d.js';
-import { canSuicide, confirmSuicide } from './battle-ui.js';
+import { mountCanvas, loadImages, drawImage, rgba, fillTriangle, strokeCircle, drawHpHearts, drawActedMarker, drawBarrier, unitHasActed, actionArrowOpacity } from './canvas-2d.js';
+import { canSuicide, confirmSuicide, explainBarrier } from './battle-ui.js';
 import { UnitAnimator, animationImagePaths, snapshotUnit, isMeleeAttacker } from './unit-anim.js';
 
 class BattleGraphics {
@@ -152,6 +152,7 @@ class BattleGraphics {
 
         const busy = this.animator.isBusy();
         this.drawBoard();
+        if (!busy) this.drawBarriers();
         this.drawUnits();
         if (!busy) this.highlightReachableCells();
         this.drawRecentActions();
@@ -282,6 +283,16 @@ class BattleGraphics {
                 ctx.strokeRect(x + 0.5, y + 0.5, this.cellSize - 1, this.cellSize - 1);
             }
         }
+    }
+
+    drawBarriers() {
+        const { team1, team2 } = this.matchInfo;
+        [[team1, 'blue'], [team2, 'red']].forEach(([team, side]) => {
+            this.gameLogic.getBarrierCells(team.teamId).forEach(cell => {
+                drawBarrier(this.ctx, this.offsetX + cell.col * this.cellSize, this.offsetY + cell.row * this.cellSize,
+                    this.cellSize, this.cellSize, cell.horizontal, side);
+            });
+        });
     }
 
     drawUnits() {
@@ -586,6 +597,8 @@ class BattleGraphics {
                     this._pendingAdvance = true;
                 }
             }
+        } else {
+            explainBarrier(this.gameLogic, currentUnit, row, col);
         }
     }
 
