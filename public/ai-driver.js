@@ -37,6 +37,7 @@ export class AIDriver {
         this.onUpdate = options.onUpdate || (() => { });
         this.onMoveApplied = options.onMoveApplied || (() => { });
         this.onLoggedActions = options.onLoggedActions || (() => { });
+        this.shouldHoldAdvance = options.shouldHoldAdvance || (() => false);
 
         this._requestId = 0;
         this._pending = null;
@@ -244,7 +245,7 @@ export class AIDriver {
 
         this.onMoveApplied(trace);
 
-        if (gl.isGameEnd() === 0) gl.newTurn();
+        if (gl.isGameEnd() === 0 && !this.shouldHoldAdvance(plan)) gl.newTurn();
     }
 
     // Dòng chữ hiển thị góc màn hình.

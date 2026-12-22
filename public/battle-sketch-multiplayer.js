@@ -3,6 +3,7 @@ import { BOARD_COLS, BOARD_ROWS, UNIT_TYPES } from '/core-logic/definitions.js';
 import { t } from './i18n.js';
 import GameLogic from '/core-logic/game-logic.js';
 import { mountCanvas, loadImages, drawImage, rgba, fillTriangle, drawHpHearts, drawActedMarker, unitHasActed } from './canvas-2d.js';
+import { UnitAnimator, animationImagePaths, snapshotUnit, isMeleeAttacker } from './unit-anim.js';
 
 class BattleGraphicsMultiplayer {
     constructor(matchInfo, gameSocket, currentUserId, playerTeam) {
@@ -54,6 +55,8 @@ class BattleGraphicsMultiplayer {
         }
         
         this.images = {};
+        this.animImages = {};
+        this.animator = new UnitAnimator();
         this.host = null;
         this.ctx = null;
         this.loadImages();
@@ -264,6 +267,8 @@ class BattleGraphicsMultiplayer {
         this.host.setCssSize(this.canvasWidth, this.canvasHeight);
 
         this.images = loadImages(this.imagePaths);
+        this.animImages = loadImages(animationImagePaths(), (images) => this.animator.setImages(images));
+        this.animator.setImages(this.animImages);
 
         this._onPointer = (e) => {
             e.preventDefault();
@@ -605,18 +610,73 @@ class BattleGraphicsMultiplayer {
             return;
         }
 
+        this._syncAnimLayout();
+        this.animator.update();
+
         const gameEndResult = this.gameLogic.isGameEnd ? this.gameLogic.isGameEnd() : 0;
-        if (gameEndResult !== 0) {
+        if (gameEndResult !== 0 && !this.animator.isBusy()) {
             this.drawGameEndScreen(gameEndResult);
             return;
         }
 
         this.drawTopPanel();
         this.drawBoard();
-        this.drawHighlights();
+        if (!this.animator.isBusy()) this.drawHighlights();
         this.drawUnits();
         this.drawActionArrows();
         this.drawActionIndicators();
+        this.animator.drawProjectiles(this.ctx);
+    }
+
+    _syncAnimLayout() {
+        this.animator.setLayout({
+            flipped: !this.isPlayerBlue,
+            cellW: this.cellWidth,
+            cellH: this.cellHeight,
+            cellToScreen: (row, col) => this.getBoardPosition(row, col)
+        });
+    }
+
+    _visualColor(unit) {
+        return unit.teamId === this.playerTeam ? 'blue' : 'red';
+    }
+
+    captureAttackAnimation(actionDetails) {
+        if (!this.gameLogic || !actionDetails || actionDetails.type !== 'attack') return;
+        const attackerId = actionDetails.unit?.id;
+        const targetId = actionDetails.target?.id;
+        const allUnits = [...this.gameLogic.matchInfo.team1.units, ...this.gameLogic.matchInfo.team2.units];
+        const attacker = allUnits.find(unit => unit.id === attackerId);
+        const target = allUnits.find(unit => unit.id === targetId);
+        if (!attacker || !target) return;
+        const killed = !!actionDetails.target?.wasKilled ||
+            (actionDetails.deaths || []).some(death => death.unitId === target.id);
+        this._pendingAttackAnim = {
+            attacker: snapshotUnit(attacker),
+            target: snapshotUnit(target),
+            targetHpBefore: target.hp,
+            targetHpAfter: killed ? 0 : Math.max(0, target.hp - 1),
+            killed
+        };
+    }
+
+    playPendingAttackAnimation() {
+        const pending = this._pendingAttackAnim;
+        this._pendingAttackAnim = null;
+        if (!pending) return;
+        this.animator.playAttack({
+            attacker: pending.attacker,
+            target: pending.target,
+            targetHpAfter: pending.targetHpAfter,
+            killed: pending.killed,
+            melee: isMeleeAttacker(pending.attacker),
+            projectile: (pending.attacker.armyType || pending.attacker.name) === 'Wizzi' ? 'bolt' : 'arrow',
+            projectileColor: this._visualColor(pending.attacker) === 'blue' ? '#67e8f9' : '#fda4af'
+        });
+    }
+
+    isAnimating() {
+        return this.animator.isBusy();
     }
 
     drawLoadingScreen() {
@@ -962,47 +1022,60 @@ class BattleGraphicsMultiplayer {
         // Draw all units from both teams using updated gameLogic data
         const allUnits = [...this.gameLogic.matchInfo.team1.units, ...this.gameLogic.matchInfo.team2.units];
         
+        const drawn = new Set();
         allUnits.forEach(unit => {
             if (unit.hp > 0 && unit.row >= 0 && unit.col >= 0) {
                 this.drawUnit(unit);
+                drawn.add(unit.id);
+            } else if (this.animator.isVisible(unit)) {
+                this.drawUnit(unit);
+                drawn.add(unit.id);
             }
+        });
+        this.animator.ghostUnits().forEach(ghost => {
+            if (!drawn.has(ghost.id)) this.drawUnit(ghost);
         });
     }
     
     drawUnit(unit) {
-        const { x, y } = this.getBoardPosition(unit.row, unit.col);
+        const pose = this.animator.poseFor(unit.id);
+        const row = pose ? pose.row : unit.row;
+        const col = pose ? pose.col : unit.col;
+        if (row == null || col == null) return;
+        const { x, y } = this.getBoardPosition(row, col);
         
         // Determine unit color based on perspective
         const isPlayerUnit = (unit.teamId === this.playerTeam);
         const unitColor = isPlayerUnit ? 'blue' : 'red';
         
         const ctx = this.ctx;
-        if (this.selectedUnit && this.selectedUnit.id === unit.id) {
+        if (this.selectedUnit && this.selectedUnit.id === unit.id && !this.animator.isBusy()) {
             ctx.strokeStyle = rgba(255, 255, 0);
             ctx.lineWidth = 3;
             ctx.strokeRect(x - 2, y - 2, this.cellWidth + 4, this.cellHeight + 4);
         }
 
-        if (this.canSelectUnit(unit)) {
+        if (this.canSelectUnit(unit) && !this.animator.isBusy()) {
             ctx.strokeStyle = rgba(0, 255, 0);
             ctx.lineWidth = 2;
             ctx.strokeRect(x, y, this.cellWidth, this.cellHeight);
         }
 
         const imageKey = `${unit.armyType || unit.name}_${unitColor}`;
-        if (this.images[imageKey]) {
-            const imgSize = Math.min(this.cellWidth, this.cellHeight) * 0.8;
-            const imgX = x + (this.cellWidth - imgSize) / 2;
-            const imgY = y + (this.cellHeight - imgSize) / 2;
+        const imgSize = Math.min(this.cellWidth, this.cellHeight) * 0.8;
+        const imgX = x + (this.cellWidth - imgSize) / 2;
+        const imgY = y + (this.cellHeight - imgSize) / 2;
+        const drawn = this.animator.drawUnitSprite(ctx, unit, unitColor, this.images[imageKey], imgX, imgY, imgSize);
+        if (!drawn && this.images[imageKey]) {
             drawImage(ctx, this.images[imageKey], imgX, imgY, imgSize, imgSize);
         }
 
-        if (unitHasActed(this.gameLogic, unit)) {
+        if (unit.hp > 0 && unitHasActed(this.gameLogic, unit)) {
             drawActedMarker(ctx, x, y, this.cellWidth, this.cellHeight);
         }
         const unitType = UNIT_TYPES[unit.name] || UNIT_TYPES[unit.armyType || unit.name];
         const maxHp = unitType ? unitType.hp : (unit.hp || 1);
-        drawHpHearts(ctx, x, y, this.cellWidth, this.cellHeight, unit.hp, maxHp, isPlayerUnit ? 'blue' : 'red');
+        drawHpHearts(ctx, x, y, this.cellWidth, this.cellHeight, this.animator.visualHp(unit), maxHp, isPlayerUnit ? 'blue' : 'red');
         this.drawEffectIndicators(unit, x, y);
     }
     
@@ -1046,8 +1119,8 @@ class BattleGraphicsMultiplayer {
 
     // Event handlers
     handleCanvasClick(mouseX, mouseY) {
-        
-        
+        if (this.animator.isBusy()) return;
+
         // Check if it's our turn
         if (!this.gameLogic || this.gameLogic.currentTurnTeamId !== this.playerTeam) {
             //console.log('❌ Not your turn - currentTurn:', this.gameLogic?.currentTurnTeamId, 'playerTeam:', this.playerTeam);

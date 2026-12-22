@@ -1,6 +1,7 @@
 import { t, initI18n } from './i18n.js';
 import BattleGraphics from './battle-sketch.js';
 import { applyLoggedAction } from '/core-logic/replay-actions.js';
+import { snapshotUnit } from './unit-anim.js';
 
 initI18n();
 
@@ -156,19 +157,47 @@ function mountAt(index) {
     paintChrome();
 }
 
+function findReplayUnit(unitId) {
+    if (!graphics?.gameLogic || !unitId) return null;
+    return graphics.gameLogic._getAllUnits().find(unit => unit.id === unitId) || null;
+}
+
 function stepForward() {
     if (!current || !graphics) return;
+    if (graphics.isAnimating()) return;
     if (cursor >= current.actions.length) {
         stopPlay();
         return;
     }
-    const applied = applyLoggedAction(graphics.gameLogic, current.actions[cursor]);
+    const entry = current.actions[cursor];
+    let combat = null;
+    if (entry.action === 'attack') {
+        const attacker = findReplayUnit(entry.unitId);
+        const target = findReplayUnit(entry.targetId);
+        if (attacker && target) {
+            combat = {
+                attacker: snapshotUnit(attacker),
+                target: snapshotUnit(target),
+                hpBefore: target.hp
+            };
+        }
+    }
+    const applied = applyLoggedAction(graphics.gameLogic, entry);
     if (!applied.ok) {
         if (statusEl) statusEl.textContent = t('replay.applyError');
         stopPlay();
         return;
     }
     graphics.recentActions = applied.trace || [];
+    if (combat) {
+        graphics.playAttackAnimation(combat.attacker, combat.target, {
+            attackerSnap: combat.attacker,
+            targetSnap: combat.target,
+            targetHpBefore: combat.hpBefore,
+            targetHpAfter: Math.max(0, combat.hpBefore - 1),
+            killed: combat.hpBefore - 1 <= 0
+        });
+    }
     cursor += 1;
     if (statusEl) statusEl.textContent = '';
     paintChrome();

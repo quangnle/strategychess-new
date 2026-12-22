@@ -5,6 +5,7 @@ import GameLogic from '/core-logic/game-logic.js';
 import Processor from '/ai-processor/processor.js';
 import { AIDriver, AI_MODE } from './ai-driver.js';
 import { mountCanvas, loadImages, drawImage, rgba, fillTriangle, strokeCircle, drawHpHearts, drawActedMarker, unitHasActed } from './canvas-2d.js';
+import { UnitAnimator, animationImagePaths, snapshotUnit, isMeleeAttacker } from './unit-anim.js';
 
 class BattleGraphics {
     constructor(matchInfo, aiOptions = {}) {
@@ -25,7 +26,11 @@ class BattleGraphics {
             mode: aiOptions.mode || AI_MODE.OFF,
             timeMs: aiOptions.timeMs ?? 3000,
             autoPlay: aiOptions.autoPlay ?? true,
-            onMoveApplied: (trace) => { this.recentActions = trace; },
+            onMoveApplied: (trace) => {
+                this.recentActions = trace;
+                this._playCombatFromTrace(trace);
+            },
+            shouldHoldAdvance: (plan) => plan?.action?.type === 'attack',
             onLoggedActions: (entries) => this._logReplay(entries),
             onUpdate: (driver) => {
                 if (aiOptions.onUpdate) aiOptions.onUpdate(driver);
@@ -44,7 +49,10 @@ class BattleGraphics {
         this.host = null;
         this.ctx = null;
         this.images = {};
+        this.animImages = {};
+        this.animator = new UnitAnimator();
         this.recentActions = [];
+        this._pendingAdvance = false;
 
         this.loadImagePaths();
         this.initCanvas();
@@ -86,6 +94,8 @@ class BattleGraphics {
         this.host.setCssSize(this.canvasWidth, this.canvasHeight);
 
         this.images = loadImages(this.imagePaths);
+        this.animImages = loadImages(animationImagePaths(), (images) => this.animator.setImages(images));
+        this.animator.setImages(this.animImages);
 
         this._onPointer = (e) => {
             e.preventDefault();
@@ -131,8 +141,13 @@ class BattleGraphics {
         ctx.fillStyle = rgba(51);
         ctx.fillRect(0, 0, this.canvasWidth, this.canvasHeight);
 
+        this._syncAnimLayout();
+        this.animator.update();
+        this._finishCombatIfNeeded();
+
         const result = this.gameLogic.isGameEnd();
-        if (result !== 0 && !this.replayMode) {
+        const animating = this.animator.isBusy();
+        if (result !== 0 && !this.replayMode && !animating) {
             if (!this._reportedEnd) {
                 this._reportedEnd = true;
                 try { this.onGameEnd(result); } catch (err) { console.warn('replay end', err); }
@@ -142,13 +157,83 @@ class BattleGraphics {
             return;
         }
 
-        if (this.ai && !this.replayMode) this.ai.tick();
+        if (this.ai && !this.replayMode && !animating) this.ai.tick();
 
+        const busy = this.animator.isBusy();
         this.drawBoard();
         this.drawUnits();
-        this.highlightReachableCells();
+        if (!busy) this.highlightReachableCells();
         this.drawRecentActions();
+        this.animator.drawProjectiles(this.ctx);
         this._syncHud();
+    }
+
+    _syncAnimLayout() {
+        this.animator.setLayout({
+            flipped: false,
+            cellW: this.cellSize,
+            cellH: this.cellSize,
+            cellToScreen: (row, col) => ({
+                x: this.offsetX + col * this.cellSize,
+                y: this.offsetY + row * this.cellSize
+            })
+        });
+    }
+
+    _teamColor(unit) {
+        return unit.teamId === this.matchInfo.team1.teamId ? 'blue' : 'red';
+    }
+
+    _findUnitById(unitId) {
+        return this.gameLogic._getAllUnits().find(unit => unit.id === unitId) || null;
+    }
+
+    playAttackAnimation(attacker, target, extras = {}) {
+        if (!attacker || !target) return;
+        const attackerSnap = extras.attackerSnap || snapshotUnit(attacker);
+        const targetSnap = extras.targetSnap || snapshotUnit(target);
+        const targetHpBefore = extras.targetHpBefore ?? targetSnap.hp;
+        const targetHpAfter = extras.targetHpAfter ?? Math.max(0, targetHpBefore - 1);
+        this.animator.playAttack({
+            attacker: attackerSnap,
+            target: { ...targetSnap, hp: targetHpBefore },
+            targetHpAfter,
+            killed: extras.killed ?? targetHpAfter <= 0,
+            melee: isMeleeAttacker(attackerSnap),
+            projectile: (attackerSnap.armyType || attackerSnap.name) === 'Wizzi' ? 'bolt' : 'arrow',
+            projectileColor: this._teamColor(attackerSnap) === 'blue' ? '#67e8f9' : '#fda4af',
+            attackerColor: this._teamColor(attackerSnap),
+            targetColor: this._teamColor(targetSnap)
+        });
+    }
+
+    _playCombatFromTrace(trace) {
+        const attack = (trace || []).find(action => action.type === 'attack');
+        if (!attack) return;
+        const attacker = this.gameLogic.currentTurnUnit ||
+            this._findUnitById(attack.unitId) ||
+            this.gameLogic._getUnitByPosition(attack.from.row, attack.from.col);
+        const target = this._findUnitById(attack.targetId) ||
+            this.gameLogic._getAllUnits().find(unit =>
+                unit.row === attack.to.row && unit.col === attack.to.col
+            );
+        if (!attacker || !target) return;
+        this.playAttackAnimation(attacker, target, {
+            targetHpBefore: target.hp + 1,
+            targetHpAfter: target.hp,
+            killed: target.hp <= 0
+        });
+        this._pendingAdvance = this.gameLogic.isGameEnd() === 0;
+    }
+
+    _finishCombatIfNeeded() {
+        if (this.animator.isBusy() || !this._pendingAdvance) return;
+        this._pendingAdvance = false;
+        if (this.gameLogic.isGameEnd() === 0) this.gameLogic.newTurn();
+    }
+
+    isAnimating() {
+        return this.animator.isBusy();
     }
 
     _hudSignature() {
@@ -202,23 +287,39 @@ class BattleGraphics {
             console.error('Team units not found');
             return;
         }
-        const aliveUnits = team.units.filter(unit => unit.hp > 0);
-        aliveUnits.forEach(unit => {
-            if (unit && unit.row !== undefined && unit.col !== undefined) {
+        const drawn = new Set();
+        team.units.forEach(unit => {
+            if (!unit) return;
+            if (unit.hp > 0 && unit.row >= 0 && unit.col >= 0) {
                 this.drawUnit(unit, isBlueTeam);
+                drawn.add(unit.id);
+            } else if (this.animator.isVisible(unit)) {
+                this.drawUnit(unit, isBlueTeam);
+                drawn.add(unit.id);
             }
+        });
+        this.animator.ghostUnits().forEach(ghost => {
+            if (drawn.has(ghost.id)) return;
+            const isGhostBlue = ghost.teamId === this.matchInfo.team1.teamId;
+            if (isGhostBlue === isBlueTeam) this.drawUnit(ghost, isBlueTeam);
         });
     }
 
     drawUnit(unit, isBlueTeam) {
         const ctx = this.ctx;
-        const x = this.offsetX + unit.col * this.cellSize;
-        const y = this.offsetY + unit.row * this.cellSize;
+        const pose = this.animator.poseFor(unit.id);
+        const row = pose ? pose.row : unit.row;
+        const col = pose ? pose.col : unit.col;
+        if (row == null || col == null || row < -1.2 || col < -1.2) return;
+        const x = this.offsetX + col * this.cellSize;
+        const y = this.offsetY + row * this.cellSize;
 
-        const acted = unitHasActed(this.gameLogic, unit);
-        const canBeSelected = unit.teamId === this.gameLogic.currentTurnTeamId &&
+        const acted = unit.hp > 0 && unitHasActed(this.gameLogic, unit);
+        const canBeSelected = unit.hp > 0 &&
+                             unit.teamId === this.gameLogic.currentTurnTeamId &&
                              !acted &&
-                             unit.name !== "Base";
+                             unit.name !== "Base" &&
+                             !this.animator.isBusy();
 
         if (canBeSelected) {
             ctx.strokeStyle = rgba(0, 255, 0);
@@ -227,12 +328,13 @@ class BattleGraphics {
         }
 
         const unitType = unit.armyType || unit.name;
-        const imageKey = `${unitType}_${isBlueTeam ? 'blue' : 'red'}`;
-
-        if (this.images[imageKey]) {
-            const imgSize = this.cellSize * 0.8;
-            const imgX = x + (this.cellSize - imgSize) / 2;
-            const imgY = y + (this.cellSize - imgSize) / 2;
+        const color = isBlueTeam ? 'blue' : 'red';
+        const imageKey = `${unitType}_${color}`;
+        const imgSize = this.cellSize * 0.8;
+        const imgX = x + (this.cellSize - imgSize) / 2;
+        const imgY = y + (this.cellSize - imgSize) / 2;
+        const drawn = this.animator.drawUnitSprite(ctx, unit, color, this.images[imageKey], imgX, imgY, imgSize);
+        if (!drawn && this.images[imageKey]) {
             drawImage(ctx, this.images[imageKey], imgX, imgY, imgSize, imgSize);
         }
         if (acted) drawActedMarker(ctx, x, y, this.cellSize, this.cellSize);
@@ -241,7 +343,7 @@ class BattleGraphics {
         const heartSide = this.viewerTeamId === 'red'
             ? (teamId === 'red' ? 'blue' : 'red')
             : teamId;
-        drawHpHearts(ctx, x, y, this.cellSize, this.cellSize, unit.hp, maxHp, heartSide);
+        drawHpHearts(ctx, x, y, this.cellSize, this.cellSize, this.animator.visualHp(unit), maxHp, heartSide);
         this.drawEffectIndicators(unit, x, y);
     }
 
@@ -351,7 +453,9 @@ class BattleGraphics {
                     this.drawArrowIndicator(action.from, action.to, rgba(0, 255, 0, 220));
                     break;
                 case 'attack':
-                    this.drawArrowIndicator(action.from, action.to, rgba(255, 0, 0, 230));
+                    if (!this.animator.isBusy()) {
+                        this.drawArrowIndicator(action.from, action.to, rgba(255, 0, 0, 230));
+                    }
                     break;
                 case 'heal':
                     this.drawArrowIndicator(action.from, action.to, rgba(0, 0, 255, 220));
@@ -412,6 +516,7 @@ class BattleGraphics {
     }
 
     handleCanvasClick(mouseX, mouseY) {
+        if (this.animator.isBusy()) return;
         if (mouseX < this.offsetX || mouseX > this.offsetX + this.boardWidth ||
             mouseY < this.offsetY || mouseY > this.offsetY + this.boardHeight) {
             return;
@@ -498,6 +603,7 @@ class BattleGraphics {
         const attackableTargets = this.gameLogic.getAttackableTargets(currentUnit);
         const isAttackable = attackableTargets.some(target => target.id === clickedUnit.id);
         if (isAttackable) {
+            const targetHpBefore = clickedUnit.hp;
             const attackSuccess = this.gameLogic.makeAttack(currentUnit, clickedUnit);
             if (attackSuccess) {
                 console.log(`Attacked unit at (${clickedUnit.row}, ${clickedUnit.col})`);
@@ -508,13 +614,16 @@ class BattleGraphics {
                     to: { row: clickedUnit.row, col: clickedUnit.col }
                 });
                 this._logReplay([{ action: 'attack', unitId: currentUnit.id, targetId: clickedUnit.id }]);
+                this.playAttackAnimation(currentUnit, clickedUnit, {
+                    targetHpBefore,
+                    targetHpAfter: clickedUnit.hp,
+                    killed: clickedUnit.hp <= 0
+                });
                 const result = this.gameLogic.isGameEnd();
                 if (result !== 0) {
-                    this.drawGameEndInfoBoard(result);
                     return;
                 }
-                console.log('Heal executed, switching to next turn');
-                this.gameLogic.newTurn();
+                this._pendingAdvance = true;
             }
             return;
         }
