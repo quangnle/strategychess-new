@@ -45,14 +45,14 @@
             background: rgba(31, 41, 55, 0.9);
         }
         
-        /* Responsive canvas container */
+        /* The board is sized from this box, so the box must never grow with the board */
         #game-canvas-container {
+            position: absolute;
+            inset: 0;
             display: flex;
             align-items: center;
             justify-content: center;
-            width: 100%;
-            height: 100%;
-            min-height: 400px;
+            overflow: hidden;
             touch-action: none; /* Prevent default touch behaviors */
             -webkit-touch-callout: none; /* Prevent callout on iOS */
             -webkit-user-select: none; /* Prevent text selection */
@@ -61,19 +61,6 @@
         
         /* Mobile-specific adjustments */
         @media (max-width: 768px) {
-            #game-canvas-container {
-                min-height: 400px;
-                margin: 0 5px; /* 5px margin each side */
-                height: calc(100vh - 150px); /* Use most of viewport height */
-            }
-            
-            /* Ensure canvas doesn't overflow on mobile */
-            .game-panel {
-                max-width: 100vw;
-                height: 100%;
-                overflow: hidden;
-            }
-            
             aside.desktop-aside {
                 display: none !important;
             }
@@ -84,17 +71,9 @@
                 padding: 8px;
             }
         }
-        
-        /* Tablet adjustments */
-        @media (min-width: 769px) and (max-width: 1024px) {
-            #game-canvas-container {
-                min-height: 350px;
-                padding: 12px;
-            }
-        }
     </style>
 </head>
-<body class="text-white min-h-screen flex flex-col overflow-hidden">
+<body class="text-white flex flex-col overflow-hidden" style="height: 100vh; height: 100dvh;">
     <!-- Game Header -->
     <header class="bg-gray-800 border-b border-gray-700 py-2 flex-shrink-0" style="padding-top: max(0.5rem, env(safe-area-inset-top));">
         <div class="container mx-auto px-4">
@@ -104,8 +83,8 @@
                     <button type="button" id="header-back-home"
                             class="bg-gray-700 hover:bg-gray-600 text-white text-xs font-bold py-1.5 px-2 rounded whitespace-nowrap" data-i18n="nav.back">← Home</button>
                     <div>
-                        <img src="/imgs/ui/logo.png" alt="Strategy Chess" class="site-logo-sm">
-                        <div class="flex gap-1 mt-1">
+                        <img src="/imgs/ui/logo.png" alt="Strategy Chess" class="site-logo-sm hidden sm:block">
+                        <div class="flex gap-1 sm:mt-1">
                             <button type="button" data-lang-set="vi" class="px-2 py-0.5 rounded text-[10px] font-bold bg-gray-700">VI</button>
                             <button type="button" data-lang-set="en" class="px-2 py-0.5 rounded text-[10px] font-bold bg-gray-700">EN</button>
                         </div>
@@ -132,15 +111,15 @@
     </header>
 
     <!-- Main Game Area -->
-    <main class="flex-1 flex overflow-hidden">
+    <main class="flex-1 min-h-0 flex overflow-hidden">
         <!-- Left Sidebar - Player Info -->
-        <aside class="desktop-aside w-64 bg-gray-800 border-r border-gray-700 flex-shrink-0 hidden lg:block">
+        <aside class="desktop-aside w-64 bg-gray-800 border-r border-gray-700 flex-shrink-0 overflow-y-auto hidden lg:block">
             <div class="p-4 space-y-4">
                 <!-- Your Team -->
                 <div id="player-team-panel" class="player-panel bg-blue-900/30 border border-blue-500 rounded-lg p-3">
                     <div class="text-center mb-3">
                         <div class="text-blue-400 font-bold" data-i18n="play.you">YOU</div>
-                        <div id="player-username" class="text-sm text-blue-200">Loading...</div>
+                        <div id="player-username" class="text-sm text-blue-200">…</div>
                     </div>
                     <div id="player-team-units" class="space-y-1">
                         <!-- Units will be populated here -->
@@ -151,7 +130,7 @@
                 <div id="opponent-team-panel" class="player-panel bg-red-900/30 border border-red-500 rounded-lg p-3">
                     <div class="text-center mb-3">
                         <div class="text-red-400 font-bold" data-i18n="play.opponent">OPPONENT</div>
-                        <div id="opponent-username" class="text-sm text-red-200">Loading...</div>
+                        <div id="opponent-username" class="text-sm text-red-200">…</div>
                     </div>
                     <div id="opponent-team-units" class="space-y-1">
                         <!-- Units will be populated here -->
@@ -171,12 +150,17 @@
         </aside>
 
         <!-- Game Board Area -->
-        <div class="flex-1 flex flex-col">
+        <div class="flex-1 min-w-0 min-h-0 flex flex-col">
+            <div id="opponent-away" class="hidden flex-shrink-0 bg-amber-700 text-white text-center text-sm font-semibold px-3 py-1.5" role="status"></div>
+
+            <button type="button" id="turn-reason" class="flex-shrink-0 w-full bg-gray-800/70 hover:bg-gray-700 text-gray-200 text-xs py-1 px-2 text-center">
+                <span id="turn-reason-text"></span> <span class="inline-block border border-gray-400 rounded-full w-4 h-4 leading-[14px] text-[10px] font-bold">?</span>
+            </button>
 
             <!-- Game Canvas Container -->
-            <div class="flex-1 flex items-center justify-center p-4">
-                <div class="game-panel rounded-lg shadow-2xl">
-                    <div id="game-canvas-container" class="relative">
+            <div class="flex-1 min-h-0 p-1 md:p-3">
+                <div class="relative w-full h-full">
+                    <div id="game-canvas-container">
                         <!-- P5.js canvas will be created here -->
                         <div id="loading-overlay" class="absolute inset-0 bg-gray-900 bg-opacity-75 flex items-center justify-center">
                             <div class="text-center">
@@ -188,7 +172,7 @@
                 </div>
             </div>
 
-            <div class="bg-gray-800 border-t border-gray-700 p-2 hidden md:block">
+            <div class="bg-gray-800 border-t border-gray-700 p-2 min-h-[37px] flex-shrink-0 hidden md:block">
                 <div class="flex items-center justify-between">
                     <div id="action-info" class="text-sm text-gray-400" data-i18n="play.selectHint">
                         Select a unit to see available actions
@@ -287,6 +271,10 @@
                     <button id="play-again-btn" 
                             class="w-full bg-green-600 hover:bg-green-700 text-white font-bold py-3 px-6 rounded-lg transition-colors">
                         <span data-i18n="play.playAgain">Play Again</span>
+                    </button>
+                    <button id="watch-replay-btn" type="button"
+                            class="w-full bg-gray-600 hover:bg-gray-700 text-white font-bold py-3 px-6 rounded-lg transition-colors" data-i18n="end.watchReplay">
+                        Watch replay
                     </button>
                     <button id="back-to-main-btn" 
                             class="w-full bg-gray-600 hover:bg-gray-700 text-white font-bold py-3 px-6 rounded-lg transition-colors" data-i18n="play.backMenu">

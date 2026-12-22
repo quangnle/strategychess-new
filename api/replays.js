@@ -1,5 +1,5 @@
 import express from 'express';
-import { getReplay, listReplays, upsertAiReplay } from '../services/replayStore.js';
+import { getReplay, listReplays, replayState, upsertAiReplay } from '../services/replayStore.js';
 
 const router = express.Router();
 
@@ -13,7 +13,7 @@ router.get('/:id', (req, res) => {
         res.status(404).json({ error: 'Replay not found' });
         return;
     }
-    res.json(replay);
+    res.json({ ...replay, state: replayState(replay) });
 });
 
 router.post('/', (req, res) => {

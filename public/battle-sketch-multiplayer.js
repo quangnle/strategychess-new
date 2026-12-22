@@ -3,6 +3,7 @@ import { BOARD_COLS, BOARD_ROWS, UNIT_TYPES } from '/core-logic/definitions.js';
 import { t } from './i18n.js';
 import GameLogic from '/core-logic/game-logic.js';
 import { mountCanvas, loadImages, drawImage, rgba, fillTriangle, drawHpHearts, drawActedMarker, unitHasActed, actionArrowOpacity } from './canvas-2d.js';
+import { canSuicide, confirmSuicide } from './battle-ui.js';
 import { UnitAnimator, animationImagePaths, snapshotUnit, isMeleeAttacker } from './unit-anim.js';
 
 class BattleGraphicsMultiplayer {
@@ -24,35 +25,7 @@ class BattleGraphicsMultiplayer {
         this.currentTurnActionArrows = [];
         this.lastTurnTeamId = null;
         
-        // Device detection and responsive sizing
-        this.deviceType = this.detectDeviceType();
-        this.viewportSize = this.getViewportSize();
-        
-        // Canvas dimensions - now responsive
-        const canvasConfig = this.calculateCanvasSize();
-        this.canvasWidth = canvasConfig.width;
-        this.canvasHeight = canvasConfig.height;
-        this.topPanelHeight = canvasConfig.topPanelHeight;
-        
-        // Calculate cell size with responsive constraints
-        this.cellSize = this.calculateCellSize();
-        
-        // Cell dimensions are set by calculateCellSize method
-        // this.cellWidth and this.cellHeight are already set
-        
-        // Board positioning
-        this.boardWidth = BOARD_COLS * this.cellWidth;
-        this.boardHeight = BOARD_ROWS * this.cellHeight;
-        
-        // For mobile: center board horizontally, top panel at top
-        if (this.deviceType === 'mobile') {
-            this.offsetX = 0; // No horizontal offset for mobile (already centered by margin)
-            this.offsetY = this.topPanelHeight + 5; // 5px gap below top panel
-        } else {
-            // For tablet/desktop: center board in canvas
-            this.offsetX = (this.canvasWidth - this.boardWidth) / 2;
-            this.offsetY = this.topPanelHeight + 5;
-        }
+        this.layoutBoard();
         
         this.images = {};
         this.animImages = {};
@@ -63,189 +36,34 @@ class BattleGraphicsMultiplayer {
         this.initCanvas();
     }
 
-    // Device detection and responsive sizing methods
-    detectDeviceType() {
-        const width = window.innerWidth;
-        const height = window.innerHeight;
-        const userAgent = navigator.userAgent.toLowerCase();
-        
-        // Mobile detection
-        const isMobile = /android|webos|iphone|ipad|ipod|blackberry|iemobile|opera mini/i.test(userAgent) ||
-                        (width <= 768 && height <= 1024);
-        
-        // Tablet detection
-        const isTablet = !isMobile && (width <= 1024 && width > 768);
-        
-        if (isMobile) return 'mobile';
-        if (isTablet) return 'tablet';
-        return 'desktop';
+    // Fit the info panel and the whole board inside the container
+    layoutBoard() {
+        const container = document.getElementById('game-canvas-container');
+        const availW = container?.clientWidth || 550;
+        const availH = container?.clientHeight || 700;
+        const gap = 5;
+
+        this.topPanelHeight = availH < 640 ? 86 : 100;
+        const fitW = availW / BOARD_COLS;
+        const fitH = (availH - this.topPanelHeight - gap) / BOARD_ROWS;
+        this.cellWidth = Math.max(16, Math.min(fitW, fitH, 72));
+        // Narrow screens have height to spare: slightly taller cells are easier to tap
+        const stretch = window.innerWidth < 768 ? 1.1 : 1;
+        this.cellHeight = Math.max(this.cellWidth, Math.min(this.cellWidth * stretch, fitH));
+        this.cellSize = this.cellHeight;
+
+        this.boardWidth = BOARD_COLS * this.cellWidth;
+        this.boardHeight = BOARD_ROWS * this.cellHeight;
+        this.offsetX = 0;
+        this.offsetY = this.topPanelHeight + gap;
+        this.canvasWidth = this.boardWidth;
+        this.canvasHeight = this.offsetY + this.boardHeight;
     }
-    
-    getViewportSize() {
-        return {
-            width: window.innerWidth,
-            height: window.innerHeight
-        };
-    }
-    
-    calculateCanvasSize() {
-        const { width: viewportWidth, height: viewportHeight } = this.viewportSize;
-        
-        let config = {
-            width: 800,
-            height: 730,
-            topPanelHeight: 100
-        };
-        
-        switch (this.deviceType) {
-            case 'mobile':
-                // Mobile: Fixed layout with specific measurements
-                const mobileMargin = 5; // 5px margin each side
-                const availableWidth = viewportWidth - (mobileMargin * 2); // Total 10px margin
-                const topPanelHeight = 100; // Fixed 100px top panel
-                
-                // Calculate cell dimensions
-                const cellWidth = availableWidth / BOARD_COLS; // (W - 10) / 11
-                const cellHeight = cellWidth * 1.1; // 110% of width
-                
-                // Calculate total board height
-                const boardHeight = BOARD_ROWS * cellHeight;
-                
-                // Calculate total canvas height needed
-                const totalCanvasHeight = topPanelHeight + boardHeight + 10; // 10px bottom margin
-                
-                config.width = availableWidth;
-                config.height = Math.min(totalCanvasHeight, viewportHeight * 0.95); // Max 95% of viewport
-                config.topPanelHeight = topPanelHeight;
-                break;
-                
-            case 'tablet':
-                // Tablet: Balanced approach
-                const tabletWidth = Math.min(viewportWidth * 0.9, 800);
-                const tabletHeight = Math.min(viewportHeight * 0.85, 650);
-                config.width = tabletWidth;
-                config.height = tabletHeight;
-                config.topPanelHeight = Math.max(70, tabletWidth * 0.1);
-                break;
-                
-            case 'desktop':
-            default:
-                // Desktop: Keep original size
-                break;
-        }
-        
-        return config;
-    }
-    
-    calculateCellSize() {
-        const gameAreaHeight = this.canvasHeight - this.topPanelHeight;
-        
-        // Calculate cell sizes separately for width and height
-        const cellWidth = this.canvasWidth / BOARD_COLS;
-        const cellHeight = gameAreaHeight / BOARD_ROWS;
-        
-        // For mobile: use fixed layout calculations
-        if (this.deviceType === 'mobile') {
-            // Use the calculated values from calculateCanvasSize
-            const mobileMargin = 5;
-            const availableWidth = this.canvasWidth;
-            const calculatedCellWidth = availableWidth / BOARD_COLS;
-            const calculatedCellHeight = calculatedCellWidth * 1.1;
-            
-            this.cellWidth = calculatedCellWidth;
-            this.cellHeight = calculatedCellHeight;
-            
-            return calculatedCellHeight; // Return height as primary cell size
-        }
-        
-        // For tablet and desktop: keep square cells
-        const baseCellSize = Math.min(cellWidth, cellHeight);
-        
-        let minCellSize, maxCellSize;
-        switch (this.deviceType) {
-            case 'tablet':
-                minCellSize = 30;
-                maxCellSize = 50;
-                break;
-            case 'desktop':
-            default:
-                minCellSize = 35;
-                maxCellSize = 60;
-                break;
-        }
-        
-        const constrainedSize = Math.max(minCellSize, Math.min(maxCellSize, baseCellSize));
-        this.cellWidth = constrainedSize;
-        this.cellHeight = constrainedSize;
-        
-        return constrainedSize;
-    }
-    
-    handleWindowResize() {
-        // Debounce resize events
-        if (this.resizeTimeout) {
-            clearTimeout(this.resizeTimeout);
-        }
-        
-        this.resizeTimeout = setTimeout(() => {
-            // Update viewport size
-            this.viewportSize = this.getViewportSize();
-            
-            // Recalculate canvas size
-            const canvasConfig = this.calculateCanvasSize();
-            this.canvasWidth = canvasConfig.width;
-            this.canvasHeight = canvasConfig.height;
-            this.topPanelHeight = canvasConfig.topPanelHeight;
-            
-            // Recalculate cell size
-            this.cellSize = this.calculateCellSize();
-            
-            // Update board dimensions
-            this.boardWidth = BOARD_COLS * this.cellWidth;
-            this.boardHeight = BOARD_ROWS * this.cellHeight;
-            
-            // Update board positioning based on device type
-            if (this.deviceType === 'mobile') {
-                this.offsetX = 0; // No horizontal offset for mobile
-                this.offsetY = this.topPanelHeight + 5;
-            } else {
-                this.offsetX = (this.canvasWidth - this.boardWidth) / 2;
-                this.offsetY = this.topPanelHeight + 5;
-            }
-            
-            if (this.host) {
-                this.host.setCssSize(this.canvasWidth, this.canvasHeight);
-            }
-            
-            console.log(`📱 Canvas resized for ${this.deviceType}: ${this.canvasWidth}x${this.canvasHeight}, cellSize: ${this.cellWidth.toFixed(1)}x${this.cellHeight.toFixed(1)}px`);
-        }, 250); // 250ms debounce
-    }
-    
-    // Debug method to show responsive info
-    logResponsiveInfo() {
-        console.log('📱 Responsive Canvas Info:', {
-            deviceType: this.deviceType,
-            viewport: this.viewportSize,
-            canvas: { width: this.canvasWidth, height: this.canvasHeight },
-            cellSize: { width: this.cellWidth, height: this.cellHeight },
-            board: { width: this.boardWidth, height: this.boardHeight },
-            offsets: { x: this.offsetX, y: this.offsetY },
-            topPanelHeight: this.topPanelHeight
-        });
-        
-        // Mobile layout verification
-        if (this.deviceType === 'mobile') {
-            const expectedCellWidth = (this.viewportSize.width - 10) / BOARD_COLS;
-            const expectedCellHeight = expectedCellWidth * 1.1;
-            console.log('📐 Mobile Layout Check:', {
-                expectedCellWidth: expectedCellWidth.toFixed(1),
-                actualCellWidth: this.cellWidth.toFixed(1),
-                expectedCellHeight: expectedCellHeight.toFixed(1),
-                actualCellHeight: this.cellHeight.toFixed(1),
-                topPanelHeight: this.topPanelHeight,
-                aspectRatio: (this.cellHeight / this.cellWidth).toFixed(2)
-            });
-        }
+
+    handleResize() {
+        if (!this.host) return;
+        this.layoutBoard();
+        this.host.setCssSize(this.canvasWidth, this.canvasHeight);
     }
 
     loadImages() {
@@ -282,18 +100,18 @@ class BattleGraphicsMultiplayer {
         };
         window.addEventListener('keydown', this._onKey);
 
-        this._onResize = () => this.handleWindowResize();
-        window.addEventListener('resize', this._onResize);
+        // The container also changes size when the bars around it fill up, not only with the window
+        this._resizeObserver = new ResizeObserver(() => this.handleResize());
+        this._resizeObserver.observe(document.getElementById('game-canvas-container'));
 
         this.host.startLoop(() => this.draw());
     }
 
     destroy() {
-        if (this.resizeTimeout) clearTimeout(this.resizeTimeout);
+        this._resizeObserver?.disconnect();
         if (this.host) {
             this.host.canvas.removeEventListener('pointerdown', this._onPointer);
             window.removeEventListener('keydown', this._onKey);
-            window.removeEventListener('resize', this._onResize);
             this.host.destroy();
             this.host = null;
         }
@@ -351,7 +169,7 @@ class BattleGraphicsMultiplayer {
                     this.highlightedCells = [];
                     // Clear UI info
                     if (window.updateSelectedUnitInfo) window.updateSelectedUnitInfo(null);
-                    if (window.updateActionInfo) window.updateActionInfo('');
+                    if (window.updateActionInfo) window.updateActionInfo(t(this.gameLogic.currentTurnTeamId === this.playerTeam ? 'play.selectHint' : 'play.oppTurnHint'));
                 } else if (this.selectedUnit) {
                     // 🎯 CRITICAL: Tìm unit với updated data từ server bằng ID
                     const allUnits = [...this.gameLogic.matchInfo.team1.units, ...this.gameLogic.matchInfo.team2.units];
@@ -369,7 +187,7 @@ class BattleGraphicsMultiplayer {
                         this.selectedUnit = null;
                         this.highlightedCells = [];
                         if (window.updateSelectedUnitInfo) window.updateSelectedUnitInfo(null);
-                        if (window.updateActionInfo) window.updateActionInfo('');
+                        if (window.updateActionInfo) window.updateActionInfo(t(this.gameLogic.currentTurnTeamId === this.playerTeam ? 'play.selectHint' : 'play.oppTurnHint'));
                     }
                 }
             }
@@ -389,9 +207,9 @@ class BattleGraphicsMultiplayer {
         if (window.updateActionInfo) {
             const isMyTurn = this.gameLogic && this.gameLogic.currentTurnTeamId === this.playerTeam;
             if (isMyTurn) {
-                window.updateActionInfo('Select a unit to see available actions');
+                window.updateActionInfo(t('play.selectHint'));
             } else {
-                window.updateActionInfo("Opponent's turn");
+                window.updateActionInfo(t('play.oppTurnHint'));
             }
         }
     }
@@ -707,7 +525,7 @@ class BattleGraphicsMultiplayer {
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.font = '24px sans-serif';
-        ctx.fillText('Loading Game...', this.canvasWidth / 2, this.canvasHeight / 2);
+        ctx.fillText(t('play.loading'), this.canvasWidth / 2, this.canvasHeight / 2);
     }
 
     drawGameEndScreen(result) {
@@ -734,7 +552,9 @@ class BattleGraphicsMultiplayer {
             resultColor = [255, 255, 0];
         }
 
-        const winImg = result === 1 ? this.images['Base_blue'] : result === 2 ? this.images['Base_red'] : null;
+        // The player's own side is always drawn blue, whichever team they are
+        const playerWon = result === (this.isPlayerBlue ? 1 : 2);
+        const winImg = result === 3 ? null : this.images[playerWon ? 'Base_blue' : 'Base_red'];
         if (winImg) {
             const size = Math.min(this.canvasWidth, this.canvasHeight) * 0.22;
             drawImage(ctx, winImg, this.canvasWidth / 2 - size / 2, this.canvasHeight / 2 - size - 20, size, size);
@@ -786,7 +606,7 @@ class BattleGraphicsMultiplayer {
         ctx.textBaseline = 'middle';
         ctx.font = 'bold 12px sans-serif';
 
-        const teamLabel = isPlayerTeam ? 'YOU' : 'OPPONENT';
+        const teamLabel = isPlayerTeam ? t('play.you') : t('play.opponent');
         ctx.fillText(teamLabel, x + width / 2, y + 15);
         
         // Movement points - prefer server-calculated values, fallback to client calculation
@@ -817,22 +637,22 @@ class BattleGraphicsMultiplayer {
         }
         
         ctx.font = '10px sans-serif';
-        ctx.fillText(`Movement: ${movementPoints}`, x + width / 2, y + 30);
+        ctx.fillText(t('play.mp', { n: movementPoints }), x + width / 2, y + 30);
 
         if (isMyTurn) {
             ctx.fillStyle = rgba(255, 255, 0);
             ctx.font = '10px sans-serif';
-            ctx.fillText('YOUR TURN', x + width / 2, y + 45);
+            ctx.fillText(t('play.yourTurn'), x + width / 2, y + 45);
         } else if (isCurrentTeam) {
             ctx.fillStyle = rgba(255, 100, 100);
             ctx.font = '10px sans-serif';
-            ctx.fillText('OPPONENT TURN', x + width / 2, y + 45);
+            ctx.fillText(t('play.oppTurn'), x + width / 2, y + 45);
         }
 
         if (this.gameLogic && team.teamId === this.gameLogic.priorityTeamId) {
             ctx.fillStyle = rgba(255, 255, 0);
             ctx.font = '8px sans-serif';
-            ctx.fillText('★ PRIORITY', x + width / 2, y + height - 10);
+            ctx.fillText(t('play.priority'), x + width / 2, y + height - 10);
         }
     }
 
@@ -848,7 +668,7 @@ class BattleGraphicsMultiplayer {
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.font = 'bold 11px sans-serif';
-        ctx.fillText('SELECTED UNIT', x + width / 2, y + 12);
+        ctx.fillText(t('play.selectedUnit'), x + width / 2, y + 12);
 
         if (this.selectedUnit) {
             const unitSize = 40;
@@ -865,7 +685,7 @@ class BattleGraphicsMultiplayer {
             ctx.fillText(statsText, x + width / 2, y + 78);
         } else {
             ctx.font = '9px sans-serif';
-            ctx.fillText('Click unit to select', x + width / 2, y + 50);
+            ctx.fillText(t('play.clickUnit'), x + width / 2, y + 50);
         }
     }
 
@@ -1201,15 +1021,8 @@ class BattleGraphicsMultiplayer {
     handleKeyPress(key) {
         if (key === 'Escape') {
             this.clearSelection();
-        } else if (key === 's' || key === 'S') {
-            // Skip turn
-            if (this.gameLogic && this.gameLogic.currentTurnTeamId === this.playerTeam) {
-                this.sendAction('end_turn', {});
-                if (window.addGameLog) {
-                    window.addGameLog('You skipped your turn');
-                }
-            }
         }
+        // S (skip turn) is handled once, in play.js
     }
 
     // Helper functions
@@ -1290,16 +1103,12 @@ class BattleGraphicsMultiplayer {
         this.updateHighlights();
         
         // Update UI
-        if (window.addGameLog) {
-            window.addGameLog(`Selected ${unit.name}`);
-        }
-        
         if (window.updateSelectedUnitInfo) {
             window.updateSelectedUnitInfo(unit);
         }
         
         if (window.updateActionInfo) {
-            window.updateActionInfo(`Selected ${unit.name} - Choose your action`);
+            window.updateActionInfo(t('play.selected', { unit: unit.name }));
         }
     }
 
@@ -1416,6 +1225,11 @@ class BattleGraphicsMultiplayer {
         });
     }
 
+    async askSuicide(unit) {
+        if (!await confirmSuicide(this.gameLogic, unit)) return;
+        if (this.host && this.selectedUnit?.id === unit.id) this.sendAction('suicide', { unit });
+    }
+
     handleActionClick(row, col, clickedUnit) {
         const selectedUnit = this.selectedUnit;
         
@@ -1424,9 +1238,7 @@ class BattleGraphicsMultiplayer {
         if (clickedUnit) {
             // Clicked on a unit - determine action type
             if (clickedUnit.id === selectedUnit.id) {
-                // Clicked on same unit - try suicide
-                // console.log('🔥 Attempting suicide action');
-                this.sendAction('suicide', { unit: selectedUnit });
+                if (canSuicide(selectedUnit)) this.askSuicide(selectedUnit);
                 return;
             }
             

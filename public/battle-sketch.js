@@ -5,6 +5,7 @@ import GameLogic from '/core-logic/game-logic.js';
 import Processor from '/ai-processor/processor.js';
 import { AIDriver, AI_MODE } from './ai-driver.js';
 import { mountCanvas, loadImages, drawImage, rgba, fillTriangle, strokeCircle, drawHpHearts, drawActedMarker, unitHasActed, actionArrowOpacity } from './canvas-2d.js';
+import { canSuicide, confirmSuicide } from './battle-ui.js';
 import { UnitAnimator, animationImagePaths, snapshotUnit, isMeleeAttacker } from './unit-anim.js';
 
 class BattleGraphics {
@@ -24,7 +25,7 @@ class BattleGraphics {
         this._reportedEnd = false;
         this.ai = new AIDriver(this.gameLogic, {
             mode: aiOptions.mode || AI_MODE.OFF,
-            timeMs: aiOptions.timeMs ?? 3000,
+            level: aiOptions.level,
             autoPlay: aiOptions.autoPlay ?? true,
             onMoveApplied: (trace) => {
                 this.recentActions = trace;
@@ -100,11 +101,7 @@ class BattleGraphics {
         this._onPointer = (e) => {
             e.preventDefault();
             if (this.replayMode) return;
-            const result = this.gameLogic.isGameEnd();
-            if (result !== 0) {
-                this.drawGameEndInfoBoard(result);
-                return;
-            }
+            if (this.gameLogic.isGameEnd() !== 0) return;
             const { x, y } = this.host.eventToLocal(e);
             this.handleCanvasClick(x, y);
         };
@@ -112,11 +109,7 @@ class BattleGraphics {
 
         this._onKey = (e) => {
             if (this.replayMode) return;
-            const result = this.gameLogic.isGameEnd();
-            if (result !== 0) {
-                this.drawGameEndInfoBoard(result);
-                return;
-            }
+            if (this.gameLogic.isGameEnd() !== 0) return;
             this.handleKeyPress(e.key);
         };
         this.host.canvas.addEventListener('keydown', this._onKey);
@@ -147,17 +140,15 @@ class BattleGraphics {
 
         const result = this.gameLogic.isGameEnd();
         const animating = this.animator.isBusy();
-        if (result !== 0 && !this.replayMode && !animating) {
-            if (!this._reportedEnd) {
-                this._reportedEnd = true;
-                try { this.onGameEnd(result); } catch (err) { console.warn('replay end', err); }
-            }
-            this.drawGameEndInfoBoard(result);
-            this._syncHud();
-            return;
+        // The final position stays on the board; the page shows the result around it
+        this._ended = result !== 0;
+        if (this._ended && !this.replayMode && !animating && !this._reportedEnd) {
+            this._reportedEnd = true;
+            this.gameLogic.currentTurnUnit = null;
+            try { this.onGameEnd(result); } catch (err) { console.warn('replay end', err); }
         }
 
-        if (this.ai && !this.replayMode && !animating) this.ai.tick();
+        if (this.ai && !this.replayMode && !animating && !this._ended) this.ai.tick();
 
         const busy = this.animator.isBusy();
         this.drawBoard();
@@ -335,7 +326,7 @@ class BattleGraphics {
         const y = this.offsetY + row * this.cellSize;
 
         const acted = unit.hp > 0 && unitHasActed(this.gameLogic, unit);
-        const canBeSelected = unit.hp > 0 &&
+        const canBeSelected = !this._ended && unit.hp > 0 &&
                              unit.teamId === this.gameLogic.currentTurnTeamId &&
                              !acted &&
                              unit.name !== "Base" &&
@@ -497,44 +488,32 @@ class BattleGraphics {
         });
     }
 
-    drawGameEndInfoBoard(result) {
-        const ctx = this.ctx;
-        const panelX = this.offsetX;
-        const panelY = this.offsetY;
-        const panelWidth = this.boardWidth;
-        const panelHeight = this.boardHeight;
-
-        ctx.fillStyle = rgba(0, 0, 0, 180);
-        ctx.fillRect(panelX, panelY, panelWidth, panelHeight);
-
-        const winnerKey = result === 1 ? 'Base_blue' : result === 2 ? 'Base_red' : null;
-        const img = winnerKey ? this.images[winnerKey] : null;
-        const cx = panelX + panelWidth / 2;
-        const cy = panelY + panelHeight / 2;
-        if (img) {
-            const size = Math.min(panelWidth, panelHeight) * 0.28;
-            drawImage(ctx, img, cx - size / 2, cy - size - 8, size, size);
-        }
-
-        ctx.fillStyle = rgba(255);
-        ctx.font = `bold ${Math.max(16, this.cellSize * 0.55)}px sans-serif`;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(t('end.gameEnd'), cx, cy + 8);
-
-        const labelText = result === 1 ? t('end.blueWins') : result === 2 ? t('end.redWins') : t('end.draw');
-        ctx.fillStyle = result === 1 ? rgba(96, 165, 250) : result === 2 ? rgba(248, 113, 113) : rgba(255);
-        ctx.font = `${Math.max(14, this.cellSize * 0.4)}px sans-serif`;
-        ctx.fillText(labelText, cx, cy + 36);
-    }
-
     resizeBoard() {
         if (!this.host) return;
         this.layoutBoard();
         this.host.setCssSize(this.canvasWidth, this.canvasHeight);
     }
 
+    // The AI is choosing a move, or is about to
+    isAiTurn() {
+        return !!this.ai && (this.ai.thinking || (this.ai.autoPlay && this.ai.controlsCurrentTurn()));
+    }
+
+    canEndTurn() {
+        return !this.isAiTurn() && !this.animator.isBusy() && !this._pendingAdvance;
+    }
+
+    // A unit that has moved must finish its own turn: no switching, no deselecting
+    hasCommittedUnit() {
+        return !!this.gameLogic.currentTurnUnit && this.gameLogic.currentTurnActions.hasMoved;
+    }
+
+    deselectUnit() {
+        if (!this.hasCommittedUnit()) this.gameLogic.currentTurnUnit = null;
+    }
+
     canSelectUnit(unit) {
+        if (this.hasCommittedUnit() && unit.id !== this.gameLogic.currentTurnUnit.id) return false;
         return unit.teamId === this.gameLogic.currentTurnTeamId &&
                !this.gameLogic.hasEndedTurn(unit) &&
                unit.name !== "Base" &&
@@ -570,9 +549,9 @@ class BattleGraphics {
             if (this.canSelectUnit(clickedUnit)) {
                 const canHeal = this.gameLogic.getHealableTargets(currentUnit).some(target => target.id === clickedUnit.id);
                 const canSacrifice = this.gameLogic.getSacrificeableTargets(currentUnit).some(target => target.id === clickedUnit.id);
-                const canSuicide = clickedUnit.id === currentUnit.id;
+                const isSelf = clickedUnit.id === currentUnit.id;
 
-                if (canHeal || canSacrifice || canSuicide) {
+                if (canHeal || canSacrifice || isSelf) {
                     this.handleUnitClick(clickedUnit, currentUnit);
                 } else {
                     this.gameLogic.currentTurnUnit = clickedUnit;
@@ -612,18 +591,7 @@ class BattleGraphics {
 
     handleUnitClick(clickedUnit, currentUnit) {
         if (clickedUnit.id === currentUnit.id) {
-            const suicideSuccess = this.gameLogic.makeSuicide(currentUnit);
-            if (suicideSuccess) {
-                console.log('Suicide executed');
-                this._logReplay([{ action: 'suicide', unitId: currentUnit.id }]);
-                const result = this.gameLogic.isGameEnd();
-                if (result !== 0) {
-                    this.drawGameEndInfoBoard(result);
-                    return;
-                }
-                console.log('Suicide executed, switching to next turn');
-                this.gameLogic.newTurn();
-            }
+            if (canSuicide(currentUnit)) this.askSuicide(currentUnit);
             return;
         }
 
@@ -696,9 +664,17 @@ class BattleGraphics {
         console.log('No valid action for clicked unit');
     }
 
+    async askSuicide(unit) {
+        if (!await confirmSuicide(this.gameLogic, unit)) return;
+        if (!this.host || this.gameLogic.currentTurnUnit !== unit) return;
+        if (!this.gameLogic.makeSuicide(unit)) return;
+        this._logReplay([{ action: 'suicide', unitId: unit.id }]);
+        if (this.gameLogic.isGameEnd() === 0) this.gameLogic.newTurn();
+    }
+
     handleKeyPress(key) {
         if (key === 'Escape') {
-            this.gameLogic.currentTurnUnit = null;
+            this.deselectUnit();
             return;
         }
         if (key === 'd' || key === 'D') {

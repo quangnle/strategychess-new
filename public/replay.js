@@ -1,4 +1,6 @@
-import { t, initI18n } from './i18n.js';
+import { t, getLang, initI18n } from './i18n.js';
+import { UNIT_TYPES } from '/core-logic/definitions.js';
+import { myReplayIds } from './replay-recorder.js';
 import BattleGraphics from './battle-sketch.js';
 import { applyLoggedAction } from '/core-logic/replay-actions.js';
 import { snapshotUnit } from './unit-anim.js';
@@ -13,26 +15,58 @@ let playing = false;
 let playTimer = null;
 
 const listEl = document.getElementById('replay-list');
+const scopeEl = document.getElementById('replay-scope');
 const viewerEl = document.getElementById('replay-viewer');
 const metaEl = document.getElementById('replay-meta');
 const statusEl = document.getElementById('replay-status');
 const stepEl = document.getElementById('replay-step');
 
-function playerName(replay, team) {
-    const player = (replay.players || []).find(item => item.team === team);
-    return player?.username || (team === 'blue' ? 'Blue' : 'Red');
+const mine = new Set(myReplayIds());
+let myUserId = null;
+try { myUserId = JSON.parse(localStorage.getItem('lobbyUser'))?.userId || null; } catch { /* no saved user */ }
+
+function escapeHtml(text) {
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
 }
 
-function winnerText(winner) {
-    if (!winner) return t('replay.live');
+// The side this device played, or null (someone else's match, AI vs AI, two local players)
+function myTeam(replay) {
+    if (!mine.has(replay.matchId)) return null;
+    const players = replay.players || [];
+    const me = replay.source === 'ai'
+        ? players.find(player => player.username === 'You')
+        : players.find(player => player.userId === myUserId);
+    return me?.team || null;
+}
+
+function teamName(team) {
+    return t(team === 'red' ? 'ai.red' : 'ai.blue');
+}
+
+function playerName(replay, team) {
+    if (myTeam(replay) === team) return t('replay.you');
+    const name = (replay.players || []).find(item => item.team === team)?.username;
+    if (!name || name === 'Blue' || name === 'Red') return teamName(team);
+    return name === 'You' ? t('replay.guest') : name;
+}
+
+function winnerText(replay) {
+    const { winner } = replay;
+    if (!winner) return t(replay.state === 'live' ? 'replay.live' : 'replay.abandoned');
     if (winner === 'draw') return t('replay.draw');
-    if (winner === 'blue') return t('replay.blueWins');
-    if (winner === 'red') return t('replay.redWins');
-    if (typeof winner === 'object') {
-        const team = winner.team === 'red' ? 'Red' : 'Blue';
-        return t('replay.forfeit', { team });
-    }
-    return t('replay.live');
+    const team = typeof winner === 'object' ? winner.team : winner;
+    const me = myTeam(replay);
+    if (me) return t(me === team ? 'replay.youWin' : 'replay.youLose');
+    if (typeof winner === 'object') return t('replay.forfeit', { team: teamName(team) });
+    return t(team === 'red' ? 'replay.redWins' : 'replay.blueWins');
+}
+
+function winnerColor(replay) {
+    const me = myTeam(replay);
+    if (!replay.winner || replay.winner === 'draw' || !me) return 'text-gray-200';
+    return me === (replay.winner.team || replay.winner) ? 'text-green-400' : 'text-red-400';
 }
 
 function sourceText(source) {
@@ -43,28 +77,49 @@ function formatWhen(iso) {
     if (!iso) return '';
     const date = new Date(iso);
     if (Number.isNaN(date.getTime())) return '';
-    return date.toLocaleString();
+    return date.toLocaleString(getLang() === 'vi' ? 'vi-VN' : 'en-US', { dateStyle: 'short', timeStyle: 'short' });
 }
+
+function sideHtml(replay, team) {
+    const hero = replay.heroes?.[team];
+    const img = UNIT_TYPES[hero]?.[`image_${team}`];
+    return `<span class="inline-flex items-center gap-1.5">
+        ${img ? `<img src="${img}" alt="" class="w-8 h-8">` : ''}
+        <span><span class="${team === 'red' ? 'text-red-300' : 'text-blue-300'}">${escapeHtml(playerName(replay, team))}</span>
+        ${UNIT_TYPES[hero] ? `<span class="block text-[11px] font-normal text-gray-400">${hero}</span>` : ''}</span>
+    </span>`;
+}
+
+let scope = 'mine';
 
 function renderList() {
     if (!listEl) return;
-    if (!replays.length) {
-        listEl.innerHTML = `<div class="text-center text-gray-400 text-sm">${t('replay.empty')}</div>`;
+    document.querySelectorAll('[data-scope]').forEach(btn => {
+        const on = btn.dataset.scope === scope;
+        btn.classList.toggle('bg-yellow-500', on);
+        btn.classList.toggle('text-gray-900', on);
+        btn.classList.toggle('bg-gray-700', !on);
+        btn.classList.toggle('text-white', !on);
+        btn.setAttribute('aria-pressed', String(on));
+    });
+    // Matches left before the first move have nothing to watch
+    const shown = replays.filter(replay =>
+        (replay.actionCount > 0 || replay.state === 'live') && (scope === 'all' || mine.has(replay.matchId)));
+    if (!shown.length) {
+        listEl.innerHTML = `<div class="text-center text-gray-300 text-sm">${t(scope === 'mine' ? 'replay.emptyMine' : 'replay.empty')}</div>`;
         return;
     }
     listEl.innerHTML = '';
-    replays.forEach(replay => {
+    shown.forEach(replay => {
         const row = document.createElement('button');
         row.type = 'button';
         row.className = 'w-full text-left bg-gray-900/80 hover:bg-gray-700 border border-gray-600 rounded p-3 flex items-center justify-between gap-3';
-        const blue = playerName(replay, 'blue');
-        const red = playerName(replay, 'red');
         row.innerHTML = `
-            <div>
-                <div class="font-semibold">${blue} <span class="text-gray-400">vs</span> ${red}</div>
-                <div class="text-xs text-gray-400 mt-1">${sourceText(replay.source)} · ${winnerText(replay.winner)} · ${formatWhen(replay.createdAt)}</div>
+            <div class="min-w-0">
+                <div class="font-semibold flex flex-wrap items-center gap-x-3 gap-y-1">${sideHtml(replay, 'blue')} <span class="text-gray-400 text-sm">vs</span> ${sideHtml(replay, 'red')}</div>
+                <div class="text-xs text-gray-400 mt-1.5"><span class="font-bold ${winnerColor(replay)}">${winnerText(replay)}</span> · ${sourceText(replay.source)} · ${t('replay.moves', { n: replay.actionCount ?? 0 })} · ${formatWhen(replay.createdAt)}</div>
             </div>
-            <span class="text-xs font-bold text-yellow-300">${t('replay.watch')}</span>
+            <span class="text-xs font-bold text-yellow-300 whitespace-nowrap">${t('replay.watch')}</span>
         `;
         row.addEventListener('click', () => openReplay(replay.matchId));
         listEl.appendChild(row);
@@ -78,6 +133,7 @@ async function loadList() {
         if (!response.ok) throw new Error(String(response.status));
         const data = await response.json();
         replays = Array.isArray(data.replays) ? data.replays : [];
+        if (!replays.some(replay => mine.has(replay.matchId))) scope = 'all';
         renderList();
     } catch {
         if (listEl) listEl.innerHTML = `<div class="text-center text-red-300 text-sm">${t('replay.loadError')}</div>`;
@@ -119,7 +175,7 @@ function paintChrome() {
     if (stepEl) stepEl.textContent = t('replay.step', { n: cursor, total });
     if (metaEl) {
         const round = graphics?.gameLogic?.roundNo ?? 0;
-        metaEl.textContent = `${playerName(current, 'blue')} vs ${playerName(current, 'red')} · ${sourceText(current.source)} · ${winnerText(current.winner)} · ${t('replay.round', { n: round })}`;
+        metaEl.textContent = `${playerName(current, 'blue')} vs ${playerName(current, 'red')} · ${sourceText(current.source)} · ${winnerText(current)} · ${t('replay.round', { n: round })}`;
     }
 }
 
@@ -243,6 +299,7 @@ async function openReplay(matchId) {
         return;
     }
     listEl?.classList.add('hidden');
+    scopeEl?.classList.add('hidden');
     viewerEl?.classList.remove('hidden');
     const url = new URL(window.location.href);
     url.searchParams.set('id', current.matchId);
@@ -256,6 +313,7 @@ function showList() {
     current = null;
     viewerEl?.classList.add('hidden');
     listEl?.classList.remove('hidden');
+    scopeEl?.classList.remove('hidden');
     const url = new URL(window.location.href);
     url.searchParams.delete('id');
     history.replaceState(null, '', url);
@@ -275,6 +333,10 @@ function togglePlay() {
     playTimer = setInterval(stepForward, 800);
 }
 
+document.querySelectorAll('[data-scope]').forEach(btn => btn.addEventListener('click', () => {
+    scope = btn.dataset.scope;
+    renderList();
+}));
 document.getElementById('replay-back-list')?.addEventListener('click', showList);
 document.getElementById('replay-start')?.addEventListener('click', () => { stopPlay(); mountAt(0); });
 document.getElementById('replay-back')?.addEventListener('click', stepBack);

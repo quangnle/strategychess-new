@@ -16,18 +16,20 @@ export const AI_MODE = {
     BOTH: 'both'
 };
 
-export const THINK_LEVELS = [
-    { label: 'Nhanh (1s)', ms: 1000 },
-    { label: 'Vừa (3s)', ms: 3000 },
-    { label: 'Mạnh (6s)', ms: 6000 },
-    { label: 'Rất mạnh (10s)', ms: 10000 }
-];
+// Easy looks only two moves ahead; the others are limited by time
+export const AI_LEVELS = {
+    easy: { timeMs: 1000, maxDepth: 2 },
+    medium: { timeMs: 3000 },
+    hard: { timeMs: 10000 }
+};
 
 export class AIDriver {
     constructor(gameLogic, options = {}) {
         this.gameLogic = gameLogic;
         this.mode = options.mode || AI_MODE.OFF;
-        this.timeMs = options.timeMs ?? 3000;
+        const level = AI_LEVELS[options.level] || AI_LEVELS.medium;
+        this.timeMs = options.timeMs ?? level.timeMs;
+        this.maxDepth = level.maxDepth;
         this.autoPlay = options.autoPlay ?? true;
         this.moveDelayMs = options.moveDelayMs ?? 250;
 
@@ -69,7 +71,6 @@ export class AIDriver {
         this.onUpdate(this);
     }
 
-    setTimeMs(ms) { this.timeMs = ms; }
     setAutoPlay(on) { this.autoPlay = on; this.onUpdate(this); }
 
     // AI có điều khiển phe đang tới lượt không.
@@ -98,6 +99,7 @@ export class AIDriver {
         const snapshot = snapshotFromGameLogic(this.gameLogic);
         if (!snapshot.currentTurnTeamId) return;
 
+        this._searchedPosition = this._positionKey();
         this.thinking = true;
         this.status = 'đang nghĩ...';
         this._requestId++;
@@ -109,7 +111,8 @@ export class AIDriver {
                 type: 'search',
                 requestId: this._requestId,
                 snapshot,
-                timeMs: this.timeMs
+                timeMs: this.timeMs,
+                maxDepth: this.maxDepth
             });
         } else {
             this._thinkOnMainThread(snapshot);
@@ -130,7 +133,7 @@ export class AIDriver {
             const { SearchState, engine, moveToPlan } = this._fallback;
             const state = new SearchState(snapshot);
             // không có worker thì mỗi giây nghĩ là một giây giao diện đứng hình
-            const result = engine.search(state, { timeMs: Math.min(this.timeMs, 1500) });
+            const result = engine.search(state, { timeMs: Math.min(this.timeMs, 1500), maxDepth: this.maxDepth });
 
             this._onWorkerMessage({
                 type: 'result',
@@ -166,8 +169,16 @@ export class AIDriver {
         this.status = 'sẵn sàng';
         this._nextAllowedAt = performance.now() + this.moveDelayMs;
 
-        this.applyPlan(msg.plan);
+        // Bàn cờ đã đổi trong lúc nghĩ thì nước này không còn hợp lệ. Bỏ đi, tick() sẽ
+        // cho nghĩ lại nếu vẫn tới lượt AI.
+        if (this._positionKey() === this._searchedPosition) this.applyPlan(msg.plan);
         this.onUpdate(this);
+    }
+
+    _positionKey() {
+        const gl = this.gameLogic;
+        const units = gl._getAllUnits().map(u => `${u.id}:${u.hp}:${u.row},${u.col}:${gl.hasEndedTurn(u) ? 1 : 0}`);
+        return [gl.roundNo, gl.currentTurnTeamId, ...units].join('|');
     }
 
     // Thực thi kế hoạch lên GameLogic thật. Đây là nơi duy nhất engine chạm vào ván
@@ -250,19 +261,14 @@ export class AIDriver {
 
     // Dòng chữ hiển thị góc màn hình.
     statusLine() {
-        if (this.mode === AI_MODE.OFF) return t('ai.off');
-        const side = this.mode === AI_MODE.BOTH ? t('ai.sideBoth')
-            : this.mode === AI_MODE.BLUE ? t('ai.sideBlue') : t('ai.sideRed');
-        if (this.thinking) return t('ai.thinking', { side });
-        const i = this.lastInfo;
-        if (!i) return t('ai.idle', { side });
-        return t('ai.stats', {
-            side,
-            depth: i.depth,
-            score: i.score.toFixed(0),
-            sec: (i.elapsed / 1000).toFixed(1),
-            nodes: (i.nodes / 1000).toFixed(0)
-        });
+        if (this.gameLogic.isGameEnd() !== 0) return t('end.gameEnd');
+        if (this.thinking) return t('ai.thinking');
+        if (this.controlsCurrentTurn()) return this.autoPlay ? t('ai.thinking') : t('ai.paused');
+        if (this.mode === AI_MODE.OFF) {
+            const isBlue = this.gameLogic.currentTurnTeamId === this.gameLogic.matchInfo.team1.teamId;
+            return t('ai.turnOf', { team: t(isBlue ? 'ai.blue' : 'ai.red') });
+        }
+        return t('ai.yourTurn');
     }
 
     destroy() {

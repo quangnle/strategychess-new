@@ -1,4 +1,7 @@
 import { t, initI18n } from './i18n.js';
+import { AI_LEVELS } from './ai-driver.js';
+import { unitSkillText, unitSkillNames, unitStatsLine } from './unit-info.js';
+import { showToast, showMpHelp, turnReasonText } from './battle-ui.js';
 import { createReplayRecorder, winnerFromResult } from './replay-recorder.js';
 
 // Import modules
@@ -37,40 +40,6 @@ async function loadDefinitions() {
     }
 }
 
-const ABILITY_KEYS = {
-    berserk: 'berserk',
-    lock: 'lock',
-    'adjacent penalty': 'adjacent',
-    'wind walk': 'windwalk',
-    suicide: 'suicide',
-    heal: 'heal',
-    sacrifice: 'sacrifice'
-};
-
-function unitAbilityKeys(unit) {
-    const keys = [];
-    (unit.abilities || []).forEach(name => {
-        const key = ABILITY_KEYS[name];
-        if (key && !keys.includes(key)) keys.push(key);
-    });
-    if (unit.name === 'Trarex') keys.push('trarex');
-    return keys;
-}
-
-function unitSkillText(unit) {
-    return unitAbilityKeys(unit).map(key => t(`ai.skill.${key}`)).join(' ');
-}
-
-function unitSkillNames(unit) {
-    return unitAbilityKeys(unit).map(key => t(`ai.skillName.${key}`)).join(' · ');
-}
-
-function unitStatsLine(unit) {
-    let line = `❤ ${unit.hp}  🦵 ${unit.speed}  ⚔ ${unit.range}`;
-    if (unit.magicRange > 0) line += `  🔮 ${unit.magicRange}`;
-    return line;
-}
-
 // Team state management
 class TeamManager {
     constructor(teamColor) {
@@ -89,48 +58,69 @@ class TeamManager {
     init() {
         this.renderHeroSelection();
         this.renderUnitSelection();
+        this.showSelectedUnits();
         this.updateUI();
         this.bindEvents();
     }
     
     renderHeroSelection() {
-        const container = document.getElementById(`${this.teamColor}-hero-selection`);
-        if (!container) {
-            console.error(`Container not found: ${this.teamColor}-hero-selection`);
-            return;
-        }
-        
-        container.innerHTML = '';
-        
-        if (!UNIT_TYPES) {
-            console.error('UNIT_TYPES not loaded yet');
-            container.innerHTML = `<div class="text-red-400">${t('ai.loadingHeroes')}</div>`;
-            return;
-        }
-        
+        const thumbs = document.getElementById(`${this.teamColor}-hero-selection`);
+        if (!thumbs) return;
+        thumbs.innerHTML = '';
         this.heroes.forEach(heroName => {
             const hero = UNIT_TYPES[heroName];
-            if (!hero) {
-                console.error(`Hero not found: ${heroName}`);
-                return;
-            }
-            
-            const card = document.createElement('div');
-            card.className = `bg-gray-800 hover:bg-gray-700 border border-gray-600 hover:border-${this.teamColor}-400 rounded p-1 cursor-pointer`;
-            card.dataset.hero = heroName;
-            card.title = `${heroName}  ${unitStatsLine(hero)}  ${unitSkillText(hero)}`;
-            
-            card.innerHTML = `
-                <div class="text-center">
-                    <img src="${hero[`image_${this.teamColor}`]}" alt="${heroName}" class="w-12 h-12 mx-auto">
-                    <div class="text-[10px] leading-tight font-semibold text-gray-200 truncate">${heroName}</div>
-                    <div class="text-[9px] leading-tight text-yellow-300/90 truncate">${unitSkillNames(hero) || '—'}</div>
-                </div>
-            `;
-            
-            card.addEventListener('click', () => this.selectHero(heroName));
-            container.appendChild(card);
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'hero-thumb';
+            btn.dataset.hero = heroName;
+            btn.title = heroName;
+            btn.innerHTML = `<img src="${hero[`image_${this.teamColor}`]}" alt="${heroName}">`;
+            btn.addEventListener('click', () => this.selectHero(heroName));
+            thumbs.appendChild(btn);
         });
+        this.renderHeroSlide();
+    }
+
+    // direction: 1 slides in from the right, -1 from the left, 0 no motion
+    renderHeroSlide(direction = 0) {
+        const slide = document.getElementById(`${this.teamColor}-hero-slide`);
+        if (!slide) return;
+        document.querySelectorAll(`#${this.teamColor}-hero-selection [data-hero]`).forEach(btn => {
+            btn.setAttribute('aria-pressed', String(btn.dataset.hero === this.selectedHero));
+        });
+
+        const hero = this.selectedHero && UNIT_TYPES[this.selectedHero];
+        if (!hero) {
+            slide.innerHTML = `
+                <div class="hero-art hero-art-empty">?</div>
+                <div class="hero-text">
+                    <div class="text-xl font-bold">${t('ai.noHero')}</div>
+                    <p class="text-sm text-gray-300 mt-1">${t('ai.browseHero')}</p>
+                </div>`;
+        } else {
+            const stat = (icon, key, value) => `<span class="hero-stat" title="${t(key)}">${icon} <b>${value}</b> <span class="text-gray-300">${t(key)}</span></span>`;
+            slide.innerHTML = `
+                <img class="hero-art" src="${hero[`image_${this.teamColor}`]}" alt="" draggable="false">
+                <div class="hero-text">
+                    <div class="text-xl font-bold">${hero.name}</div>
+                    <div class="flex flex-wrap gap-1 my-1.5">
+                        ${stat('❤', 'stat.hp', hero.hp)}${stat('🦵', 'stat.speed', hero.speed)}${stat('⚔', 'stat.range', hero.range)}${hero.magicRange > 0 ? stat('🔮', 'stat.magic', hero.magicRange) : ''}
+                    </div>
+                    <p class="text-sm text-yellow-100 leading-snug">${unitSkillText(hero)}</p>
+                </div>`;
+        }
+        slide.classList.remove('slide-next', 'slide-prev');
+        if (direction) {
+            void slide.offsetWidth; // restart the animation
+            slide.classList.add(direction > 0 ? 'slide-next' : 'slide-prev');
+        }
+    }
+
+    stepHero(direction) {
+        const count = this.heroes.length;
+        const at = this.heroes.indexOf(this.selectedHero);
+        const next = at < 0 ? (direction > 0 ? 0 : count - 1) : (at + direction + count) % count;
+        this.selectHero(this.heroes[next], direction);
     }
     
     renderUnitSelection() {
@@ -179,54 +169,17 @@ class TeamManager {
         });
     }
     
-    selectHero(heroName) {
-        if (this.selectedHero === heroName) {
-            this.deselectHero();
-            return;
-        }
+    selectHero(heroName, direction) {
+        if (heroName === this.selectedHero) return;
+        const from = this.heroes.indexOf(this.selectedHero);
         this.selectedHero = heroName;
         this.updateUI();
-        this.paintHeroSelection();
+        this.renderHeroSlide(direction ?? (this.heroes.indexOf(heroName) > from ? 1 : -1));
     }
 
-    paintHeroSelection() {
-        const container = document.getElementById(`${this.teamColor}-hero-selection`);
-        if (!container) return;
-        container.querySelectorAll('[data-hero]').forEach(card => {
-            const on = card.dataset.hero === this.selectedHero;
-            card.className = on
-                ? `bg-${this.teamColor}-800 border-2 border-${this.teamColor}-400 rounded p-1 cursor-pointer`
-                : `bg-gray-800 hover:bg-gray-700 border border-gray-600 hover:border-${this.teamColor}-400 rounded p-1 cursor-pointer`;
-        });
-        this.renderPickedHero();
-    }
-
-    renderPickedHero() {
-        const el = document.getElementById(`${this.teamColor}-hero-picked`);
-        if (!el) return;
-        if (!this.selectedHero || !UNIT_TYPES[this.selectedHero]) {
-            el.innerHTML = `<div class="text-xs text-gray-500">${t('ai.noHero')}</div>`;
-            return;
-        }
-        const hero = UNIT_TYPES[this.selectedHero];
-        const img = hero[`image_${this.teamColor}`];
-        const magic = hero.magicRange > 0 ? ` · 🔮 ${hero.magicRange}` : '';
-        const skills = unitSkillText(hero);
-        el.innerHTML = `
-            <div class="flex items-start gap-3 bg-gray-900/50 rounded p-2 border border-${this.teamColor}-500">
-                <img src="${img}" alt="" class="w-14 h-14 flex-shrink-0">
-                <div class="min-w-0">
-                    <div class="font-bold text-sm">${hero.name}</div>
-                    <div class="text-xs text-gray-300 mt-0.5">❤ ${hero.hp} · 🦵 ${hero.speed} · ⚔ ${hero.range}${magic}</div>
-                    ${skills ? `<div class="text-[11px] text-yellow-200/95 mt-1 leading-snug"><span class="font-semibold">${t('ai.skill')}:</span> ${skills}</div>` : ''}
-                </div>
-            </div>
-        `;
-    }
-    
     addUnit(unitName) {
         if (this.selectedUnits.length >= this.maxUnits) {
-            alert(t('ai.maxUnits', { n: this.maxUnits }));
+            showToast(t('ai.maxUnits', { n: this.maxUnits }));
             return;
         }
         
@@ -243,41 +196,42 @@ class TeamManager {
     
     showSelectedUnits() {
         const container = document.getElementById(`${this.teamColor}-units-selected`);
-        if (!container) {
-            console.error(`Container not found: ${this.teamColor}-units-selected`);
-            return;
-        }
-        
+        if (!container) return;
         container.innerHTML = '';
-
-        this.selectedUnits.forEach((unitName, index) => {
-            const unit = UNIT_TYPES[unitName];
-            if (!unit) return;
-            const unitCard = document.createElement('div');
-            unitCard.className = `bg-${this.teamColor}-800 border border-${this.teamColor}-400 rounded px-1 py-0.5 relative`;
-            unitCard.innerHTML = `
-                <div class="flex items-center gap-1 pr-3">
-                    <img src="${unit[`image_${this.teamColor}`]}" alt="${unitName}" class="w-6 h-6">
-                    <div class="text-[10px] text-${this.teamColor}-200">${unitName}</div>
-                </div>
-                <button class="remove-unit-btn absolute -top-1 -right-1 bg-red-500 hover:bg-red-600 text-white rounded-full w-4 h-4 text-[10px] flex items-center justify-center">
-                    ✕
-                </button>
-            `;
-            const removeBtn = unitCard.querySelector('.remove-unit-btn');
-            if (removeBtn) {
-                removeBtn.addEventListener('click', () => this.removeUnit(index));
+        for (let index = 0; index < this.maxUnits; index++) {
+            const unitName = this.selectedUnits[index];
+            const slot = document.createElement(unitName ? 'button' : 'div');
+            slot.className = unitName ? `unit-slot unit-slot-${this.teamColor}` : 'unit-slot';
+            if (unitName) {
+                slot.type = 'button';
+                slot.title = t('ai.removeUnit', { unit: unitName });
+                slot.setAttribute('aria-label', slot.title);
+                slot.innerHTML = `
+                    <img src="${UNIT_TYPES[unitName][`image_${this.teamColor}`]}" alt="">
+                    <span>${unitName}</span>
+                    <span class="unit-slot-x" aria-hidden="true">✕</span>`;
+                slot.addEventListener('click', () => this.removeUnit(index));
             }
-            container.appendChild(unitCard);
-        });
+            container.appendChild(slot);
+        }
     }
-    
-    deselectHero() {
-        this.selectedHero = null;
+
+    setTeam(hero, units) {
+        this.selectedHero = hero;
+        this.selectedUnits = units.slice(0, this.maxUnits);
         this.updateUI();
-        this.paintHeroSelection();
+        this.renderHeroSlide();
+        this.showSelectedUnits();
     }
-    
+
+    // Keep what is already picked and choose the rest at random
+    fillAtRandom() {
+        const pick = list => list[Math.floor(Math.random() * list.length)];
+        const units = [...this.selectedUnits];
+        while (units.length < this.maxUnits) units.push(pick(this.regularUnits));
+        this.setTeam(this.selectedHero || pick(this.heroes), units);
+    }
+
     updateUI() {
         // Update unit counter
         const counter = document.getElementById(`${this.teamColor}-unit-counter`);
@@ -291,15 +245,17 @@ class TeamManager {
             this.teamName = nameInput.value;
         }
         
-        this.renderPickedHero();
         this.updateGlobalStartButton();
     }
     
     updateGlobalStartButton() {
-        const desktop = document.getElementById('global-start-btn');
-        const ready = window.teamManagers && window.teamManagers.blue && window.teamManagers.red
-            && window.teamManagers.blue.isReady() && window.teamManagers.red.isReady();
-        if (desktop) desktop.disabled = !ready;
+        const ready = !!teamManagers && teamManagers.blue.isReady() && teamManagers.red.isReady();
+        ['global-start-btn', 'global-start-btn-mobile'].forEach(id => {
+            const btn = document.getElementById(id);
+            if (!btn) return;
+            btn.textContent = t(ready ? 'ai.start' : 'ai.quickPlay');
+            btn.title = ready ? '' : t('ai.quickHint');
+        });
         applyMobilePickStep();
     }
     
@@ -320,6 +276,23 @@ class TeamManager {
         if (nameInput) {
             nameInput.addEventListener('input', () => this.updateUI());
         }
+        document.getElementById(`${this.teamColor}-hero-prev`)?.addEventListener('click', () => this.stepHero(-1));
+        document.getElementById(`${this.teamColor}-hero-next`)?.addEventListener('click', () => this.stepHero(1));
+        const slide = document.getElementById(`${this.teamColor}-hero-slide`);
+        if (slide) {
+            let startX = null;
+            slide.addEventListener('pointerdown', e => { startX = e.clientX; });
+            window.addEventListener('pointerup', e => {
+                if (startX !== null && Math.abs(e.clientX - startX) > 40) this.stepHero(e.clientX < startX ? 1 : -1);
+                startX = null;
+            });
+            window.addEventListener('pointercancel', () => { startX = null; });
+        }
+        document.getElementById(`${this.teamColor}-random`)?.addEventListener('click', () => {
+            this.setTeam(null, []);
+            this.fillAtRandom();
+        });
+        document.getElementById(`${this.teamColor}-clear`)?.addEventListener('click', () => this.setTeam(null, []));
     }
 }
 
@@ -344,7 +317,7 @@ function initializeTeamManagers() {
 document.addEventListener('DOMContentLoaded', async () => {
     initI18n();
     window.addEventListener('beforeunload', () => {
-        if (replayRecorder) replayRecorder.flush(true);
+        if (replayRecorder) replayRecorder.abandon();
     });
     window.addEventListener('sc:lang', () => {
         applyMobilePickStep();
@@ -353,8 +326,9 @@ document.addEventListener('DOMContentLoaded', async () => {
             window.teamManagers.red.renderHeroSelection();
             window.teamManagers.blue.renderUnitSelection();
             window.teamManagers.red.renderUnitSelection();
-            window.teamManagers.blue.paintHeroSelection();
-            window.teamManagers.red.paintHeroSelection();
+            window.teamManagers.blue.showSelectedUnits();
+            window.teamManagers.red.showSelectedUnits();
+            window.teamManagers.blue.updateGlobalStartButton();
         }
         if (battleGraphics) {
             updateAiStatusLine(battleGraphics.ai);
@@ -366,6 +340,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     
     // Then initialize team managers
     initializeTeamManagers();
+    restoreTeams();
     
     // AI settings panel
     setupAiSettings();
@@ -374,14 +349,15 @@ document.addEventListener('DOMContentLoaded', async () => {
     initializeChat();
     
     // Global start button handler
-    const startBattleIfReady = () => {
-        if (teamManagers && teamManagers.blue.isReady() && teamManagers.red.isReady()) {
-            startBattle();
-        }
+    const quickStart = () => {
+        if (!teamManagers) return;
+        teamManagers.blue.fillAtRandom();
+        teamManagers.red.fillAtRandom();
+        startBattle();
     };
     ['global-start-btn', 'global-start-btn-mobile'].forEach(id => {
         const btn = document.getElementById(id);
-        if (btn) btn.addEventListener('click', startBattleIfReady);
+        if (btn) btn.addEventListener('click', quickStart);
     });
 
     const mobileNext = document.getElementById('mobile-pick-next');
@@ -419,14 +395,24 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
 
     const deselectCurrent = () => {
-        if (battleGraphics && battleGraphics.gameLogic.currentTurnUnit) {
-            battleGraphics.gameLogic.currentTurnUnit = null;
-        }
+        if (battleGraphics) battleGraphics.deselectUnit();
     };
     const currentUnitPanel = document.getElementById('current-unit-panel');
     if (currentUnitPanel) currentUnitPanel.addEventListener('click', deselectCurrent);
     const mobileCurrent = document.getElementById('mobile-current-unit');
     if (mobileCurrent) mobileCurrent.addEventListener('click', deselectCurrent);
+
+    document.getElementById('turn-reason')?.addEventListener('click', showMpHelp);
+    document.getElementById('battle-help-btn')?.addEventListener('click', () => startTutorial());
+    document.getElementById('tutorial-skip')?.addEventListener('click', endTutorial);
+    document.getElementById('result-rematch')?.addEventListener('click', startBattle);
+    document.getElementById('result-change')?.addEventListener('click', showSelectionScreen);
+    document.getElementById('result-replay')?.addEventListener('click', async () => {
+        if (!replayRecorder) return;
+        const { matchId } = replayRecorder.record;
+        await replayRecorder.saved();
+        window.location.href = `replay.html?id=${encodeURIComponent(matchId)}`;
+    });
 
     const autoBtn = document.getElementById('ai-auto-btn');
     if (autoBtn) {
@@ -458,7 +444,8 @@ function startBattle() {
     const blueTeam = teamManagers.blue.getTeamData();
     const redTeam = teamManagers.red.getTeamData();
     
-    console.log('Starting battle with teams:', { blueTeam, redTeam });
+    saveTeams(blueTeam, redTeam);
+    hideResult();
     
     // Create matchInfo
     const matchInfo = createMatchInfo(blueTeam, redTeam);
@@ -476,6 +463,8 @@ function startBattle() {
         players: replayPlayers()
     });
     replayRecorder.flush();
+    if (aiSettings.mode !== 'both' && !localStorage.getItem(TUTORIAL_KEY)) startTutorial();
+    else endTutorial();
 }
 
 function createMatchInfo(blueTeam, redTeam) {
@@ -529,7 +518,7 @@ let replayRecorder = null;
 // Cài đặt AI chọn ở màn hình chuẩn bị, nhớ lại giữa các lần chơi.
 const aiSettings = {
     mode: localStorage.getItem('sc_ai_mode') || 'red',
-    timeMs: parseInt(localStorage.getItem('sc_ai_time') || '3000', 10)
+    level: AI_LEVELS[localStorage.getItem('sc_ai_level')] ? localStorage.getItem('sc_ai_level') : 'medium'
 };
 
 let mobilePickStep = 1;
@@ -568,8 +557,6 @@ function applyMobilePickStep() {
         if (nextBtn) nextBtn.classList.add('hidden');
         if (startBtn) {
             startBtn.classList.remove('hidden');
-            const bothReady = teamManagers && teamManagers.blue.isReady() && teamManagers.red.isReady();
-            startBtn.disabled = !bothReady;
         }
         if (backBtn) backBtn.classList.add('hidden');
         return;
@@ -585,7 +572,6 @@ function applyMobilePickStep() {
     red.classList.add('md:block');
 
     const youReady = teamManagers && teamManagers[you] && teamManagers[you].isReady();
-    const otherReady = teamManagers && teamManagers[other] && teamManagers[other].isReady();
 
     if (title) {
         if (aiSettings.mode === 'both') {
@@ -610,7 +596,6 @@ function applyMobilePickStep() {
     if (nextBtn && startBtn) {
         if (mobilePickStep === 1) {
             nextBtn.classList.remove('hidden');
-            startBtn.classList.add('hidden');
             nextBtn.disabled = !youReady;
             const nextLabel = nextBtn.querySelector('[data-i18n]') || nextBtn;
             if (aiSettings.mode === 'off') nextLabel.textContent = t('ai.nextOpp');
@@ -618,27 +603,21 @@ function applyMobilePickStep() {
             else nextLabel.textContent = t('ai.nextAi');
         } else {
             nextBtn.classList.add('hidden');
-            startBtn.classList.remove('hidden');
-            startBtn.disabled = !otherReady;
         }
     }
 }
 
 function paintAiSettings() {
-    document.querySelectorAll('.ai-side-btn').forEach(btn => {
-        const on = btn.dataset.mode === aiSettings.mode;
+    const paint = (btn, on) => {
         btn.classList.toggle('border-green-400', on);
         btn.classList.toggle('bg-green-700', on);
         btn.classList.toggle('bg-gray-700', !on);
         btn.classList.toggle('border-transparent', !on);
-    });
-    document.querySelectorAll('.ai-time-btn').forEach(btn => {
-        const on = parseInt(btn.dataset.ms, 10) === aiSettings.timeMs;
-        btn.classList.toggle('border-green-400', on);
-        btn.classList.toggle('bg-green-700', on);
-        btn.classList.toggle('bg-gray-700', !on);
-        btn.classList.toggle('border-transparent', !on);
-    });
+        btn.setAttribute('aria-pressed', String(on));
+    };
+    document.querySelectorAll('.ai-side-btn').forEach(btn => paint(btn, btn.dataset.mode === aiSettings.mode));
+    document.querySelectorAll('.ai-level-btn').forEach(btn => paint(btn, btn.dataset.level === aiSettings.level));
+    document.getElementById('ai-level-selection')?.classList.toggle('hidden', aiSettings.mode === 'off');
 }
 
 function setupAiSettings() {
@@ -651,14 +630,35 @@ function setupAiSettings() {
             applyMobilePickStep();
         });
     });
-    document.querySelectorAll('.ai-time-btn').forEach(btn => {
+    document.querySelectorAll('.ai-level-btn').forEach(btn => {
         btn.addEventListener('click', () => {
-            aiSettings.timeMs = parseInt(btn.dataset.ms, 10);
-            localStorage.setItem('sc_ai_time', String(aiSettings.timeMs));
+            aiSettings.level = btn.dataset.level;
+            localStorage.setItem('sc_ai_level', aiSettings.level);
             paintAiSettings();
         });
     });
     paintAiSettings();
+}
+
+// Teams of the last battle, offered again on the next visit
+const TEAMS_KEY = 'sc_ai_teams';
+
+function saveTeams(blue, red) {
+    localStorage.setItem(TEAMS_KEY, JSON.stringify({
+        blue: { hero: blue.hero, units: blue.units },
+        red: { hero: red.hero, units: red.units }
+    }));
+}
+
+function restoreTeams() {
+    let saved = null;
+    try { saved = JSON.parse(localStorage.getItem(TEAMS_KEY)); } catch { /* unreadable: start empty */ }
+    ['blue', 'red'].forEach(color => {
+        const manager = teamManagers[color];
+        const team = saved?.[color];
+        if (!team || !manager.heroes.includes(team.hero) || !Array.isArray(team.units)) return;
+        manager.setTeam(team.hero, team.units.filter(name => manager.regularUnits.includes(name)));
+    });
 }
 
 function initializeBattleGraphics(matchInfo) {
@@ -672,7 +672,7 @@ function initializeBattleGraphics(matchInfo) {
     try {
         battleGraphics = new P5BattleGraphics(matchInfo, {
             mode: aiSettings.mode,
-            timeMs: aiSettings.timeMs,
+            level: aiSettings.level,
             viewerTeam: playerTeamColor(),
             autoPlay: true,
             onUpdate: updateAiStatusLine,
@@ -682,6 +682,7 @@ function initializeBattleGraphics(matchInfo) {
             },
             onGameEnd: (result) => {
                 if (replayRecorder) replayRecorder.finish(winnerFromResult(result));
+                showResult(result);
             }
         });
         console.log('P5 Battle graphics initialized successfully');
@@ -696,7 +697,7 @@ function initializeBattleGraphics(matchInfo) {
 }
 
 function destroyBattleGraphics() {
-    if (replayRecorder && !replayRecorder.record.endedAt) replayRecorder.flush(true);
+    if (replayRecorder) replayRecorder.abandon();
     replayRecorder = null;
     if (!battleGraphics) return;
     if (battleGraphics.destroy) battleGraphics.destroy();
@@ -709,14 +710,15 @@ function updateAiStatusLine(driver) {
     const el = document.getElementById('ai-status-line');
     if (!el || !driver) return;
     el.textContent = driver.statusLine();
-    el.classList.toggle('text-yellow-300', !!driver.thinking);
-    el.classList.toggle('text-amber-200', !driver.thinking);
     const autoBtn = document.getElementById('ai-auto-btn');
     if (autoBtn) {
         autoBtn.textContent = driver.autoPlay ? t('ai.autoOn') : t('ai.auto');
         autoBtn.classList.toggle('bg-green-700', !!driver.autoPlay);
         autoBtn.classList.toggle('bg-gray-700', !driver.autoPlay);
+        autoBtn.classList.toggle('hidden', driver.mode === 'off');
     }
+    // Single-stepping only makes sense while the AI is not playing by itself
+    document.getElementById('ai-step-btn')?.classList.toggle('hidden', driver.mode === 'off' || driver.autoPlay);
 }
 
 function effectBadgesHtml(unit) {
@@ -759,7 +761,7 @@ function renderTeamColumn(team, headerId, listId, accent) {
     header.innerHTML = `
         <div class="flex items-center justify-between">
             <div class="font-bold ${nameColor}">${team.teamName || team.teamId}</div>
-            ${isTurn ? `<span class="text-[10px] bg-green-700 text-white px-1.5 py-0.5 rounded">${t('ai.turn')}</span>` : ''}
+            ${isTurn && gl.isGameEnd() === 0 ? `<span class="text-[10px] bg-green-700 text-white px-1.5 py-0.5 rounded">${t('ai.turn')}</span>` : ''}
         </div>
         <div class="text-xs text-gray-300 mt-0.5">MP ${mp}${prio ? ' · ' + t('ai.priority') : ''} · ${t('ai.round', { n: gl.roundNo })}</div>
     `;
@@ -831,12 +833,8 @@ function renderCurrentUnitPanel() {
 
 function renderMobileRoster(graphics) {
     const bar = document.getElementById('mobile-roster');
-    const mpBlue = document.getElementById('mobile-mp-blue');
-    const mpRed = document.getElementById('mobile-mp-red');
     if (!bar || !graphics) return;
     const gl = graphics.gameLogic;
-    if (mpBlue) mpBlue.textContent = `B ${gl._calculateTeamMovementPoint('blue')}`;
-    if (mpRed) mpRed.textContent = `R ${gl._calculateTeamMovementPoint('red')}`;
 
     bar.innerHTML = '';
     const teams = [graphics.matchInfo.team1, graphics.matchInfo.team2];
@@ -870,6 +868,101 @@ function renderBattleHud(graphics) {
     renderTeamColumn(graphics.matchInfo.team2, 'red-team-header', 'red-team-units', 'red');
     renderCurrentUnitPanel();
     renderMobileRoster(graphics);
+    const endBtn = document.getElementById('end-turn-btn');
+    const ended = graphics.gameLogic.isGameEnd() !== 0;
+    if (endBtn) endBtn.disabled = ended || graphics.isAiTurn();
+    updateAiStatusLine(graphics.ai);
+    const reason = document.getElementById('turn-reason-text');
+    if (reason) {
+        const isBlue = graphics.gameLogic.currentTurnTeamId === 'blue';
+        reason.textContent = ended ? t('ai.round', { n: graphics.gameLogic.roundNo })
+            : turnReasonText(graphics.gameLogic, teamLabel(isBlue ? 'blue' : 'red'));
+    }
+    advanceTutorial();
+}
+
+// ----- Result bar: sits above the board so the final position stays visible
+
+function showResult(result) {
+    const bar = document.getElementById('result-bar');
+    if (!bar || !battleGraphics) return;
+    endTutorial();
+    const winner = winnerFromResult(result);
+    const loser = winner === 'blue' ? 'red' : 'blue';
+    const hasPlayer = aiSettings.mode === 'red' || aiSettings.mode === 'blue';
+    const won = winner === playerTeamColor();
+
+    let title = t('end.draw');
+    let color = 'text-yellow-300';
+    let reason = t('end.byRounds');
+    if (winner !== 'draw') {
+        if (hasPlayer) {
+            title = t(won ? 'end.youWin' : 'end.youLose');
+            color = won ? 'text-green-400' : 'text-red-400';
+        } else {
+            title = t(winner === 'blue' ? 'end.blueWins' : 'end.redWins');
+            color = winner === 'blue' ? 'text-blue-300' : 'text-red-300';
+        }
+        const { team1, team2 } = battleGraphics.matchInfo;
+        const base = (loser === 'blue' ? team1 : team2).units.find(u => u.name === 'Base');
+        reason = t(base.hp <= 0 ? 'end.byBase' : 'end.byWipe', { team: teamLabel(loser) });
+    }
+    const titleEl = document.getElementById('result-title');
+    titleEl.textContent = title;
+    titleEl.className = `text-xl font-bold ${color}`;
+    document.getElementById('result-reason').textContent = reason;
+    bar.classList.remove('hidden');
+    battleGraphics.resizeBoard();
+}
+
+function hideResult() {
+    document.getElementById('result-bar')?.classList.add('hidden');
+}
+
+// ----- First-battle guide: three short tips that follow what the player does
+
+const TUTORIAL_KEY = 'sc_tutorial_done';
+let tutorialStep = 0;
+let tutorialMark = '';
+
+function playerProgress() {
+    const gl = battleGraphics.gameLogic;
+    const isPlayer = u => aiSettings.mode === 'off' || u.teamId === playerTeamColor();
+    return `${gl.roundNo}:${gl.alreadyEndedTurnUnits.filter(isPlayer).length}`;
+}
+
+function startTutorial() {
+    if (!battleGraphics || battleGraphics.gameLogic.isGameEnd() !== 0) return;
+    tutorialStep = 1;
+    tutorialMark = playerProgress();
+    renderTutorial();
+}
+
+function endTutorial() {
+    if (tutorialStep) localStorage.setItem(TUTORIAL_KEY, '1');
+    tutorialStep = 0;
+    renderTutorial();
+}
+
+function advanceTutorial() {
+    if (!tutorialStep || tutorialStep === 3 || !battleGraphics) return;
+    const step = playerProgress() !== tutorialMark ? 3
+        : battleGraphics.gameLogic.currentTurnUnit && !battleGraphics.isAiTurn() ? 2 : 1;
+    if (step === tutorialStep) return;
+    tutorialStep = step;
+    renderTutorial();
+}
+
+function renderTutorial() {
+    const bar = document.getElementById('tutorial-bar');
+    if (!bar) return;
+    bar.classList.toggle('hidden', !tutorialStep);
+    if (tutorialStep) {
+        document.getElementById('tutorial-step').textContent = t('tut.step', { n: tutorialStep });
+        document.getElementById('tutorial-text').textContent = t(`tut.${tutorialStep}`);
+        document.getElementById('tutorial-skip').textContent = t(tutorialStep === 3 ? 'tut.gotIt' : 'tut.skip');
+    }
+    if (battleGraphics) battleGraphics.resizeBoard();
 }
 
 function replayPlayers() {
@@ -901,32 +994,18 @@ function handleEndTurn() {
     if (!battleGraphics) return;
     const gameLogic = battleGraphics.gameLogic;
     if (gameLogic.isGameEnd() !== 0) return;
+    if (!battleGraphics.canEndTurn()) return;
 
-    let endedId = null;
-    if (gameLogic.currentTurnUnit === null) {
-        const currentTeam = gameLogic.matchInfo.team1.teamId === gameLogic.currentTurnTeamId ?
-            gameLogic.matchInfo.team1 : gameLogic.matchInfo.team2;
-        const availableUnit = currentTeam.units.find(unit =>
-            unit.hp > 0 &&
-            unit.name !== 'Base' &&
-            !gameLogic.hasEndedTurn(unit)
-        );
-        if (availableUnit) {
-            endedId = availableUnit.id;
-            gameLogic.markEndedTurn(availableUnit);
-        }
-    } else {
-        endedId = gameLogic.currentTurnUnit.id;
-        gameLogic.endTurn();
+    // Never pick a unit for the player: ending without a selection used to skip the first one
+    if (!gameLogic.currentTurnUnit) {
+        showToast(t('ai.pickToEnd'));
+        return;
     }
+    const endedId = gameLogic.currentTurnUnit.id;
+    gameLogic.endTurn();
     gameLogic.newTurn();
     if (replayRecorder) {
-        const entry = { action: 'end_turn' };
-        if (endedId) entry.unitId = endedId;
-        replayRecorder.log([entry]);
-    }
-    if (gameLogic.isGameEnd() !== 0 && replayRecorder) {
-        replayRecorder.finish(winnerFromResult(gameLogic.isGameEnd()));
+        replayRecorder.log([{ action: 'end_turn', unitId: endedId }]);
     }
 }
 

@@ -12,6 +12,7 @@ class GameInstance {
         this.createdAt = new Date();
         this.endedAt = null;
         this.winner = null;
+        this.endReason = null;
         this.players = [];
         this.serverGameManager = serverGameManagerRef; // 🔧 Store reference to access service
         
@@ -84,8 +85,8 @@ class GameInstance {
                 return { success: false, error: 'Game is not active' };
             }
             
-            // Validate it's player's turn (for most actions)
-            if (action !== 'end_turn' && this.gameLogic.currentTurnTeamId) {
+            // Validate it's player's turn (end_turn included)
+            if (this.gameLogic.currentTurnTeamId) {
                 const playerTeam = this.getPlayerTeam(playerId);
                 if (playerTeam !== this.gameLogic.currentTurnTeamId) {
                     console.log(`❌ Not player ${playerId}'s turn. Current turn: ${this.gameLogic.currentTurnTeamId}, Player team: ${playerTeam}`);
@@ -523,8 +524,9 @@ class GameInstance {
     }
     
     // Kết thúc game bằng forfeit (player đối thủ thoát ra)
-    forfeitGame(winnerPlayerId) {
+    forfeitGame(winnerPlayerId, endReason = null) {
         this.status = 'finished';
+        this.endReason = endReason;
         this.endedAt = new Date();
         
         // Determine winner team based on player ID
@@ -863,7 +865,7 @@ class ServerGameManager {
             }
             
             // Check max games limit
-            if (this.activeGames.size >= this.maxGames) {
+            if (this.getStats().activeGames >= this.maxGames) {
                 console.error(`Maximum games limit reached (${this.maxGames})`);
                 return null;
             }
@@ -924,8 +926,9 @@ class ServerGameManager {
         if (game) {
             game.removePlayer(playerId);
             
-            // If no players left, remove game
-            if (game.players.length === 0) {
+            // If no players left, remove game. Finished games stay until cleanupFinishedGames,
+            // so a late reconnect sees the result instead of starting a new game.
+            if (game.players.length === 0 && game.status !== 'finished') {
                 this.removeGame(matchId);
             }
             return true;
@@ -968,6 +971,8 @@ class ServerGameManager {
         }
         
         gamesToRemove.forEach(matchId => {
+            // Without this a late rejoin would find the match 'in_game' and start a new game
+            this.service?.store?.updateMatch?.(matchId, { status: 'finished' });
             this.removeGame(matchId);
         });
         

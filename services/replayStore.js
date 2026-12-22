@@ -56,8 +56,21 @@ function indexSummary(record) {
         createdAt: record.createdAt || null,
         endedAt: record.endedAt || null,
         winner: record.winner ?? null,
-        source: record.source === 'ai' ? 'ai' : 'pvp'
+        source: record.source === 'ai' ? 'ai' : 'pvp',
+        updatedAt: record.updatedAt || null,
+        heroes: { blue: record.teams?.blue?.hero || null, red: record.teams?.red?.hero || null },
+        actionCount: Array.isArray(record.actions) ? record.actions.length : 0
     };
+}
+
+// A match with no result is only live while moves keep arriving
+const LIVE_WINDOW_MS = 15 * 60 * 1000;
+
+export function replayState(record) {
+    if (record.winner) return 'finished';
+    if (record.endedAt) return 'abandoned';
+    const last = new Date(record.updatedAt || record.createdAt || 0).getTime();
+    return Date.now() - last < LIVE_WINDOW_MS ? 'live' : 'abandoned';
 }
 
 function updateIndex(record) {
@@ -77,9 +90,10 @@ export function saveReplay(record) {
     }
     const file = replayPath(record.matchId);
     if (!file) throw new Error('Invalid replay path');
-    writeJsonAtomic(file, record);
-    updateIndex(record);
-    return record;
+    const saved = { ...record, updatedAt: new Date().toISOString() };
+    writeJsonAtomic(file, saved);
+    updateIndex(saved);
+    return saved;
 }
 
 export function getReplay(matchId) {
@@ -94,8 +108,16 @@ export function listReplays() {
     const indexFile = path.join(getReplayDir(), 'index.json');
     const current = readJson(indexFile);
     const list = Array.isArray(current) ? current.filter(item => item && isSafeReplayId(item.matchId)) : [];
+    // Entries written before heroes and move counts were indexed: fill them in once
+    let upgraded = false;
+    list.forEach((item, i) => {
+        if (item.heroes) return;
+        list[i] = indexSummary(getReplay(item.matchId) || item);
+        upgraded = true;
+    });
+    if (upgraded) writeJsonAtomic(indexFile, list);
     list.sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
-    return list;
+    return list.map(item => ({ ...item, state: replayState(item) }));
 }
 
 function cleanName(value, fallback) {

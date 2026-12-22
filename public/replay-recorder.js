@@ -1,6 +1,25 @@
 // Browser-side log for matches played in the page (AI / local). The server
 // stores the same JSON shape it writes for PvP.
 
+const MINE_KEY = 'sc_my_replays';
+
+// Matches played on this device, newest first. There are no accounts to ask instead.
+export function myReplayIds() {
+    try {
+        const ids = JSON.parse(localStorage.getItem(MINE_KEY));
+        return Array.isArray(ids) ? ids : [];
+    } catch {
+        return [];
+    }
+}
+
+export function rememberReplay(matchId) {
+    try {
+        const ids = [matchId, ...myReplayIds().filter(id => id !== matchId)].slice(0, 300);
+        localStorage.setItem(MINE_KEY, JSON.stringify(ids));
+    } catch { /* storage unavailable: the match is still listed under "All" */ }
+}
+
 export function winnerFromResult(result) {
     if (result === 1) return 'blue';
     if (result === 2) return 'red';
@@ -22,6 +41,8 @@ export function createReplayRecorder({ teams, players }) {
         winner: null,
         revision: 0
     };
+
+    rememberReplay(matchId);
 
     let timer = null;
     let chain = Promise.resolve();
@@ -58,6 +79,16 @@ export function createReplayRecorder({ teams, players }) {
             if (timer) clearTimeout(timer);
             timer = null;
             post(true);
+        },
+        // Left before the end: closed without a winner
+        abandon() {
+            if (record.endedAt) return;
+            record.endedAt = new Date().toISOString();
+            this.flush(true);
+        },
+        // Resolves once everything sent so far has reached the server
+        saved() {
+            return chain;
         },
         flush(keepalive) {
             if (timer) clearTimeout(timer);

@@ -11,44 +11,40 @@ let currentPlayers = []; // Track current players in lobby
 // Import unit definitions
 import { UNIT_TYPES } from '../core-logic/definitions.js';
 import { t, initI18n } from './i18n.js';
+import { showDialog, showToast } from './battle-ui.js';
+import { unitSkillNames, unitSkillText, unitStatsLine } from './unit-info.js';
 
 // Available heroes and units data (using definitions.js)
 const heroes = [
     { 
         type: 'ara', 
         name: 'Ara', 
-        image: 'imgs/heroes/ara_blue.png',
-        biography: 'Ara is a skilled warrior with exceptional combat abilities. Known for her agility and precision, she excels in close combat situations and can quickly adapt to changing battlefield conditions.'
+        image: 'imgs/heroes/ara_blue.png'
     },
     { 
         type: 'nizza', 
         name: 'Nizza', 
-        image: 'imgs/heroes/nizza_blue.png',
-        biography: 'Nizza is a master tactician with deep knowledge of battlefield strategy. Her analytical mind allows her to predict enemy movements and coordinate team efforts with unmatched efficiency.'
+        image: 'imgs/heroes/nizza_blue.png'
     },
     { 
         type: 'taki', 
         name: 'Taki', 
-        image: 'imgs/heroes/taki_blue.png',
-        biography: 'Taki is a mysterious figure with ancient powers. Her connection to the mystical arts gives her unique abilities that can turn the tide of battle in unexpected ways.'
+        image: 'imgs/heroes/taki_blue.png'
     },
     { 
         type: 'trarex', 
         name: 'Trarex', 
-        image: 'imgs/heroes/trarex_blue.png',
-        biography: 'Trarex is a seasoned veteran with years of battlefield experience. His leadership skills and defensive capabilities make him an invaluable asset in protecting his team.'
+        image: 'imgs/heroes/trarex_blue.png'
     },
     { 
         type: 'trezdin', 
         name: 'Trezdin', 
-        image: 'imgs/heroes/trezdin_blue.png',
-        biography: 'Trezdin is a powerful mage with control over elemental forces. His magical abilities can devastate enemy formations and provide crucial support to his allies.'
+        image: 'imgs/heroes/trezdin_blue.png'
     },
     { 
         type: 'wizzi', 
         name: 'Wizzi', 
-        image: 'imgs/heroes/wizzi_blue.png',
-        biography: 'Wizzi is a brilliant inventor and engineer. His technological expertise allows him to create powerful devices and modify the battlefield to his advantage.'
+        image: 'imgs/heroes/wizzi_blue.png'
     }
 ];
 
@@ -76,6 +72,10 @@ document.addEventListener('DOMContentLoaded', () => {
     window.addEventListener('sc:lang', () => {
         updateReadyButton();
         updateMatchInfo();
+        renderPickedHero();
+        document.querySelectorAll('[data-skill-of]').forEach(el => {
+            el.textContent = unitSkillNames(UNIT_TYPES[el.dataset.skillOf]);
+        });
         if (currentPlayers.length) updatePlayersStatus(currentPlayers);
         document.querySelectorAll('#units-selected [data-slot-index]').forEach(slot => {
             if (slot.textContent.includes('Empty') || slot.querySelector('span.text-gray-400')) {
@@ -89,8 +89,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const matchId = urlParams.get('matchId');
     
     if (!matchId) {
-        alert(t('lobby.noMatch'));
-        window.location.href = 'index.html';
+        leaveWithNotice(t('lobby.noMatch'));
         return;
     }
 
@@ -107,6 +106,11 @@ document.addEventListener('DOMContentLoaded', () => {
     initializeEventHandlers();
 });
 
+async function leaveWithNotice(message) {
+    await showDialog({ title: t('dialog.notice'), body: message, confirm: t('dialog.ok') });
+    window.location.href = 'index.html';
+}
+
 // Initialize lobby
 function initializeLobby(matchId) {
     console.log('Initializing lobby for match:', matchId);
@@ -114,8 +118,7 @@ function initializeLobby(matchId) {
     // Get user info from localStorage (set when creating/joining match)
     const lobbyUserData = localStorage.getItem('lobbyUser');
     if (!lobbyUserData) {
-        alert(t('lobby.noUser'));
-        window.location.href = 'index.html';
+        leaveWithNotice(t('lobby.noUser'));
         return;
     }
     
@@ -200,12 +203,12 @@ function initializeLobby(matchId) {
     
     lobbySocket.on('error', (data) => {
         console.error('Lobby error:', data);
-        alert(t('chat.error', { msg: data.message }));
+        showToast(t('chat.error', { msg: data.message }));
     });
     
     lobbySocket.on('disconnect', () => {
         console.log('Disconnected from lobby server');
-        alert(t('lobby.disconnected'));
+        showToast(t('lobby.disconnected'));
     });
 }
 
@@ -286,25 +289,25 @@ function initializeChat() {
     });
     
     chatSocket.on('user:joined', (data) => {
-        addSystemMessage(`${data.username} joined the chat`);
+        addSystemMessage(t('chat.joined', { name: data.username }));
         if (onlineCount) {
             updateOnlineCount(data.onlineUsers.length);
         }
     });
     
     chatSocket.on('user:left', (data) => {
-        addSystemMessage(`${data.username} left the chat`);
+        addSystemMessage(t('chat.left', { name: data.username }));
         if (onlineCount) {
             updateOnlineCount(data.onlineUsers.length);
         }
     });
     
     chatSocket.on('error', (data) => {
-        addSystemMessage(`Error: ${data.message}`, 'error');
+        addSystemMessage(t('chat.error', { msg: data.message }), 'error');
     });
     
     chatSocket.on('disconnect', () => {
-        addSystemMessage('Disconnected from chat server', 'error');
+        addSystemMessage(t('chat.disconnected'), 'error');
     });
     
     // Helper functions
@@ -385,6 +388,7 @@ function initializeTeamSelection() {
     
     // Initialize 5 empty unit slots
     initializeUnitSlots();
+    renderPickedHero();
 }
 
 // Create hero card
@@ -415,6 +419,7 @@ function createHeroCard(hero) {
                 <span><span class="text-orange-400">⚔</span><span class="text-orange-400">${stats.range}</span></span>
                 ${magic}
             </div>
+            <div data-skill-of="${hero.name}" class="text-[10px] leading-tight text-yellow-300/90 mt-0.5">${unitSkillNames(unitDef)}</div>
         </div>
     `;
     
@@ -451,6 +456,7 @@ function createUnitCard(unit) {
                 <span><span class="text-orange-400">⚔</span><span class="text-orange-400">${stats.range}</span></span>
                 ${magic}
             </div>
+            <div data-skill-of="${unit.name}" class="text-[10px] leading-tight text-yellow-300/90 mt-0.5">${unitSkillNames(unitDef)}</div>
         </div>
     `;
     
@@ -496,22 +502,32 @@ function selectHero(hero, card) {
     card.style.backgroundColor = '#2563EB';
     
     selectedHero = hero;
-    const picked = document.getElementById('hero-picked');
-    if (picked && UNIT_TYPES[hero.name]) {
-        const def = UNIT_TYPES[hero.name];
-        picked.innerHTML = `
-            <div class="flex items-center gap-3 bg-gray-900/60 rounded p-2 border border-blue-500">
-                <img src="${hero.image}" alt="" class="w-14 h-14">
-                <div>
-                    <div class="font-bold">${hero.name}</div>
-                    <div class="text-xs text-gray-300 mt-0.5">HP ${def.hp} · Speed ${def.speed} · Range ${def.range}</div>
-                </div>
-            </div>
-        `;
-    }
+    renderPickedHero();
 
     updateMovementPointDisplay();
     updateReadyButton();
+}
+
+// Stats and skill description of the chosen hero
+function renderPickedHero() {
+    const picked = document.getElementById('hero-picked');
+    if (!picked) return;
+    const def = selectedHero && UNIT_TYPES[selectedHero.name];
+    if (!def) {
+        picked.innerHTML = `<div class="text-xs text-gray-400">${t('ai.noHero')}</div>`;
+        return;
+    }
+    const skills = unitSkillText(def);
+    picked.innerHTML = `
+        <div class="flex items-start gap-3 bg-gray-900/60 rounded p-2 border border-blue-500">
+            <img src="${selectedHero.image}" alt="" class="w-14 h-14 flex-shrink-0">
+            <div class="min-w-0">
+                <div class="font-bold">${def.name}</div>
+                <div class="text-xs text-gray-300 mt-0.5">${unitStatsLine(def)}</div>
+                ${skills ? `<div class="text-xs text-yellow-200 mt-1 leading-snug"><span class="font-semibold">${t('ai.skill')}:</span> ${skills}</div>` : ''}
+            </div>
+        </div>
+    `;
 }
 
 // Select unit
@@ -667,12 +683,12 @@ function initializeEventHandlers() {
     // Ready button
     const onReadyClick = () => {
         if (!selectedHero || selectedUnits.length !== 5) {
-            alert(t('lobby.needTeam'));
+            showToast(t('lobby.needTeam'));
             return;
         }
         
         if (currentPlayers.length < 2) {
-            alert(t('lobby.needOpponent'));
+            showToast(t('lobby.needOpponent'));
             return;
         }
         
@@ -699,11 +715,15 @@ function initializeEventHandlers() {
     document.querySelectorAll('.ready-btn').forEach(btn => btn.addEventListener('click', onReadyClick));
     
     // Back to main menu
-    const goHome = (e) => {
+    const goHome = async (e) => {
         if (e) e.preventDefault();
-        if (confirm(t('lobby.leaveConfirm'))) {
-            window.location.href = 'index.html';
-        }
+        const leave = await showDialog({
+            title: t('play.leaveTitle'),
+            body: t('lobby.leaveConfirm'),
+            confirm: t('play.leave'),
+            cancel: t('dialog.cancel')
+        });
+        if (leave) window.location.href = 'index.html';
     };
     const backBtn = document.getElementById('back-to-main');
     if (backBtn) backBtn.addEventListener('click', goHome);
@@ -717,7 +737,7 @@ function updateMatchInfo() {
     if (currentMatch) {
         matchInfo.innerHTML = `
             <div class="text-lg font-semibold">${currentMatch.name}</div>
-            <div class="text-sm text-gray-400">${t('lobby.status', { status: currentMatch.status })}</div>
+            <div class="text-sm text-gray-400">${t('lobby.status', { status: t(`lobby.st.${currentMatch.status}`) })}</div>
         `;
     }
 }

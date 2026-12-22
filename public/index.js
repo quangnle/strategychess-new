@@ -1,4 +1,5 @@
 import { t, initI18n } from './i18n.js';
+import { showToast } from './battle-ui.js';
 
 // Chat functionality
 let chatSocket = null;
@@ -354,7 +355,7 @@ function displayWaitingMatchesError(error) {
 // Create a new match
 async function createMatch(matchName) {
     if (!currentUser) {
-        alert(t('home.waitConnection'));
+        showToast(t('home.waitConnection'));
         return;
     }
     
@@ -384,18 +385,18 @@ async function createMatch(matchName) {
             // Redirect to lobby
             window.location.href = `lobby.html?matchId=${data.match.id}`;
         } else {
-            alert(`Error creating match: ${data.error}`);
+            showToast(t(/active match/.test(data.error) ? 'home.activeMatch' : 'home.createError'));
         }
     } catch (error) {
         console.error('Error creating match:', error);
-        alert(t('home.createError'));
+        showToast(t('home.createError'));
     }
 }
 
 // Join an existing match
 async function joinMatch(matchId) {
     if (!currentUser) {
-        alert(t('home.waitConnection'));
+        showToast(t('home.waitConnection'));
         return;
     }
     
@@ -425,10 +426,10 @@ async function joinMatch(matchId) {
             // Redirect to lobby
             window.location.href = `lobby.html?matchId=${data.match.id}`;
         } else {
-            alert(`Error joining match: ${data.error}`);
+            showToast(t(/active match/.test(data.error) ? 'home.activeMatch' : 'home.joinError'));
         }
     } catch (error) {
         console.error('Error joining match:', error);
-        alert(t('home.joinError'));
+        showToast(t('home.joinError'));
     }
 }

@@ -1,8 +1,12 @@
 import matchService from '../../services/matchService.js';
 import ServerGameManager from '../../services/gameManager.js';
 
+// How long a player who lost the connection (or reloaded) has to come back before forfeiting
+const RECONNECT_GRACE_MS = Number(process.env.RECONNECT_GRACE_MS) || 60000;
+
 class GameHandlers {
     constructor() {
+        this.pendingForfeits = new Map(); // `${matchId}:${userId}` -> { timer, deadline }
         this.service = matchService;
         this.gameManager = new ServerGameManager(this.service); // 🔧 Pass service reference
     }
@@ -81,8 +85,13 @@ class GameHandlers {
                 console.log(`Using existing game instance for match ${matchId}`);
             }
 
+            // Back in time: cancel the pending forfeit
+            this.clearPendingForfeit(matchId, socket.userId);
+
             // Add player to game instance
-            this.gameManager.addPlayerToGame(matchId, socket.userId);
+            if (gameInstance.status === 'active') {
+                this.gameManager.addPlayerToGame(matchId, socket.userId);
+            }
 
             // Get game state
             const gameState = this.gameManager.getGameState(matchId);
@@ -96,6 +105,12 @@ class GameHandlers {
                 matchName: match.name,
                 matchInfo: gameInstance.matchInfo, // Send matchInfo for rendering
                 gameState: gameState,
+                players: players.map(p => ({
+                    userId: p.userId,
+                    username: p.username,
+                    teamId: this.determinePlayerTeam(p, match)
+                })),
+                opponentAwayMs: this.getOpponentAwayMs(matchId, players, socket.userId),
                 playerInfo: {
                     userId: player.userId,
                     username: player.username,
@@ -103,6 +118,17 @@ class GameHandlers {
                     teamId: playerTeamId // Team ID for perspective (blue/red)
                 }
             });
+
+            // Came back after the game was decided: show the result
+            if (gameInstance.status === 'finished') {
+                socket.emit('game:ended', {
+                    matchId: matchId,
+                    winner: gameInstance.winner,
+                    gameState: gameState,
+                    reason: gameInstance.endReason
+                });
+                return;
+            }
 
             // Notify other players
             socket.to(`game_${matchId}`).emit('game:player_joined', {
@@ -126,46 +152,11 @@ class GameHandlers {
             }
 
             const matchId = socket.currentGameId;
-            const gameInstance = this.gameManager.getGame(matchId);
             
             console.log(`User ${socket.username} leaving game ${matchId}`);
             
-            // Check if game should end due to forfeit
-            if (gameInstance && gameInstance.status === 'active') {
-                // Check if game hasn't ended naturally
-                const gameEndResult = gameInstance.gameLogic.isGameEnd();
-                
-                if (gameEndResult === 0) {
-                    // Game is still active, check remaining players
-                    const remainingPlayers = gameInstance.players.filter(p => p !== socket.userId);
-                    
-                    if (remainingPlayers.length === 1) {
-                        // Only 1 player left → forfeit win
-                        const winnerId = remainingPlayers[0];
-                        const winner = gameInstance.forfeitGame(winnerId);
-                        
-                        // Get winner username from match players
-                        const players = this.service.store.getMatchPlayers(matchId);
-                        const winnerPlayer = players.find(p => p.userId === winnerId);
-                        if (winnerPlayer) {
-                            winner.username = winnerPlayer.username;
-                        }
-                        
-                        console.log(`🏳️ Game ${matchId} ended by forfeit. Winner: ${winnerId} (${winner.username})`);
-                        
-                        // Notify remaining player
-                        io.to(`game_${matchId}`).emit('game:ended', {
-                            matchId: matchId,
-                            winner: winner,
-                            gameState: gameInstance.getGameState(),
-                            reason: 'opponent_left'
-                        });
-                    } else if (remainingPlayers.length === 0) {
-                        // Both players left, just cleanup
-                        console.log(`🧹 All players left game ${matchId}, cleaning up`);
-                    }
-                }
-            }
+            this.clearPendingForfeit(matchId, socket.userId);
+            this.forfeitIfActive(io, matchId, socket.userId, 'opponent_left');
             
             // Remove player from game instance
             this.gameManager.removePlayerFromGame(matchId, socket.userId);
@@ -286,64 +277,96 @@ class GameHandlers {
         });
     }
 
-    // Handle socket disconnection
+    // Handle socket disconnection: a reload or a network drop gets a grace period
+    // before it counts as a forfeit
     handleDisconnect(socket, io) {
         try {
-            if (socket.currentGameId) {
-                const matchId = socket.currentGameId;
-                const gameInstance = this.gameManager.getGame(matchId);
-                
-                console.log(`User ${socket.username} disconnected from game ${matchId}`);
-                
-                // Check if game should end due to forfeit
-                if (gameInstance && gameInstance.status === 'active') {
-                    // Check if game hasn't ended naturally
-                    const gameEndResult = gameInstance.gameLogic.isGameEnd();
-                    
-                    if (gameEndResult === 0) {
-                        // Game is still active, check remaining players
-                        const remainingPlayers = gameInstance.players.filter(p => p !== socket.userId);
-                        
-                        if (remainingPlayers.length === 1) {
-                            // Only 1 player left → forfeit win
-                            const winnerId = remainingPlayers[0];
-                            const winner = gameInstance.forfeitGame(winnerId);
-                            
-                            // Get winner username from match players
-                            const players = this.service.store.getMatchPlayers(matchId);
-                            const winnerPlayer = players.find(p => p.userId === winnerId);
-                            if (winnerPlayer) {
-                                winner.username = winnerPlayer.username;
-                            }
-                            
-                            console.log(`🏳️ Game ${matchId} ended by forfeit. Winner: ${winnerId} (${winner.username})`);
-                            
-                            // Notify remaining player
-                            io.to(`game_${matchId}`).emit('game:ended', {
-                                matchId: matchId,
-                                winner: winner,
-                                gameState: gameInstance.getGameState(),
-                                reason: 'opponent_disconnected'
-                            });
-                        } else if (remainingPlayers.length === 0) {
-                            // Both players left, just cleanup
-                            console.log(`🧹 All players left game ${matchId}, cleaning up`);
-                        }
-                    }
-                }
-                
-                // Remove player from game instance
-                this.gameManager.removePlayerFromGame(matchId, socket.userId);
-                
-                // Notify other players (if any)
-                socket.to(`game_${matchId}`).emit('game:player_left', {
-                    userId: socket.userId,
-                    username: socket.username
-                });
+            const matchId = socket.currentGameId;
+            if (!matchId) return;
+            const { userId, username } = socket;
+
+            // The new socket may already be in (fast reload, second tab)
+            if (this.isPlayerConnected(io, matchId, userId)) return;
+
+            console.log(`User ${username} disconnected from game ${matchId}`);
+
+            const gameInstance = this.gameManager.getGame(matchId);
+            if (!gameInstance || gameInstance.status !== 'active') {
+                this.removeDisconnectedPlayer(io, matchId, userId, username);
+                return;
             }
+
+            this.clearPendingForfeit(matchId, userId);
+            const timer = setTimeout(() => {
+                this.pendingForfeits.delete(`${matchId}:${userId}`);
+                try {
+                    this.forfeitIfActive(io, matchId, userId, 'opponent_disconnected');
+                    this.removeDisconnectedPlayer(io, matchId, userId, username);
+                } catch (error) {
+                    console.error('Error forfeiting disconnected player:', error);
+                }
+            }, RECONNECT_GRACE_MS);
+            this.pendingForfeits.set(`${matchId}:${userId}`, {
+                timer,
+                deadline: Date.now() + RECONNECT_GRACE_MS
+            });
+
+            io.to(`game_${matchId}`).emit('game:player_disconnected', {
+                userId,
+                username,
+                graceMs: RECONNECT_GRACE_MS
+            });
         } catch (error) {
             console.error('Error handling game disconnect:', error);
         }
+    }
+
+    isPlayerConnected(io, matchId, userId) {
+        const socketIds = io.adapter.rooms.get(`game_${matchId}`) || [];
+        return [...socketIds].some(id => io.sockets.get(id)?.userId === userId);
+    }
+
+    clearPendingForfeit(matchId, userId) {
+        const key = `${matchId}:${userId}`;
+        const pending = this.pendingForfeits.get(key);
+        if (!pending) return;
+        clearTimeout(pending.timer);
+        this.pendingForfeits.delete(key);
+    }
+
+    // Time the opponent has left to reconnect, 0 when they are not away
+    getOpponentAwayMs(matchId, players, userId) {
+        const opponent = players.find(p => p.userId !== userId);
+        const pending = opponent && this.pendingForfeits.get(`${matchId}:${opponent.userId}`);
+        return pending ? Math.max(0, pending.deadline - Date.now()) : 0;
+    }
+
+    removeDisconnectedPlayer(io, matchId, userId, username) {
+        this.gameManager.removePlayerFromGame(matchId, userId);
+        io.to(`game_${matchId}`).emit('game:player_left', { userId, username });
+    }
+
+    // End a running game in favour of the player who is still in it
+    forfeitIfActive(io, matchId, loserId, reason) {
+        const gameInstance = this.gameManager.getGame(matchId);
+        if (!gameInstance || gameInstance.status !== 'active') return;
+        if (gameInstance.gameLogic.isGameEnd() !== 0) return;
+
+        const remainingPlayers = gameInstance.players.filter(p => p !== loserId);
+        if (remainingPlayers.length !== 1) return;
+
+        const winnerId = remainingPlayers[0];
+        const winner = gameInstance.forfeitGame(winnerId, reason);
+        const winnerPlayer = this.service.store.getMatchPlayers(matchId).find(p => p.userId === winnerId);
+        if (winnerPlayer) winner.username = winnerPlayer.username;
+
+        console.log(`🏳️ Game ${matchId} ended by forfeit. Winner: ${winnerId} (${winner.username})`);
+        io.to(`game_${matchId}`).emit('game:ended', {
+            matchId,
+            winner,
+            gameState: gameInstance.getGameState(),
+            reason
+        });
     }
     
     // Determine player's team for perspective rendering

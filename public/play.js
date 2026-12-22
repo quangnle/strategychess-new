@@ -1,5 +1,7 @@
 import { UNIT_TYPES } from '../core-logic/definitions.js';
 import { t, initI18n } from './i18n.js';
+import { showDialog, showToast, showMpHelp, turnReasonText } from './battle-ui.js';
+import { rememberReplay } from './replay-recorder.js';
 
 // Multiplayer game client - chỉ render và gửi actions, không xử lý game logic
 let gameSocket = null;
@@ -19,6 +21,8 @@ document.addEventListener('DOMContentLoaded', () => {
     initI18n();
     window.addEventListener('sc:lang', () => {
         updateTeamPanels();
+        updatePlayerInfo();
+        updateTurnReason();
     });
     console.log('🎮 Initializing multiplayer game...');
     
@@ -27,7 +31,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const matchId = urlParams.get('matchId');
     
     if (!matchId) {
-        showError('No match ID provided');
+        showError(t('lobby.noMatch'));
         setTimeout(() => window.location.href = 'index.html', 2000);
         return;
     }
@@ -49,7 +53,7 @@ function initializeGame(matchId) {
     // Get user info from localStorage
     const lobbyUserData = localStorage.getItem('lobbyUser');
     if (!lobbyUserData) {
-        showError('No user data found. Please go back to main menu.');
+        showError(t('lobby.noUser'));
         setTimeout(() => window.location.href = 'index.html', 2000);
         return;
     }
@@ -106,12 +110,14 @@ function initializeGame(matchId) {
         gameState = data.gameState;
         
         // Find opponent
-        if (data.gameState && data.gameState.players) {
-            opponent = data.gameState.players.find(p => p.userId !== currentUser.userId);
-        }
+        opponent = (data.players || []).find(p => p.userId !== currentUser.userId) || null;
+        rememberReplay(data.matchId);
         
         updatePlayerInfo();
         hideLoadingOverlay();
+        hideConnectionLostModal();
+        hideOpponentAway();
+        if (data.opponentAwayMs > 0) showOpponentAway(data.opponentAwayMs);
         
         // Initialize battle graphics
         initializeBattleGraphics(data.matchInfo);
@@ -246,6 +252,8 @@ function initializeGame(matchId) {
             
             // Update skip turn button after game state changes
             updateEndTurnButton();
+            updateTurnReason();
+            updateTeamPanels();
             
             // 🎯 CRITICAL: Sau move, check và update highlights cho available actions
             if (data.action === 'move_unit' && data.result === true) {
@@ -262,9 +270,9 @@ function initializeGame(matchId) {
                     if (window.updateActionInfo) {
                         const hasActions = battleGraphics.hasAvailableActionsForSelectedUnit();
                         if (hasActions) {
-                            window.updateActionInfo('Choose target or action, or click End Turn');
+                            window.updateActionInfo(t('play.chooseTarget'));
                         } else {
-                            window.updateActionInfo('No more actions available');
+                            window.updateActionInfo('');
                         }
                     }
                 }
@@ -275,31 +283,37 @@ function initializeGame(matchId) {
     // Action errors
     gameSocket.on('game:action_error', (data) => {
         console.error('❌ Action error:', data);
-        showError(`Action failed: ${data.error || data.message}`);
+        showError(t('play.actionFailed', { msg: data.error || data.message }));
     });
     
     // Game ended
     gameSocket.on('game:ended', (data) => {
         console.log('🏁 Game ended:', data);
+        hideOpponentAway();
         showGameOverModal(data);
         stopGameTimer();
     });
     
     // Player joined/left
     gameSocket.on('game:player_joined', (data) => {
+        hideOpponentAway();
         console.log('👥 Player joined:', data);
-        addGameLog(`${data.username} joined the game`);
+        addGameLog(t('log.joined', { name: data.username }));
+    });
+    
+    gameSocket.on('game:player_disconnected', (data) => {
+        showOpponentAway(data.graceMs);
     });
     
     gameSocket.on('game:player_left', (data) => {
         console.log('👋 Player left:', data);
-        addGameLog(`${data.username} left the game`);
+        addGameLog(t('log.left', { name: data.username }));
     });
     
     // Error handling
     gameSocket.on('error', (error) => {
         console.error('🚫 Game error:', error);
-        showError(`Game error: ${error.message || 'Unknown error'}`);
+        showError(t('chat.error', { msg: error.message || '?' }));
     });
 }
 
@@ -317,6 +331,12 @@ async function initializeBattleGraphics(matchInfo) {
         
         console.log('🎯 Player team for perspective:', playerTeam);
         console.log('📋 Match info for graphics:', matchInfo);
+        
+        // A reconnect joins again on the same page: replace the old board
+        if (battleGraphics) {
+            battleGraphics.destroy();
+            battleGraphics = null;
+        }
         
         // Create graphics instance
         battleGraphics = new P5BattleGraphicsMultiplayer(
@@ -337,12 +357,13 @@ async function initializeBattleGraphics(matchInfo) {
             battleGraphics.updateGameState(gameState);
         }
         updateTeamPanels();
+        updateTurnReason();
         
         console.log('✨ Battle graphics initialized successfully');
         
     } catch (error) {
         console.error('💥 Error initializing battle graphics:', error);
-        showError('Failed to load game graphics');
+        showError(t('play.graphicsError'));
     }
 }
 
@@ -351,18 +372,24 @@ function initializeEventHandlers() {
     // Skip turn button
     const skipTurnBtn = document.getElementById('skip-turn-btn');
     if (skipTurnBtn) {
-        skipTurnBtn.addEventListener('click', () => {
-            sendGameAction('end_turn', {});
-            addGameLog('You skipped your turn');
-        });
+        skipTurnBtn.addEventListener('click', skipTurn);
     }
     
     // Leave game / header back
-    const confirmLeave = () => {
-        if (confirm('Are you sure you want to leave the game?')) {
-            leaveGame();
-        }
+    const confirmLeave = async () => {
+        const leave = await showDialog({
+            title: t('play.leaveTitle'),
+            body: t('play.leaveConfirm'),
+            confirm: t('play.leave'),
+            cancel: t('dialog.cancel'),
+            danger: true
+        });
+        if (leave) leaveGame();
     };
+    document.getElementById('turn-reason')?.addEventListener('click', showMpHelp);
+    document.getElementById('watch-replay-btn')?.addEventListener('click', () => {
+        if (currentMatch) window.location.href = `replay.html?id=${encodeURIComponent(currentMatch.matchId)}`;
+    });
     const leaveGameBtn = document.getElementById('leave-game-btn');
     if (leaveGameBtn) {
         leaveGameBtn.addEventListener('click', confirmLeave);
@@ -413,9 +440,11 @@ function initializeEventHandlers() {
                 battleGraphics.clearSelection();
             }
         } else if (e.key === 's' || e.key === 'S') {
-            // Skip turn with S key
-            sendGameAction('end_turn', {});
-            addGameLog('You skipped your turn (S key)');
+            // Skip turn with S key, but never while typing in chat or on the opponent's turn
+            if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+            if (e.target instanceof Element && e.target.closest('input, textarea, [contenteditable]')) return;
+            if (!isMyTurn()) return;
+            skipTurn();
         }
     });
 }
@@ -492,10 +521,21 @@ function initializeChat() {
     });
 }
 
+// Skip with the selected unit. The server would otherwise pick one for the player.
+function skipTurn() {
+    if (!isMyTurn() || battleGraphics.isAnimating()) return;
+    const unit = battleGraphics.gameLogic.currentTurnUnit || battleGraphics.selectedUnit;
+    if (!unit) {
+        showToast(t('ai.pickToEnd'));
+        return;
+    }
+    sendGameAction('end_turn', { unit });
+}
+
 // Send game action to server
 function sendGameAction(action, actionData) {
     if (!gameSocket || !currentMatch) {
-        showError('Not connected to game');
+        showError(t('play.notConnected'));
         return;
     }
     
@@ -560,6 +600,16 @@ function updateGameDisplay() {
     
     // Update end turn button
     updateEndTurnButton();
+    updateTurnReason();
+}
+
+function updateTurnReason() {
+    const el = document.getElementById('turn-reason-text');
+    const gameLogic = battleGraphics?.gameLogic;
+    if (!el || !gameLogic) return;
+    const mine = isMyTurn();
+    el.textContent = gameLogic.isGameEnd() !== 0 ? '' :
+        turnReasonText(gameLogic, mine ? t('play.youName') : (opponent?.username || t('play.oppName')));
 }
 
 
@@ -650,26 +700,26 @@ function updateTeamPanels() {
     });
 }
 
+function isMyTurn() {
+    return !!(battleGraphics && battleGraphics.gameLogic && currentUser) &&
+        battleGraphics.gameLogic.currentTurnTeamId === battleGraphics.playerTeam;
+}
+
 function updateEndTurnButton() {
     const skipTurnBtn = document.getElementById('skip-turn-btn');
-    
-    // In multiplayer, check if it's player's turn using gameLogic
-    let isMyTurn = false;
-    if (battleGraphics && battleGraphics.gameLogic && currentUser) {
-        isMyTurn = battleGraphics.gameLogic.currentTurnTeamId === battleGraphics.playerTeam;
-    }
+    const myTurn = isMyTurn();
     
     console.log('🔍 DEBUG Skip Turn Button:', {
         hasSkipBtn: !!skipTurnBtn,
         hasGameLogic: !!battleGraphics?.gameLogic,
         currentTurnTeamId: battleGraphics?.gameLogic?.currentTurnTeamId,
         playerTeam: battleGraphics?.playerTeam,
-        isMyTurn: isMyTurn
+        isMyTurn: myTurn
     });
     
     // Show Skip Turn button only when it's player's turn
     if (skipTurnBtn) {
-        if (isMyTurn) {
+        if (myTurn) {
             skipTurnBtn.style.display = 'block';
         } else {
             skipTurnBtn.style.display = 'none';
@@ -680,7 +730,8 @@ function updateEndTurnButton() {
 
 // Game timer functions
 function startGameTimer() {
-    gameStartTime = Date.now();
+    stopGameTimer();
+    if (!gameStartTime) gameStartTime = Date.now();
     gameTimer = setInterval(updateGameTime, 1000);
 }
 
@@ -714,8 +765,7 @@ function hideLoadingOverlay() {
 
 function showError(message) {
     console.error('❌', message);
-    // You could show a toast notification here
-    alert(message); // Simple fallback
+    showToast(message);
 }
 
 function showGameOverModal(data) {
@@ -725,10 +775,11 @@ function showGameOverModal(data) {
     if (!modal || !resultElement) return;
     
     let resultText = '';
-    if (data.winner) {
-        // Check if winner is determined by player ID or user ID
-        const winnerUserId = data.winner.playerId || data.winner.userId;
-        const isWinner = winnerUserId === currentUser.userId;
+    // Forfeits send { playerId, teamId, ... }; games played to the end send the
+    // GameLogic.isGameEnd() code: 1 = blue wins, 2 = red wins, 3 = draw
+    const winnerTeamId = data.winner?.teamId || { 1: 'blue', 2: 'red' }[data.winner];
+    if (winnerTeamId) {
+        const isWinner = winnerTeamId === (currentUser.teamId || 'blue');
         
         // Determine win reason
         let winReasonText = '';
@@ -739,8 +790,10 @@ function showGameOverModal(data) {
         } else if (data.winner.reason === 'opponent_forfeit') {
             winReasonText = isWinner ? t('play.oppForfeit') : t('play.youForfeit');
         } else {
-            const winnerName = data.winner.username || (isWinner ? t('play.youName') : t('play.oppName'));
-            winReasonText = t('play.destroyed', { name: winnerName });
+            const gameBoard = data.gameState?.gameBoard?.matchInfo;
+            const loserTeam = [gameBoard?.team1, gameBoard?.team2].find(team => team && team.teamId !== winnerTeamId);
+            const baseStands = loserTeam?.units.some(unit => unit.name === 'Base' && unit.hp > 0);
+            winReasonText = isWinner ? t(baseStands ? 'play.wonWipe' : 'play.wonBase') : t(baseStands ? 'play.lostWipe' : 'play.lostBase');
         }
         
         resultText = `
@@ -774,6 +827,33 @@ function showConnectionLostModal() {
             }
         }, 3000);
     }
+}
+
+function hideConnectionLostModal() {
+    document.getElementById('connection-lost-modal')?.classList.add('hidden');
+}
+
+// Banner with a countdown while the opponent has time left to reconnect
+let opponentAwayTimer = null;
+
+function showOpponentAway(ms) {
+    hideOpponentAway();
+    const banner = document.getElementById('opponent-away');
+    if (!banner) return;
+    const deadline = Date.now() + ms;
+    const render = () => {
+        const seconds = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+        banner.textContent = t('play.oppAway', { n: seconds });
+    };
+    render();
+    banner.classList.remove('hidden');
+    opponentAwayTimer = setInterval(render, 1000);
+}
+
+function hideOpponentAway() {
+    clearInterval(opponentAwayTimer);
+    opponentAwayTimer = null;
+    document.getElementById('opponent-away')?.classList.add('hidden');
 }
 
 // Chat functions
@@ -823,7 +903,7 @@ function addGameLog(message) {
     logEntry.className = 'text-gray-300';
     
     const time = new Date().toLocaleTimeString();
-    logEntry.innerHTML = `<span class="text-gray-500">[${time}]</span> ${message}`;
+    logEntry.innerHTML = `<span class="text-gray-500">[${time}]</span> ${escapeHtml(message)}`;
     
     gameLog.appendChild(logEntry);
     gameLog.scrollTop = gameLog.scrollHeight;
@@ -834,25 +914,14 @@ function addGameLog(message) {
     }
 }
 
-function formatActionLog(actionData) {
-    const player = actionData.playerId === currentUser.userId ? 'You' : (opponent?.username || 'Opponent');
-    
-    switch (actionData.action) {
-        case 'move_unit':
-            return `${player} moved a unit`;
-        case 'attack':
-            return `${player} attacked`;
-        case 'heal':
-            return `${player} healed a unit`;
-        case 'sacrifice':
-            return `${player} sacrificed HP`;
-        case 'suicide':
-            return `${player} used suicide attack`;
-        case 'end_turn':
-            return `${player} ended turn`;
-        default:
-            return `${player} performed ${actionData.action}`;
-    }
+function formatActionLog({ playerId, action, actionData }) {
+    const name = playerId === currentUser.userId ? t('play.youName') : (opponent?.username || t('play.oppName'));
+    const key = action === 'move_unit' ? 'move' : action;
+    return t(`log.${key}`, {
+        name,
+        unit: actionData?.unit?.name || '',
+        target: actionData?.target?.name || ''
+    });
 }
 
 // Utility functions
@@ -882,7 +951,7 @@ function updateSelectedUnitInfo(unit) {
     if (selectedUnitInfoElement && unit) {
         selectedUnitInfoElement.innerHTML = `
             <div class="text-blue-400 font-bold">${unit.name}</div>
-            <div class="text-xs">HP: ${unit.hp} | Speed: ${unit.speed}</div>
+            <div class="text-xs">❤ ${unit.hp} · 🦵 ${unit.speed} · ⚔ ${unit.range}</div>
         `;
     } else if (selectedUnitInfoElement) {
         selectedUnitInfoElement.innerHTML = '';
