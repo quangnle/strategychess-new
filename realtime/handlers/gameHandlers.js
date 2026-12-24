@@ -334,6 +334,7 @@ class GameHandlers {
                 matchInfo: gameInstance.matchInfo,
                 gameState,
                 publicState: gameInstance.getPublicState(),
+                botJoined: !!gameInstance.botJoined,
                 players: players.map(p => ({
                     userId: p.userId,
                     username: p.username,

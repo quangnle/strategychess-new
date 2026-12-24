@@ -5,6 +5,7 @@ import {
     broadcastGameEnded,
     emitBotRoom
 } from './gameBroadcast.js';
+import { publicWinner } from '../core-logic/public-state.js';
 import { maybeRunHouseAi, setHouseAiPublisher } from './houseAi.js';
 import { armTurnClock, clearTurnClock } from './turnClock.js';
 
@@ -53,7 +54,7 @@ export function publishMatchUpdate(matchId, playerId, action, actionData, result
             publicState: game.getPublicState()
         };
         broadcastGameEnded(matchId, ended);
-        emitBotRoom(matchId, 'bot:ended', ended);
+        emitBotRoom(matchId, 'bot:ended', { ...ended, winner: publicWinner(game.winner) });
         clearTurnClock(matchId);
         return;
     }

@@ -14,6 +14,9 @@ class BattleGraphicsMultiplayer {
         this.currentUserId = currentUserId;
         this.playerTeam = playerTeam; // 'blue' or 'red'
         this.spectator = !!options.spectator;
+        this.teamNames = options.teamNames || null; // { blue, red }, shown to spectators
+        this.spectatedUnitId = null; // unit that acted last, shown to spectators
+        this.matchOver = false; // spectators only: nobody is to move any more
         this.gameLogic = null; // Will be updated from server
         
         // Perspective settings - always show player team at bottom
@@ -433,7 +436,8 @@ class BattleGraphicsMultiplayer {
         this.animator.update();
 
         const gameEndResult = this.gameLogic.isGameEnd ? this.gameLogic.isGameEnd() : 0;
-        if (gameEndResult !== 0 && !this.animator.isBusy()) {
+        // Spectators keep the final board: the watch page announces the winner itself
+        if (gameEndResult !== 0 && !this.spectator && !this.animator.isBusy()) {
             this.drawGameEndScreen(gameEndResult);
             return;
         }
@@ -595,7 +599,7 @@ class BattleGraphicsMultiplayer {
 
     drawTeamPanel(team, x, y, width, height, isPlayerTeam) {
         // Determine if this team has current turn
-        const isCurrentTeam = this.gameLogic && team.teamId === this.gameLogic.currentTurnTeamId;
+        const isCurrentTeam = this.gameLogic && !this.matchOver && team.teamId === this.gameLogic.currentTurnTeamId;
         const isMyTurn = isCurrentTeam && isPlayerTeam;
         
         const ctx = this.ctx;
@@ -610,8 +614,8 @@ class BattleGraphicsMultiplayer {
         ctx.textBaseline = 'middle';
         ctx.font = 'bold 12px sans-serif';
 
-        const teamLabel = isPlayerTeam ? t('play.you') : t('play.opponent');
-        ctx.fillText(teamLabel, x + width / 2, y + 15);
+        const teamLabel = this.teamNames?.[team.teamId] || (isPlayerTeam ? t('play.you') : t('play.opponent'));
+        ctx.fillText(teamLabel, x + width / 2, y + 15, width - 12);
         
         // Movement points - prefer server-calculated values, fallback to client calculation
         let movementPoints = 0;
@@ -643,7 +647,11 @@ class BattleGraphicsMultiplayer {
         ctx.font = '10px sans-serif';
         ctx.fillText(t('play.mp', { n: movementPoints }), x + width / 2, y + 30);
 
-        if (isMyTurn) {
+        if (isCurrentTeam && this.spectator) {
+            ctx.fillStyle = rgba(255, 255, 0);
+            ctx.font = '10px sans-serif';
+            ctx.fillText(t('watch.turn'), x + width / 2, y + 45);
+        } else if (isMyTurn) {
             ctx.fillStyle = rgba(255, 255, 0);
             ctx.font = '10px sans-serif';
             ctx.fillText(t('play.yourTurn'), x + width / 2, y + 45);
@@ -672,24 +680,28 @@ class BattleGraphicsMultiplayer {
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.font = 'bold 11px sans-serif';
-        ctx.fillText(t('play.selectedUnit'), x + width / 2, y + 12);
+        ctx.fillText(t(this.spectator ? 'watch.unit' : 'play.selectedUnit'), x + width / 2, y + 12);
 
-        if (this.selectedUnit) {
+        const { team1, team2 } = this.gameLogic.matchInfo;
+        const shownUnit = this.spectator
+            ? [...team1.units, ...team2.units].find(unit => unit.id === this.spectatedUnitId)
+            : this.selectedUnit;
+        if (shownUnit) {
             const unitSize = 40;
             const unitX = x + width / 2 - unitSize / 2;
             const unitY = y + 20;
-            const imageKey = this.getUnitImageKey(this.selectedUnit);
+            const imageKey = this.getUnitImageKey(shownUnit);
             if (this.images[imageKey]) {
                 drawImage(ctx, this.images[imageKey], unitX, unitY, unitSize, unitSize);
             }
             ctx.font = '9px sans-serif';
-            ctx.fillText(this.selectedUnit.name, x + width / 2, y + 65);
+            ctx.fillText(shownUnit.name, x + width / 2, y + 65);
             ctx.font = '8px sans-serif';
-            const statsText = `❤️ ${this.selectedUnit.hp}  🦵 ${this.selectedUnit.speed}`;
+            const statsText = `❤️ ${shownUnit.hp}  🦵 ${shownUnit.speed}`;
             ctx.fillText(statsText, x + width / 2, y + 78);
         } else {
             ctx.font = '9px sans-serif';
-            ctx.fillText(t('play.clickUnit'), x + width / 2, y + 50);
+            ctx.fillText(t(this.spectator ? 'watch.noUnit' : 'play.clickUnit'), x + width / 2, y + 50);
         }
     }
 

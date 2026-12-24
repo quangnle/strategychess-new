@@ -1,8 +1,9 @@
 // Sample bot: pick a random legal action whenever it is this bot's turn.
 //
-//   BOT_TOKEN=scb_... MATCH_ID=match_... node examples/random-bot.js
+//   npm install socket.io-client
+//   SERVER_URL=http://localhost:3999 BOT_TOKEN=scb_... MATCH_ID=match_... node random-bot.mjs
 //
-// Optional: SERVER_URL=http://localhost:3999
+// To write your own bot, change pickAction().
 
 import { io } from 'socket.io-client';
 
@@ -16,71 +17,53 @@ if (!token || !matchId) {
 }
 
 const socket = io(`${serverUrl}/bot`);
-let acting = false;
+let seat = null;
 
-function pickAction(legalActions) {
-    if (!Array.isArray(legalActions) || legalActions.length === 0) return null;
-    const useful = legalActions.filter(action => action.action !== 'end_turn');
-    const pool = useful.length > 0 && Math.random() < 0.85 ? useful : legalActions;
+// `state` is the full snapshot: state.teams.blue.units, state.teams.red.units, state.round...
+function pickAction(state) {
+    const useful = state.legalActions.filter(action => action.action !== 'end_turn');
+    const pool = useful.length > 0 && Math.random() < 0.85 ? useful : state.legalActions;
     return pool[Math.floor(Math.random() * pool.length)];
 }
 
-function maybeAct(payload) {
-    if (acting) return;
-    const state = payload?.publicState || payload;
-    if (!state || payload?.gameEnded || state.status === 'finished') return;
-    if (!payload?.yourTurn && !state.yourTurn) return;
-
-    const choice = pickAction(state.legalActions);
-    if (!choice) return;
-
-    acting = true;
-    socket.emit('bot:action', {
-        matchId,
-        seq: state.seq,
-        action: choice.action,
-        unitId: choice.unitId,
-        targetId: choice.targetId,
-        row: choice.row,
-        col: choice.col
-    });
-}
-
 socket.on('connect', () => {
-    console.log('connected', socket.id);
+    console.log('connected to', serverUrl);
     socket.emit('bot:auth', { token });
 });
 
+socket.on('connect_error', (error) => {
+    console.error('cannot connect to', serverUrl, '-', error.message);
+});
+
 socket.on('bot:authenticated', (data) => {
-    console.log('authenticated', data);
+    console.log('authenticated as', data.name);
     socket.emit('bot:join', { matchId });
 });
 
 socket.on('bot:joined', (data) => {
-    console.log('joined', data.seat, 'seq', data.seq);
-    maybeAct(data);
+    seat = data.seat;
+    console.log('joined as', seat);
 });
 
-socket.on('bot:your_turn', (data) => {
-    maybeAct(data);
-});
-
-socket.on('bot:state', (data) => {
-    acting = false;
-    maybeAct(data);
+// The server sends this once for every action it wants from you: answer with one bot:action.
+socket.on('bot:your_turn', ({ publicState }) => {
+    const choice = pickAction(publicState);
+    if (choice) socket.emit('bot:action', { matchId, seq: publicState.seq, ...choice });
 });
 
 socket.on('bot:action_error', (data) => {
-    acting = false;
     console.error('action error', data);
 });
 
-socket.on('bot:ended', (data) => {
-    console.log('ended', data.winner);
-    socket.close();
-    process.exit(0);
+// Wrong token or match: retrying will not help.
+socket.on('bot:error', (data) => {
+    console.error('bot error:', data.error);
+    process.exit(1);
 });
 
-socket.on('bot:error', (data) => {
-    console.error('bot error', data);
+socket.on('bot:ended', (data) => {
+    const result = data.winner === 'draw' ? 'draw' : data.winner === seat ? 'you won' : 'you lost';
+    console.log(`ended: ${result} (winner: ${data.winner}, round ${data.publicState.round})`);
+    socket.close();
+    process.exit(0);
 });

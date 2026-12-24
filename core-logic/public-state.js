@@ -117,6 +117,14 @@ export function listLegalActions(gameLogic) {
     return actions;
 }
 
+// GameLogic uses 1/2/3 and forfeits store an object; bots get one plain value.
+export function publicWinner(winner) {
+    if (winner === 1) return 'blue';
+    if (winner === 2) return 'red';
+    if (winner === 3) return 'draw';
+    return winner?.teamId || null;
+}
+
 export function buildPublicState(gameInstance, options = {}) {
     const gameLogic = gameInstance?.gameLogic;
     if (!gameLogic) return null;
@@ -147,7 +155,8 @@ export function buildPublicState(gameInstance, options = {}) {
                 units: (team1.teamId === 'red' ? team1 : team2).units.map(unit => serializeUnit(gameLogic, unit))
             }
         },
-        winner: gameInstance.winner,
+        winner: publicWinner(gameInstance.winner),
+        endReason: gameInstance.endReason || null,
         yourTurn,
         legalActions: gameInstance.status === 'active' ? listLegalActions(gameLogic) : []
     };

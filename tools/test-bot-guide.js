@@ -1,0 +1,76 @@
+// Plays the bots shown to users: the downloadable sample and the starter code in
+// the web guide, on both sides, against Easy House AI on a throwaway server.
+//
+//   node tools/test-bot-guide.js
+
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import { spawn } from 'child_process';
+import { fileURLToPath } from 'url';
+import { starterBot, guideSections } from '../public/bots-guide.js';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sc-guide-'));
+const port = 20000 + (process.pid % 20000);
+const origin = `http://localhost:${port}`;
+let fail = 0;
+
+function check(label, ok, detail = '') {
+    if (!ok) fail++;
+    console.log(`  ${ok ? 'ĐẠT ' : 'HỎNG'}  ${label}${ok || !detail ? '' : '  — ' + detail}`);
+}
+
+async function post(url, body, token) {
+    const res = await fetch(origin + url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        body: JSON.stringify(body)
+    });
+    return res.json();
+}
+
+async function play(file, botTeam) {
+    const { token } = await post('/api/bots', { name: file });
+    const { matchId } = await post('/api/bots/matches', { level: 'easy', botTeam }, token);
+    const bot = spawn('node', [file], {
+        cwd: dir,
+        env: { ...process.env, SERVER_URL: origin, BOT_TOKEN: token, MATCH_ID: matchId },
+        timeout: 50000
+    });
+    let output = '';
+    bot.stdout.on('data', chunk => { output += chunk; });
+    bot.stderr.on('data', chunk => { output += chunk; });
+    const exitCode = await new Promise(resolve => bot.on('close', resolve));
+    const { state } = await (await fetch(`${origin}/api/matches/${matchId}/public-state`)).json();
+    check(`${file} (${botTeam}) finishes with no errors`,
+        exitCode === 0 && !/error/i.test(output) && state.status === 'finished' && ['blue', 'red', 'draw'].includes(state.winner),
+        output);
+}
+
+const server = spawn('node', ['server.js'], {
+    cwd: root,
+    stdio: 'ignore',
+    env: { ...process.env, PORT: port, BOT_STORE_PATH: path.join(dir, 'bots.json'), REPLAY_DIR: path.join(dir, 'replays') }
+});
+
+try {
+    for (let i = 0; i < 50; i++) {
+        if (await fetch(`${origin}/api/health`).then(res => res.ok, () => false)) break;
+        await new Promise(resolve => setTimeout(resolve, 100));
+    }
+    fs.symlinkSync(path.join(root, 'node_modules'), path.join(dir, 'node_modules'));
+    fs.writeFileSync(path.join(dir, 'random-bot.mjs'), await (await fetch(`${origin}/random-bot.mjs`)).text());
+    fs.writeFileSync(path.join(dir, 'my-bot.mjs'), starterBot(true));
+
+    const ids = lang => guideSections(lang, origin).map(section => section.id).join();
+    check('both languages have the same sections', ids('vi') === ids('en'));
+    await Promise.all(['random-bot.mjs', 'my-bot.mjs'].flatMap(file => ['blue', 'red'].map(team => play(file, team))));
+} catch (error) {
+    check('test crashed', false, error.stack);
+} finally {
+    server.kill();
+    fs.rmSync(dir, { recursive: true, force: true });
+}
+
+process.exit(fail ? 1 : 0);

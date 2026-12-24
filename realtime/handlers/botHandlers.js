@@ -2,6 +2,7 @@ import matchService from '../../services/matchService.js';
 import gameManager from '../../services/gameRuntime.js';
 import { findBotByToken } from '../../services/botStore.js';
 import { applyBotAction } from '../../services/botMatchService.js';
+import { publicWinner } from '../../core-logic/public-state.js';
 import { markBotJoined, publishMatchUpdate } from '../../services/botMatchLoop.js';
 
 const RECONNECT_GRACE_MS = Number(process.env.RECONNECT_GRACE_MS) || 60000;
@@ -68,7 +69,7 @@ class BotHandlers {
             if (game.status === 'finished') {
                 socket.emit('bot:ended', {
                     matchId,
-                    winner: game.winner,
+                    winner: publicWinner(game.winner),
                     publicState: game.getPublicState()
                 });
             }

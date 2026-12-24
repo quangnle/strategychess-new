@@ -100,6 +100,12 @@ app.use(express.static(path.join(__dirname, 'public'), {
     }
 }));
 
+// Sample bot, so bot authors do not need to clone the repository.
+// Served as .mjs because their folder has no "type": "module".
+app.get('/random-bot.mjs', (req, res) => {
+    res.type('text/javascript').sendFile(path.join(__dirname, 'examples', 'random-bot.js'));
+});
+
 // Serve core-logic directory
 app.use('/core-logic', express.static(path.join(__dirname, 'core-logic'), {
     etag: false,
@@ -125,6 +131,9 @@ app.use('/ai-processor', express.static(path.join(__dirname, 'ai-processor'), {
 // Parse JSON bodies. Replays post the full action log.
 app.use(express.json({ limit: '1mb' }));
 
+// Bot tokens work like passwords, so they must not reach the log
+const hideBotTokens = text => String(text).replace(/scb_\w+/gi, 'scb_***');
+
 // Debug middleware with enhanced logging
 app.use((req, res, next) => {
     const timestamp = new Date().toISOString();
@@ -134,11 +143,11 @@ app.use((req, res, next) => {
     
     console.log(`[${timestamp}] ${method} ${url}`);
     console.log(`   User-Agent: ${userAgent}`);
-    console.log(`   Headers: ${JSON.stringify(req.headers, null, 2)}`);
+    console.log(`   Headers: ${hideBotTokens(JSON.stringify(req.headers, null, 2))}`);
     
     // Log request body for POST/PUT requests
     if (['POST', 'PUT'].includes(method)) {
-        console.log(`   Body: ${JSON.stringify(req.body, null, 2)}`);
+        console.log(`   Body: ${hideBotTokens(JSON.stringify(req.body, null, 2))}`);
     }
     
     next();

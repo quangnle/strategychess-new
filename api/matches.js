@@ -114,7 +114,8 @@ router.get('/:matchId/public-state', (req, res) => {
                 id: match.id,
                 name: match.name,
                 status: match.status,
-                kind: match.kind || 'pvp'
+                kind: match.kind || 'pvp',
+                botJoined: !!gameManager.getGame(matchId)?.botJoined
             } : null,
             state: publicState
         });
