@@ -12,6 +12,7 @@ import { closeDb } from '../services/db.js';
 import { createBot } from '../services/botStore.js';
 import { loginWithIdentity } from '../services/users.js';
 import { starterBot, guideSections } from '../public/bots-guide.js';
+import { rulesText } from '../public/bot-rules.js';
 import { freePort } from './free-port.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -78,6 +79,13 @@ try {
 
     const ids = lang => guideSections(lang, origin).map(section => section.id).join();
     check('both languages have the same sections', ids('vi') === ids('en'));
+    // The first character of each line tells headings, lists and tables apart
+    const shape = lang => rulesText(lang).split('\n').map(line => line.match(/^(#+|-|\d\.|\||\*\*)?/)[0]).join();
+    check('both languages have the same rules layout', shape('vi') === shape('en'));
+    const rulesHtml = guideSections('vi', origin).find(section => section.id === 'rules').html;
+    check('the prompt holds the rules and the sample bot', rulesHtml.includes('# Code mẫu') && rulesHtml.includes('## 8. Kỹ năng'));
+    const served = await fetch(`${origin}/bot-rules.js`).then(res => res.ok && fetch(`${origin}/core-logic/definitions.js`)).then(res => res.ok);
+    check('the browser can load the rules', served);
     await Promise.all(['random-bot.mjs', 'my-bot.mjs'].flatMap(file => {
         const owner = loginWithIdentity('google', file);
         return ['blue', 'red'].map(team => play(file, team, owner));

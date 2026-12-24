@@ -1,5 +1,6 @@
 import { t, initI18n, applyI18n, getLang } from './i18n.js';
 import { guideSections, onlineCommands, runCommands } from './bots-guide.js';
+import { rulesText } from './bot-rules.js';
 import { showDialog, showToast } from './battle-ui.js';
 import { getAccount, initAccount, onAccount } from './account.js';
 
@@ -32,7 +33,6 @@ let match = null; // { matchId, botId, botTeam, watchUrl, state, round }
 let os = /Win/i.test(navigator.platform || navigator.userAgent) ? 'win' : 'unix';
 let pollTimer = null;
 let online = []; // every bot waiting for challenges, mine included
-let tocObserver = null;
 
 function setStatus(id, text = '', isError = false) {
     $(id).textContent = text;
@@ -392,21 +392,18 @@ async function challengeBot(opponentId) {
 // ---- Guide
 
 function renderGuide() {
-    const sections = guideSections(getLang(), window.location.origin);
-    $('guide-toc').innerHTML = sections.map(s => `<a href="#guide-${s.id}">${s.title}</a>`).join('');
-    $('bots-guide-body').innerHTML = sections
-        .map(s => `<section class="guide-section" id="guide-${s.id}"><h3>${s.title}</h3>${s.html}</section>`)
+    // Changing the language rebuilds the guide; keep the same panels open
+    const open = new Set([...document.querySelectorAll('.guide-section[open]')].map(el => el.id));
+    if (!$('bots-guide-body').children.length) open.add('guide-setup');
+    $('bots-guide-body').innerHTML = guideSections(getLang(), window.location.origin)
+        .map(s => `<details class="guide-section" id="guide-${s.id}"${open.has(`guide-${s.id}`) ? ' open' : ''}><summary><h3>${s.title}</h3></summary><div class="guide-content">${s.html}</div></details>`)
         .join('');
     applyI18n($('bots-guide-body'));
+}
 
-    tocObserver?.disconnect();
-    tocObserver = new IntersectionObserver(entries => {
-        const hit = entries.find(entry => entry.isIntersecting);
-        if (!hit) return;
-        $('guide-toc').querySelectorAll('a').forEach(a =>
-            a.setAttribute('aria-current', String(a.getAttribute('href') === `#${hit.target.id}`)));
-    }, { rootMargin: '-15% 0px -75% 0px' });
-    document.querySelectorAll('.guide-section').forEach(el => tocObserver.observe(el));
+function openGuide(hash) {
+    const panel = hash.startsWith('#guide-') && $(hash.slice(1));
+    if (panel) panel.open = true;
 }
 
 // Disable the button while its request runs, so a double click does not create two
@@ -434,7 +431,16 @@ renderGuide();
 render();
 $('token-input').value = localStorage.getItem(OLD_TOKEN_KEY) || '';
 // The guide is built by script, so the browser could not scroll to a section by itself
+openGuide(window.location.hash);
 if (window.location.hash.startsWith('#guide')) $(window.location.hash.slice(1))?.scrollIntoView();
+document.addEventListener('click', (e) => {
+    const link = e.target.closest('a[href^="#guide-"]');
+    if (link) openGuide(link.getAttribute('href'));
+});
+// The title stays at the top while reading. Closing from there must not lose the place.
+$('bots-guide-body').addEventListener('toggle', (e) => {
+    if (!e.target.open && e.target.getBoundingClientRect().top < 0) e.target.scrollIntoView();
+}, true);
 
 onAccount(({ user }) => {
     render();
@@ -504,4 +510,5 @@ document.querySelectorAll('[data-os]').forEach(btn => btn.addEventListener('clic
 $('bots-guide-body').addEventListener('click', (e) => {
     const btn = e.target.closest('[data-copy-code]');
     if (btn) copyText(btn.closest('.code-block').querySelector('code').textContent);
+    if (e.target.closest('[data-copy-rules]')) copyText(rulesText(getLang()));
 });

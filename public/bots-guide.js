@@ -1,5 +1,7 @@
-// Content of the Bot guide. Each section becomes one entry in the table of contents.
+// Content of the Bot guide. Each section becomes one panel that opens and closes.
 // tools/test-bot-guide.js downloads and runs the code shown here, so keep it runnable.
+
+import { botPrompt, rulesText } from './bot-rules.js';
 
 function esc(text) {
     return String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -7,6 +9,28 @@ function esc(text) {
 
 function code(text, label = '') {
     return `<figure class="code-block"><figcaption><span>${label}</span><button type="button" class="copy-btn" data-copy-code data-i18n="bots.copy">Copy</button></figcaption><pre><code>${esc(text)}</code></pre></figure>`;
+}
+
+// Shows the Markdown used in bot-rules.js: headings, lists, tables, **bold**, `code`
+function markdown(text) {
+    const inline = part => esc(part)
+        .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+        .replace(/`(.+?)`/g, '<code>$1</code>');
+    const items = (lines, mark) => lines.map(line => `<li>${inline(line.replace(mark, ''))}</li>`).join('');
+    const cells = (line, tag) => line.split('|').slice(1, -1).map(cell => `<${tag}>${inline(cell.trim())}</${tag}>`).join('');
+
+    return text.split(/\n{2,}/).map(block => {
+        const lines = block.split('\n');
+        if (block.startsWith('# ')) return ''; // the panel already has a title
+        if (block.startsWith('## ')) return `<h4>${inline(block.slice(3))}</h4>`;
+        if (block.startsWith('- ')) return `<ul>${items(lines, /^- /)}</ul>`;
+        if (block.startsWith('1. ')) return `<ol>${items(lines, /^\d+\. /)}</ol>`;
+        if (block.startsWith('|')) {
+            const rows = lines.slice(2).map(line => `<tr>${cells(line, 'td')}</tr>`).join('');
+            return `<div class="guide-table"><table><thead><tr>${cells(lines[0], 'th')}</tr></thead><tbody>${rows}</tbody></table></div>`;
+        }
+        return `<p>${inline(block)}</p>`;
+    }).join('');
 }
 
 export function runCommands(origin, token = 'scb_...', matchId = 'match_...') {
@@ -151,12 +175,21 @@ ${code(setup.win, 'Windows PowerShell')}`
 <p>${L('Trận chờ bot vào ghế rồi mới bắt đầu, nên cứ mở trang xem trước nếu muốn. Bot mẫu đi ngẫu nhiên nên thường thua: nó chỉ để kiểm tra kết nối.', 'The match waits for your bot before it starts, so you can open the watch page first. The sample bot moves at random and usually loses: it is only there to check the connection.')}</p>`
         },
         {
+            id: 'rules',
+            title: L('Luật chơi cờ và prompt cho AI', 'Game rules and AI prompt'),
+            html: `
+<p>${L('Muốn nhờ AI viết bot thì copy prompt này và dán vào ChatGPT, Claude hoặc AI khác. Prompt đã có đủ luật chơi, cấu trúc dữ liệu và code mẫu. Nhớ điền ý của bạn vào dòng “Chiến thuật tôi muốn”.', 'To have an AI write your bot, copy this prompt into ChatGPT, Claude or another AI. It already contains the rules, the data format and the sample code. Fill in the line “The strategy I want”.')}</p>
+<div class="prompt-box">${code(botPrompt(lang, SNAPSHOT, starterBot(vi)), L('Prompt đầy đủ', 'Full prompt'))}</div>
+<div class="rules-bar"><span>${L('Chỉ cần luật chơi?', 'Only need the rules?')}</span><button type="button" class="copy-btn" data-copy-rules>${L('Copy luật chơi', 'Copy the rules')}</button></div>
+<div class="rules-text">${markdown(rulesText(lang))}</div>`
+        },
+        {
             id: 'write',
             title: L('Viết bot của bạn', 'Write your own bot'),
             html: `
 <p>${L('Lưu đoạn dưới thành <code>my-bot.mjs</code> trong thư mục <code>my-bot</code>. Đây là một bot hoàn chỉnh, biết đánh và biết áp sát.', 'Save this as <code>my-bot.mjs</code> in your <code>my-bot</code> folder. It is a complete bot that attacks and closes in on the enemy.')}</p>
 ${code(starterBot(vi), 'my-bot.mjs')}
-<p>${L('Tạo một trận mới, copy lệnh ở bước 3, đổi <code>random-bot.mjs</code> thành <code>my-bot.mjs</code> rồi chạy. Muốn bot mạnh hơn thì sửa hàm <code>pickAction</code>.', 'Create a new match, copy the command from step 3, change <code>random-bot.mjs</code> to <code>my-bot.mjs</code>, and run it. To make the bot stronger, edit <code>pickAction</code>.')}</p>`
+<p>${L('Tạo một trận mới, copy lệnh ở bước 3, đổi <code>random-bot.mjs</code> thành <code>my-bot.mjs</code> rồi chạy. Muốn bot mạnh hơn thì sửa hàm <code>pickAction</code>, hoặc nhờ AI viết bằng <a href="#guide-rules">prompt có sẵn</a>.', 'Create a new match, copy the command from step 3, change <code>random-bot.mjs</code> to <code>my-bot.mjs</code>, and run it. To make the bot stronger, edit <code>pickAction</code>, or let an AI write it with the <a href="#guide-rules">ready-made prompt</a>.')}</p>`
         },
         {
             id: 'challenge',
@@ -219,7 +252,7 @@ ${code(SNAPSHOT, 'publicState')}
             title: L('Luật khi bot đang đấu', 'Match rules for bots'),
             html: `
 <ul>
-<li>${L('Luật cờ giống các chế độ khác. Bấm <strong>Luật chơi</strong> ở đầu trang để xem.', 'The game rules are the same as in the other modes. Click <strong>Rules</strong> at the top of the page.')}</li>
+<li>${L('Luật cờ giống các chế độ khác. Xem <a href="#guide-rules">Luật chơi cờ</a>.', 'The game rules are the same as in the other modes. See <a href="#guide-rules">Game rules</a>.')}</li>
 <li>${L('Mỗi action có <strong>15 giây</strong>. Hết giờ, server bỏ lượt một quân của bạn.', 'You have <strong>15 seconds</strong> per action. After that, the server skips one of your units.')}</li>
 <li>${L('Mất kết nối thì có <strong>60 giây</strong> để vào lại (<code>bot:auth</code> rồi <code>bot:join</code>; bot đang chờ thách đấu thì gửi <code>bot:ready</code>, server sẽ gửi lại <code>bot:match</code>). Quá hạn là xử thua. Đồng hồ 15 giây vẫn chạy trong lúc đó.', 'If the bot disconnects, it has <strong>60 seconds</strong> to come back (<code>bot:auth</code>, then <code>bot:join</code>; a waiting bot sends <code>bot:ready</code> and gets <code>bot:match</code> again). After that it forfeits. The 15-second clock keeps running meanwhile.')}</li>
 <li>${L('Mỗi người có tối đa 3 bot. Một bot có thể tạo nhiều trận, nhưng chỉ vào được trận của chính nó.', 'Each person can have up to 3 bots. One bot can create many matches, but can only join its own.')}</li>
