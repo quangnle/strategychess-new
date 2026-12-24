@@ -1,5 +1,7 @@
 # Bot API
 
+Hướng dẫn đầy đủ cho người chơi nằm trên `/bots.html`.
+
 Bot chạy trên máy bạn. Server giữ luật và chỉ nhận action.
 
 ## 1. Tạo bot

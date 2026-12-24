@@ -1,4 +1,5 @@
-import { t, initI18n } from './i18n.js';
+import { t, initI18n, getLang } from './i18n.js';
+import { botsGuideHtml } from './bots-guide.js';
 
 const TOKEN_KEY = 'sc_bot_token';
 const NAME_KEY = 'sc_bot_name';
@@ -11,6 +12,28 @@ function setStatus(text, isError = false) {
     const el = $('bot-status');
     el.textContent = text || '';
     el.className = `text-sm ${isError ? 'text-red-400' : 'text-gray-400'}`;
+}
+
+function renderGuide() {
+    const body = $('bots-guide-body');
+    if (body) body.innerHTML = botsGuideHtml(getLang(), window.location.origin);
+}
+
+function unixCommand(token, matchId) {
+    return `SERVER_URL=${window.location.origin} BOT_TOKEN=${token} MATCH_ID=${matchId} node examples/random-bot.js`;
+}
+
+function winCommand(token, matchId) {
+    return `$env:SERVER_URL="${window.location.origin}"; $env:BOT_TOKEN="${token}"; $env:MATCH_ID="${matchId}"; node examples/random-bot.js`;
+}
+
+async function copyText(text) {
+    try {
+        await navigator.clipboard.writeText(text);
+        setStatus(t('bots.copied'));
+    } catch (_) {
+        setStatus(t('bots.copyFail'), true);
+    }
 }
 
 async function createBot() {
@@ -63,13 +86,17 @@ async function startMatch() {
     localStorage.setItem(TOKEN_KEY, token);
     $('match-id').textContent = data.matchId;
     $('watch-link').href = data.watchUrl;
-    $('run-cmd').textContent = `BOT_TOKEN=${token} MATCH_ID=${data.matchId} node examples/random-bot.js`;
+    $('run-cmd').textContent = unixCommand(token, data.matchId);
+    $('run-cmd-win').textContent = winCommand(token, data.matchId);
     $('match-result').classList.remove('hidden');
     setStatus(t('bots.started'));
 }
 
 document.addEventListener('DOMContentLoaded', () => {
     initI18n();
+    renderGuide();
+    window.addEventListener('sc:lang', renderGuide);
+
     const savedName = localStorage.getItem(NAME_KEY);
     const savedToken = localStorage.getItem(TOKEN_KEY);
     if (savedName) $('bot-name').value = savedName;
@@ -80,5 +107,14 @@ document.addEventListener('DOMContentLoaded', () => {
     });
     $('start-match-btn').addEventListener('click', () => {
         startMatch().catch(err => setStatus(err.message, true));
+    });
+    $('copy-token-btn').addEventListener('click', () => {
+        copyText($('bot-token').textContent || '');
+    });
+    $('copy-unix-btn').addEventListener('click', () => {
+        copyText($('run-cmd').textContent || '');
+    });
+    $('copy-win-btn').addEventListener('click', () => {
+        copyText($('run-cmd-win').textContent || '');
     });
 });

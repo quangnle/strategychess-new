@@ -7,13 +7,13 @@
     <link rel="icon" href="/favicon.ico" type="image/x-icon">
     <link rel="apple-touch-icon" href="/imgs/ui/logo.png">
     <link rel="stylesheet" href="/brand.css">
-    <meta name="description" content="Strategy Chess — tạo bot và đấu với AI nhà.">
+    <meta name="description" content="Strategy Chess — hướng dẫn tạo bot, chạy bot trên máy bạn, và đấu với AI nhà.">
     <link rel="canonical" href="__OG_URL__">
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="Strategy Chess">
     <meta property="og:url" content="__OG_URL__">
     <meta property="og:title" content="Strategy Chess — Bots">
-    <meta property="og:description" content="Strategy Chess — tạo bot và đấu với AI nhà.">
+    <meta property="og:description" content="Strategy Chess — hướng dẫn tạo bot, chạy bot trên máy bạn, và đấu với AI nhà.">
     <meta property="og:image" content="__OG_ORIGIN__/imgs/ui/strategy-chess-og-image.png">
     <script src="https://cdn.tailwindcss.com"></script>
 </head>
@@ -24,17 +24,25 @@
                 <a href="index.html" class="bg-gray-700 hover:bg-gray-600 text-white text-xs font-bold py-1.5 px-2 rounded" data-i18n="nav.back">← Home</a>
                 <img src="/imgs/ui/logo.png" alt="Strategy Chess" class="site-logo-sm">
             </div>
-            <div class="flex gap-2">
+            <div class="flex flex-wrap justify-center gap-2">
                 <button type="button" data-lang-set="vi" class="px-2 py-1 rounded text-xs font-bold bg-gray-700">VI</button>
                 <button type="button" data-lang-set="en" class="px-2 py-1 rounded text-xs font-bold bg-gray-700">EN</button>
+                <button type="button" data-open-rules class="bg-yellow-600 hover:bg-yellow-500 text-gray-900 font-bold px-3 py-1 rounded text-sm" data-i18n="nav.rules">Luật chơi</button>
+                <a href="replay.html" class="bg-gray-700 hover:bg-gray-600 text-white font-bold px-3 py-1 rounded text-sm" data-i18n="nav.replays">Xem lại</a>
             </div>
         </div>
     </header>
 
-    <main class="flex-1 container mx-auto px-4 py-6 max-w-3xl space-y-6">
+    <main class="flex-1 container mx-auto px-4 py-6 max-w-4xl space-y-6">
         <section class="bg-gray-800/90 rounded-lg p-4 border border-gray-600">
-            <h1 class="text-xl font-bold text-yellow-400 mb-2" data-i18n="bots.title">Bot của bạn</h1>
-            <p class="text-sm text-gray-300 mb-4" data-i18n="bots.intro">Tạo token, chạy bot trên máy bạn, rồi đấu với AI nhà. Server chỉ nhận action.</p>
+            <h1 class="text-xl font-bold text-yellow-400 mb-2" data-i18n="bots.guideTitle">Hướng dẫn chơi chế độ Bot</h1>
+            <p class="text-sm text-gray-300 mb-2" data-i18n="bots.intro">Làm theo hướng dẫn bên dưới. Bot chạy trên máy bạn; trang này dùng để tạo token, tạo trận và xem.</p>
+            <p class="mb-4"><a href="#bot-setup" class="text-yellow-400 underline text-sm" data-i18n="bots.jumpSetup">Tới phần tạo bot và tạo trận</a></p>
+            <div id="bots-guide-body" class="text-sm text-gray-200 leading-relaxed space-y-2"></div>
+        </section>
+
+        <section id="bot-setup" class="bg-gray-800/90 rounded-lg p-4 border border-gray-600">
+            <h2 class="text-xl font-bold text-yellow-400 mb-2" data-i18n="bots.title">Bot của bạn</h2>
 
             <div class="flex flex-col sm:flex-row gap-2 mb-3">
                 <input id="bot-name" type="text" maxlength="40"
@@ -44,7 +52,10 @@
             </div>
             <p id="bot-status" class="text-sm text-gray-400"></p>
             <div id="token-box" class="hidden mt-3 bg-gray-900 rounded p-3 border border-yellow-600">
-                <div class="text-xs text-yellow-400 mb-1" data-i18n="bots.tokenOnce">Token chỉ hiện một lần. Hãy copy ngay.</div>
+                <div class="flex items-center justify-between gap-2 mb-1">
+                    <div class="text-xs text-yellow-400" data-i18n="bots.tokenOnce">Token chỉ hiện một lần. Hãy copy ngay.</div>
+                    <button type="button" id="copy-token-btn" class="bg-gray-700 hover:bg-gray-600 text-xs font-bold px-2 py-1 rounded" data-i18n="bots.copy">Copy</button>
+                </div>
                 <code id="bot-token" class="block break-all text-sm text-green-300"></code>
             </div>
         </section>
@@ -73,11 +84,27 @@
                 </label>
             </div>
             <button id="start-match-btn" class="bg-green-600 hover:bg-green-700 px-4 py-2 rounded font-medium" data-i18n="bots.start">Tạo trận</button>
-            <div id="match-result" class="hidden mt-4 bg-gray-900 rounded p-3 text-sm space-y-2">
+            <div id="match-result" class="hidden mt-4 bg-gray-900 rounded p-3 text-sm space-y-3">
                 <div><span data-i18n="bots.matchId">Match ID:</span> <code id="match-id" class="text-green-300"></code></div>
-                <div><a id="watch-link" class="text-yellow-400 underline" href="#" data-i18n="bots.watch">Xem trận</a></div>
-                <div class="text-gray-400" data-i18n="bots.runHint">Chạy bot mẫu:</div>
-                <code id="run-cmd" class="block break-all text-xs text-blue-200"></code>
+                <div class="flex flex-wrap gap-3">
+                    <a id="watch-link" class="text-yellow-400 underline" href="#" data-i18n="bots.watch">Xem trận</a>
+                    <a class="text-yellow-400 underline" href="replay.html" data-i18n="bots.replay">Xem lại trận đã lưu</a>
+                </div>
+                <div class="text-gray-400" data-i18n="bots.runHint">Chạy bot mẫu trong thư mục mã nguồn:</div>
+                <div>
+                    <div class="flex items-center justify-between gap-2 mb-1">
+                        <div class="text-xs text-gray-400" data-i18n="bots.nextUnix">macOS / Linux:</div>
+                        <button type="button" id="copy-unix-btn" class="bg-gray-700 hover:bg-gray-600 text-xs font-bold px-2 py-1 rounded" data-i18n="bots.copy">Copy</button>
+                    </div>
+                    <code id="run-cmd" class="block break-all text-xs text-blue-200"></code>
+                </div>
+                <div>
+                    <div class="flex items-center justify-between gap-2 mb-1">
+                        <div class="text-xs text-gray-400" data-i18n="bots.nextWin">Windows PowerShell:</div>
+                        <button type="button" id="copy-win-btn" class="bg-gray-700 hover:bg-gray-600 text-xs font-bold px-2 py-1 rounded" data-i18n="bots.copy">Copy</button>
+                    </div>
+                    <code id="run-cmd-win" class="block break-all text-xs text-blue-200"></code>
+                </div>
             </div>
         </section>
     </main>
