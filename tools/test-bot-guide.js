@@ -34,7 +34,7 @@ async function post(url, body, token) {
 }
 
 async function play(file, botTeam, owner) {
-    const { token } = createBot(owner, `${file} ${botTeam}`);
+    const { bot: { id }, token } = createBot(owner, `${file} ${botTeam}`);
     const { matchId } = await post('/api/bots/matches', { level: 'easy', botTeam }, token);
     const bot = spawn('node', [file], {
         cwd: dir,
@@ -49,6 +49,12 @@ async function play(file, botTeam, owner) {
     check(`${file} (${botTeam}) finishes with no errors`,
         exitCode === 0 && !/error/i.test(output) && state.status === 'finished' && ['blue', 'red', 'draw'].includes(state.winner),
         output);
+
+    const { record } = await (await fetch(`${origin}/api/profiles/bots/${id}`)).json();
+    const expected = state.winner === 'draw' ? 'draws' : state.winner === botTeam ? 'wins' : 'losses';
+    check(`${file} (${botTeam}) has the result on its profile`,
+        record.length === 1 && record[0].level === 'easy' && record[0][expected] === 1 &&
+        record[0].wins + record[0].losses + record[0].draws === 1, JSON.stringify({ state: state.winner, record }));
 }
 
 process.env.GAME_DB_PATH = path.join(dir, 'game.db');

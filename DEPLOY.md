@@ -140,7 +140,7 @@ Không bao giờ đặt `OAUTH_MOCK_ORIGIN` trên VPS. Biến đó chỉ để t
 
 ## 5. Sao lưu và quay lui
 
-Tài khoản và bot nằm hết trong `data/game.db`. Khi sao lưu, dừng game rồi chép cả thư mục `data`. File này không nằm trong git.
+Tài khoản, bot và lịch sử trận nằm hết trong `data/game.db`. Khi sao lưu, dừng game rồi chép cả thư mục `data`. File này không nằm trong git.
 
 Quay lui: `git checkout <mã đã ghi ở bước 1>`, `npm ci --omit=dev`, rồi khởi động lại. Bản cũ đọc `data/bots.json`, nên bot tạo sau khi nâng cấp sẽ không có ở bản cũ. Muốn nâng cấp lại thì `git checkout main`; `data/game.db` vẫn còn nguyên.
 

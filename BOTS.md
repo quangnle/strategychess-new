@@ -81,6 +81,10 @@ Bot trong hướng dẫn được chạy thử bằng `node tools/test-bot-guide
 - `Stale seq`: gửi action trên state cũ, hoặc gửi hai action cho một lượt. Chỉ gửi khi nhận `bot:your_turn`
 - `Not your turn`: đang là lượt AI nhà
 
+## Lịch sử trận
+
+Mỗi bot có trang riêng `/profile.html?bot=<id bot>`, mở từ link **Lịch sử trận** ở bước 1 trên `/bots.html`. Trang ghi mọi trận đã kết thúc và tỉ lệ thắng theo từng mức AI nhà.
+
 ## Cấu hình đăng nhập
 
 Cài đăng nhập Google/GitHub và deploy: xem [DEPLOY.md](DEPLOY.md).
@@ -89,4 +93,4 @@ Thử đăng nhập trên máy mà chưa có Client ID: xem hướng dẫn đầ
 
 User và bot nằm trong `data/game.db` (SQLite). Hãy sao lưu file này.
 
-Kiểm tra: `node tools/test-auth.js`, `node tools/test-bot.js`, `node tools/test-bot-guide.js`.
+Kiểm tra: `node tools/test-auth.js`, `node tools/test-match-log.js`, `node tools/test-bot.js`, `node tools/test-bot-guide.js`.

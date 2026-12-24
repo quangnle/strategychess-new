@@ -120,6 +120,7 @@ function renderList() {
         return label;
     }));
     $('token-btn').textContent = t(savedTokens()[selectedId] ? 'bots.copyToken' : 'bots.newToken');
+    $('history-link').href = `/profile.html?bot=${encodeURIComponent(selectedId)}`;
     $('add-bot-btn').classList.toggle('hidden', bots.length >= maxBots);
 }
 

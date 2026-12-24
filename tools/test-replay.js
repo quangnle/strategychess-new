@@ -8,6 +8,7 @@ import { getReplay, upsertAiReplay } from '../services/replayStore.js';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sc-replay-'));
 process.env.REPLAY_DIR = dir;
+process.env.GAME_DB_PATH = path.join(dir, 'game.db');
 
 const teams = {
     blue: { hero: 'Trezdin', units: ['Tanker', 'Tanker', 'Ranger', 'Assassin', 'Assassin'] },

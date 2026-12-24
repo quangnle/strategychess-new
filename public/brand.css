@@ -405,3 +405,5 @@ body {
 .account-quiet { width: 100%; margin-top: 1rem; padding: 0.55rem; border-radius: 0.5rem; font-size: 0.9rem; font-weight: 700; background: #4b5563; }
 .account-quiet:hover { background: #6b7280; }
 .account-slot:focus-visible, .account-dialog :focus-visible { outline: 2px solid #fde047; outline-offset: 2px; }
+.account-dialog .account-profile { margin: 0 0 1rem; background: #4b5563; }
+.account-dialog .account-profile:hover { background: #6b7280; }

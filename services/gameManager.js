@@ -1,6 +1,7 @@
 import MatchInfo from '../core-logic/match-info.js';
 import GameLogic from '../core-logic/game-logic.js';
 import { applyLoggedAction, isLoggedAction, toReplayEntry } from '../core-logic/replay-actions.js';
+import { logMatch } from './matchLog.js';
 import { saveReplay } from './replayStore.js';
 import { RULES_VERSION } from '../core-logic/definitions.js';
 import { buildPublicState } from '../core-logic/public-state.js';
@@ -647,6 +648,11 @@ class GameInstance {
         this.replay.endedAt = (this.endedAt instanceof Date ? this.endedAt : new Date()).toISOString();
         this.replay.players = this._playerRecords();
         this._writeReplay();
+        try {
+            logMatch(this);
+        } catch (error) {
+            console.error(`Match log failed for ${this.matchId}:`, error);
+        }
     }
 
     _writeReplay() {

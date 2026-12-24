@@ -16,6 +16,15 @@ function cleanName(input) {
     return name;
 }
 
+// Before a player picks a name, and for guests
+export function defaultName(id) {
+    return `Player_${parseInt(id.slice(-6), 16) % 10000}`;
+}
+
+export function displayName(user) {
+    return user.name || defaultName(user.id);
+}
+
 export function getUser(userId) {
     const user = getDb().prepare('SELECT id, name, created_at AS createdAt FROM users WHERE id = ?').get(userId);
     if (!user) return null;

@@ -246,6 +246,14 @@ async function testPvp(an) {
     const ended = next(rejoined.socket, 'game:ended');
     gameGuest.socket.emit('game:leave', {});
     check('leaving gives the win to the other player', (await ended).winner.playerId === anId);
+    const profile = await (await fetch(`${origin}/api/profiles/users/${anId}`)).json();
+    check('the win is on the public profile', profile.user?.name === 'Rồng Lửa' &&
+        profile.record.length === 1 && profile.record[0].wins === 1 && profile.record[0].losses === 0, profile);
+    check('the profile says nothing about linked accounts', !/google|github|provider/i.test(JSON.stringify(profile)), profile);
+    const { matches: [logged] } = await (await fetch(`${origin}/api/profiles/users/${anId}/matches`)).json();
+    check('the match is in the history', logged?.id === matchId && logged.result === 'win' && logged.endReason === 'left' &&
+        logged.hero === 'Taki' && logged.opponent.id === guestId && !logged.opponent.hasProfile, logged);
+    check('guests have no profile', (await fetch(`${origin}/api/profiles/users/${guestId}`)).status === 404);
     check('both can start a new match right away', (await an.json('POST', '/api/matches/create', {})).success === true);
 
     const chatOne = an.connect('/chat');

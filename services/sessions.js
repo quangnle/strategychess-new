@@ -4,7 +4,7 @@
 
 import crypto from 'crypto';
 import { getDb, serverSecret } from './db.js';
-import { getUser } from './users.js';
+import { defaultName, displayName, getUser } from './users.js';
 import { publicOrigin } from '../utils/public-origin.js';
 
 const SESSION_COOKIE = 'sc_session';
@@ -39,10 +39,6 @@ export function setCookie(req, res, name, value, maxAgeMs) {
     ].join('; '));
 }
 
-function defaultName(id) {
-    return `Player_${parseInt(id.slice(-6), 16) % 10000}`;
-}
-
 export function newGuest() {
     const userId = `guest_${crypto.randomBytes(8).toString('hex')}`;
     return { userId, username: defaultName(userId), guest: true };
@@ -63,7 +59,7 @@ export function identityFromCookies(cookieHeader) {
         .pluck().get(sha256(value), Date.now());
     const user = userId && getUser(userId);
     if (!user) return null;
-    return { userId, username: user.name || defaultName(userId), guest: false, needsName: !user.name };
+    return { userId, username: displayName(user), guest: false, needsName: !user.name };
 }
 
 export function startGuest(req, res) {

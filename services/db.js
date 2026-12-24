@@ -51,7 +51,33 @@ const MIGRATIONS = [
         database.prepare('INSERT INTO meta (key, value) VALUES (?, ?)')
             .run('secret', crypto.randomBytes(32).toString('hex'));
         importJsonBots(database, path.join(path.dirname(file), 'bots.json'));
-    }
+    },
+    // Finished matches. player_id has no foreign key: guests and the House AI have
+    // no row anywhere, and a match outlives a deleted bot.
+    database => database.exec(`
+        CREATE TABLE matches (
+            seq INTEGER PRIMARY KEY,
+            id TEXT NOT NULL UNIQUE,
+            kind TEXT NOT NULL,
+            level TEXT,
+            winner TEXT NOT NULL,
+            end_reason TEXT NOT NULL,
+            rounds INTEGER NOT NULL,
+            actions INTEGER NOT NULL,
+            created_at TEXT NOT NULL,
+            ended_at TEXT NOT NULL
+        );
+        CREATE TABLE match_players (
+            match_seq INTEGER NOT NULL REFERENCES matches(seq) ON DELETE CASCADE,
+            team TEXT NOT NULL,
+            player_id TEXT NOT NULL,
+            name TEXT NOT NULL,
+            hero TEXT NOT NULL,
+            units TEXT NOT NULL,
+            PRIMARY KEY (match_seq, team)
+        );
+        CREATE INDEX match_players_player ON match_players(player_id, match_seq);
+    `)
 ];
 
 // Bots made before accounts existed have no owner until someone claims them with the token

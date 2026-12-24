@@ -53,6 +53,10 @@ export function findBotByToken(token) {
     return fromRow(getDb().prepare('SELECT * FROM bots WHERE token_hash = ?').get(hashToken(token.trim())));
 }
 
+export function findBot(botId) {
+    return fromRow(getDb().prepare('SELECT * FROM bots WHERE id = ?').get(botId));
+}
+
 export function findOwnedBot(ownerId, botId) {
     return fromRow(getDb().prepare('SELECT * FROM bots WHERE id = ? AND owner_id = ?').get(botId, ownerId));
 }

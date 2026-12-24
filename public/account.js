@@ -118,6 +118,7 @@ function logoutButton() {
 
 function openMenu() {
     openDialog('account.menu', () => [
+        el('a', { href: `/profile.html?user=${account.user.id}`, className: 'account-btn account-profile', textContent: t('profile.mine') }),
         nameForm(reload),
         el('div', { className: 'account-links' },
             ...PROVIDERS.filter(name => account.user.linked.includes(name) || account.providers.includes(name)).map(name => {

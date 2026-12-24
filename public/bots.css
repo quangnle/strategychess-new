@@ -255,7 +255,7 @@
 .bot-list input:checked + .bot-chip { border-color: #eab308; }
 .bot-list input:focus-visible + .bot-chip { outline: 2px solid #fde047; outline-offset: 2px; }
 .bot-chip small { display: block; font-size: 0.75rem; color: #d1d5db; }
-#add-bot-btn { font-size: 0.875rem; }
+.bot-links { display: flex; justify-content: space-between; font-size: 0.875rem; }
 .hero-picker { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.35rem; }
 .hero-picker label { position: relative; cursor: pointer; }
 .hero-picker input { position: absolute; opacity: 0; inset: 0; }
