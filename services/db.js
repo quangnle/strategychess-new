@@ -3,6 +3,7 @@ import path from 'path';
 import crypto from 'crypto';
 import { fileURLToPath } from 'url';
 import Database from 'better-sqlite3';
+import { START_ELO, rateMatch } from './elo.js';
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -77,7 +78,19 @@ const MIGRATIONS = [
             PRIMARY KEY (match_seq, team)
         );
         CREATE INDEX match_players_player ON match_players(player_id, match_seq);
-    `)
+    `),
+    // Elo, starting with the matches already logged
+    database => {
+        database.exec(`
+            ALTER TABLE users ADD COLUMN elo REAL NOT NULL DEFAULT ${START_ELO};
+            ALTER TABLE users ADD COLUMN rated INTEGER NOT NULL DEFAULT 0;
+            ALTER TABLE bots ADD COLUMN elo REAL NOT NULL DEFAULT ${START_ELO};
+            ALTER TABLE bots ADD COLUMN rated INTEGER NOT NULL DEFAULT 0;
+            ALTER TABLE match_players ADD COLUMN elo_before REAL;
+            ALTER TABLE match_players ADD COLUMN elo_after REAL;
+        `);
+        for (const seq of database.prepare('SELECT seq FROM matches ORDER BY seq').pluck().all()) rateMatch(database, seq);
+    }
 ];
 
 // Bots made before accounts existed have no owner until someone claims them with the token

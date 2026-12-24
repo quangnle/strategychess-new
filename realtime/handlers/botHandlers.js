@@ -1,9 +1,10 @@
 import matchService from '../../services/matchService.js';
 import gameManager from '../../services/gameRuntime.js';
 import { findBotByToken } from '../../services/botStore.js';
-import { applyBotAction } from '../../services/botMatchService.js';
+import { dropReady, setReady } from '../../services/botLobby.js';
+import { applyBotAction, seatOf } from '../../services/botMatchService.js';
 import { publicWinner } from '../../core-logic/public-state.js';
-import { markBotJoined, publishMatchUpdate } from '../../services/botMatchLoop.js';
+import { publishMatchUpdate, seatBot } from '../../services/botMatchLoop.js';
 
 const RECONNECT_GRACE_MS = Number(process.env.RECONNECT_GRACE_MS) || 60000;
 
@@ -25,6 +26,15 @@ class BotHandlers {
         socket.emit('bot:authenticated', { botId: bot.id, name: bot.name });
     }
 
+    // Wait for challenges instead of joining a known match
+    handleReady(socket) {
+        if (!socket.botId || !findBotByToken(socket.botToken)) {
+            socket.emit('bot:error', { error: 'Not authenticated' });
+            return;
+        }
+        setReady(socket);
+    }
+
     handleJoin(socket, io, data) {
         try {
             if (!socket.botId) {
@@ -37,34 +47,40 @@ class BotHandlers {
                 socket.emit('bot:error', { error: 'Match not found' });
                 return;
             }
-            if (match.creatorId !== socket.botId) {
-                socket.emit('bot:error', { error: 'This bot is not seated in the match' });
-                return;
-            }
-
             const game = gameManager.getGame(matchId);
             if (!game) {
                 socket.emit('bot:error', { error: 'Game not found' });
                 return;
             }
+            const seat = seatOf(game, socket.botId);
+            if (!seat) {
+                socket.emit('bot:error', { error: 'This bot is not seated in the match' });
+                return;
+            }
 
             this.clearPendingForfeit(matchId, socket.botId);
+            // A waiting bot plays one match after another on the same connection
+            if (socket.currentMatchId && socket.currentMatchId !== matchId) {
+                socket.leave(`bot_${socket.currentMatchId}`);
+                socket.leave(`bot_${socket.currentMatchId}_${socket.currentSeat}`);
+            }
             socket.join(`bot_${matchId}`);
-            socket.join(`game_${matchId}`);
+            socket.join(`bot_${matchId}_${seat}`);
             socket.currentMatchId = matchId;
+            socket.currentSeat = seat;
             gameManager.addPlayerToGame(matchId, socket.botId);
 
-            const publicState = game.getPublicState(match.botTeam);
+            const publicState = game.getPublicState(seat);
             socket.emit('bot:joined', {
                 matchId,
-                seat: match.botTeam,
+                seat,
                 seq: game.seq,
                 publicState,
                 legalActions: publicState.legalActions,
                 yourTurn: publicState.yourTurn
             });
 
-            markBotJoined(matchId);
+            seatBot(socket, matchId, seat);
 
             if (game.status === 'finished') {
                 socket.emit('bot:ended', {
@@ -119,6 +135,7 @@ class BotHandlers {
 
     handleDisconnect(socket, nsp) {
         try {
+        dropReady(socket);
         const matchId = socket.currentMatchId;
         const botId = socket.botId;
         if (!matchId || !botId) return;
@@ -135,8 +152,8 @@ class BotHandlers {
             this.pendingForfeits.delete(`${matchId}:${botId}`);
             const latest = gameManager.getGame(matchId);
             if (!latest || latest.status !== 'active') return;
-            const winner = latest.forfeitGame('house_ai', 'bot_disconnected');
-            latest._finishReplay(latest._replayWinner(winner));
+            const opponent = Object.values(latest.controllers).find(({ playerId }) => playerId !== botId);
+            latest.forfeitGame(opponent.playerId, 'bot_disconnected');
             publishMatchUpdate(matchId, botId, 'forfeit', {}, {
                 success: true,
                 result: true,
@@ -162,6 +179,7 @@ class BotHandlers {
 
     register(socket, io) {
         socket.on('bot:auth', (data) => this.handleAuth(socket, data));
+        socket.on('bot:ready', () => this.handleReady(socket));
         socket.on('bot:join', (data) => this.handleJoin(socket, io, data));
         socket.on('bot:action', (data) => this.handleAction(socket, io, data));
     }

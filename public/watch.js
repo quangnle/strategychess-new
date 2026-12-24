@@ -128,6 +128,9 @@ function start() {
         schedule(0);
     });
 
+    // One of the two bots never showed up
+    socket.on('game:cancelled', () => show('watch.cancelled'));
+
     socket.on('disconnect', () => {
         if (!result) show('watch.lost');
     });

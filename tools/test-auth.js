@@ -12,12 +12,14 @@ import Database from 'better-sqlite3';
 import { io } from 'socket.io-client';
 import { hashToken } from '../services/botStore.js';
 import { startMockOAuth } from './mock-oauth.js';
+import { freePort } from './free-port.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sc-auth-'));
-const port = 20000 + (process.pid % 20000);
+const port = await freePort();
 const origin = `http://localhost:${port}`;
-const mockOrigin = `http://localhost:${port + 1}`;
+const mockPort = await freePort();
+const mockOrigin = `http://localhost:${mockPort}`;
 let fail = 0;
 
 function check(label, ok, detail = '') {
@@ -88,7 +90,7 @@ fs.writeFileSync(path.join(dir, 'bots.json'), JSON.stringify([
     { id: 'bot_old', name: 'Old Bot', tokenHash: hashToken(oldToken), createdAt: '2026-01-01T00:00:00.000Z' }
 ]));
 
-const mock = await startMockOAuth(port + 1);
+const mock = await startMockOAuth(mockPort);
 const logFile = path.join(dir, 'log.txt');
 const log = fs.openSync(logFile, 'w');
 const server = spawn('node', ['server.js'], {
@@ -264,7 +266,7 @@ async function testPvp(an) {
 }
 
 try {
-    for (let i = 0; i < 50; i++) {
+    for (let i = 0; i < 200; i++) {
         if (await fetch(`${origin}/api/health`).then(res => res.ok, () => false)) break;
         await wait(100);
     }

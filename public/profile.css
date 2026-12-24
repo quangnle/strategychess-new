@@ -30,7 +30,7 @@
 .bot-card img { width: 2.75rem; height: 2.75rem; object-fit: contain; }
 .bot-card div { min-width: 0; }
 .bot-card strong { display: block; overflow-wrap: anywhere; }
-.bot-card span { font-size: 0.8rem; color: #d1d5db; }
+.bot-card span { display: block; font-size: 0.8rem; color: #d1d5db; }
 
 .match-list { display: grid; gap: 0.5rem; }
 .match {
@@ -65,3 +65,17 @@
 }
 
 #profile-login { margin-left: 0; }
+#profile-elo { margin-top: 0.35rem; font-weight: 700; }
+
+/* Leaderboard */
+.rank-tabs { display: flex; gap: 0.5rem; margin: 1rem 0 0.4rem; }
+.rank-tabs button { padding: 0.45rem 1rem; border-radius: 0.5rem; font-weight: 700; background: #374151; }
+.rank-tabs button[aria-pressed="true"] { color: #111827; background: #eab308; }
+.rank-note { margin-bottom: 1rem; font-size: 0.875rem; color: #e5e7eb; }
+.rank-table { width: 100%; border-collapse: collapse; border-radius: 0.6rem; overflow: hidden; background: rgba(31, 41, 55, 0.94); }
+.rank-table th, .rank-table td { padding: 0.65rem 0.9rem; text-align: left; overflow-wrap: anywhere; }
+.rank-table th { font-size: 0.8rem; color: #d1d5db; background: #111827; }
+.rank-table tr + tr td { border-top: 1px solid #4b5563; }
+.rank-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+.rank-table small { display: block; color: #d1d5db; }
+.rank-table .is-me td { background: rgba(234, 179, 8, 0.16); }

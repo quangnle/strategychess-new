@@ -48,7 +48,7 @@ const levelText = level => t(`ai.${level}`);
 
 function recordCard(row) {
     const played = row.wins + row.losses + row.draws;
-    const title = row.kind === 'bot' ? t('profile.vsHouse', { level: levelText(row.level) }) : t('profile.vsPlayers');
+    const title = row.level ? t('profile.vsHouse', { level: levelText(row.level) }) : t(row.kind === 'bot' ? 'profile.vsBots' : 'profile.vsPlayers');
     return el('div', { className: 'record' },
         el('strong', { textContent: title }),
         el('span', { textContent: scoreText(row) }),
@@ -60,7 +60,8 @@ function botCard(bot) {
         heroImage(bot.roster.hero, 'blue'),
         el('div', {},
             el('strong', { textContent: bot.name }),
-            el('span', { textContent: bot.record.length ? scoreText(sumRecord(bot.record)) : t('profile.empty') })));
+            el('span', { textContent: bot.record.length ? scoreText(sumRecord(bot.record)) : t('profile.empty') }),
+            bot.rated ? el('span', { textContent: `${bot.elo} Elo` }) : null));
 }
 
 function matchRow(match) {
@@ -68,12 +69,13 @@ function matchRow(match) {
     const opponentName = opponent.hasProfile
         ? el('a', { href: profileUrl(opponent.id), textContent: opponent.name })
         : el('b', { textContent: opponent.name });
-    const note = match.kind === 'bot' ? levelText(match.level) : opponent.id.startsWith('guest_') ? t('profile.guest') : null;
+    const note = match.level ? levelText(match.level) : opponent.id.startsWith('guest_') ? t('profile.guest') : null;
     const info = [
         t(`profile.end.${match.endReason}`),
         ...(match.endReason === 'draw' ? [] : [t('profile.rounds', { n: match.rounds })]),
         formatDate(match.endedAt, { dateStyle: 'short', timeStyle: 'short' })
     ];
+    if (match.eloChange !== null) info.unshift(`${match.eloChange < 0 ? '−' : '+'}${Math.abs(match.eloChange)} Elo`);
     return el('li', { className: 'match' },
         el('span', { className: `match-result is-${match.result}`, textContent: t(`profile.${match.result}`) }),
         el('div', { className: 'match-sides' },
@@ -87,6 +89,8 @@ function matchRow(match) {
 }
 
 function renderMeta() {
+    const { elo, rated } = profile[type];
+    $('profile-elo').textContent = rated ? t('profile.elo', { elo, n: rated }) : t('profile.unrated');
     if (type === 'user') {
         $('profile-meta').textContent = t('profile.joined', { date: formatDate(profile.user.createdAt, { dateStyle: 'medium' }) });
         return;

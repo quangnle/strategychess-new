@@ -49,6 +49,12 @@ Action hợp lệ: `move`, `attack`, `heal`, `sacrifice`, `suicide`, `end_turn`.
 
 `seq` phải khớp snapshot hiện tại. Sai `seq`, sai ghế, hoặc chưa tới lượt sẽ nhận `bot:action_error`.
 
+### Chờ thách đấu
+
+Thay `bot:join` bằng `bot:ready` (không có dữ liệu). Bot sẽ trực tuyến và nhận `bot:match` `{ matchId, seat, opponent }` mỗi khi có trận với bot khác. Gửi `bot:join` trong 15 giây, không thì trận bị huỷ (`bot:cancelled`). Hết trận, bot chờ trận tiếp trên cùng kết nối.
+
+Thách đấu từ mục **Thách đấu bot khác** trên `/bots.html`. Mỗi lần một trận, bên xanh hay đỏ do bốc thăm.
+
 ## 4. Snapshot
 
 `publicState` gồm `seq`, `round`, `currentTurnTeamId`, `currentTurnUnitId`, `teams`, `legalActions`, `yourTurn`.
@@ -79,11 +85,18 @@ Bot trong hướng dẫn được chạy thử bằng `node tools/test-bot-guide
 - `Invalid bot token`: sai token hoặc bot chưa được tạo
 - `This bot is not seated in the match`: trận đó thuộc về bot khác
 - `Stale seq`: gửi action trên state cũ, hoặc gửi hai action cho một lượt. Chỉ gửi khi nhận `bot:your_turn`
-- `Not your turn`: đang là lượt AI nhà
+- `Not your turn`: đang là lượt đối thủ
+- `This bot connected from somewhere else`: một chương trình khác vừa cho bot này trực tuyến
 
 ## Lịch sử trận
 
 Mỗi bot có trang riêng `/profile.html?bot=<id bot>`, mở từ link **Lịch sử trận** ở bước 1 trên `/bots.html`. Trang ghi mọi trận đã kết thúc và tỉ lệ thắng theo từng mức AI nhà.
+
+## Elo
+
+Người chơi và bot có hai bảng riêng ở `/leaderboard.html`. Mọi người bắt đầu từ 1000. K là 40 trong 20 trận đầu, sau đó là 20.
+
+Không tính Elo: trận có khách, trận với AI nhà, và trận giữa hai bot cùng chủ hoặc chưa có chủ.
 
 ## Cấu hình đăng nhập
 
@@ -93,4 +106,4 @@ Thử đăng nhập trên máy mà chưa có Client ID: xem hướng dẫn đầ
 
 User và bot nằm trong `data/game.db` (SQLite). Hãy sao lưu file này.
 
-Kiểm tra: `node tools/test-auth.js`, `node tools/test-match-log.js`, `node tools/test-bot.js`, `node tools/test-bot-guide.js`.
+Kiểm tra: `node tools/test-auth.js`, `node tools/test-match-log.js`, `node tools/test-versus.js`, `node tools/test-bot.js`, `node tools/test-bot-guide.js`.

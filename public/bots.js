@@ -1,5 +1,5 @@
 import { t, initI18n, applyI18n, getLang } from './i18n.js';
-import { guideSections, runCommands } from './bots-guide.js';
+import { guideSections, onlineCommands, runCommands } from './bots-guide.js';
 import { showDialog, showToast } from './battle-ui.js';
 import { getAccount, initAccount, onAccount } from './account.js';
 
@@ -8,6 +8,7 @@ const TOKENS_KEY = 'sc_bot_tokens'; // { botId: token }
 const SELECTED_KEY = 'sc_bot_selected';
 const OLD_TOKEN_KEY = 'sc_bot_token'; // from before accounts existed
 const POLL_MS = 2000;
+const ONLINE_POLL_MS = 3000;
 const HEROES = ['Trezdin', 'Trarex', 'Taki', 'Ara', 'Nizza', 'Wizzi'];
 const UNITS = ['Ranger', 'Tanker', 'Assassin'];
 const HOUSE_ROSTERS = {
@@ -15,6 +16,8 @@ const HOUSE_ROSTERS = {
     red: { hero: 'Taki', units: ['Ranger', 'Ranger', 'Tanker', 'Tanker', 'Assassin'] }
 };
 const ERRORS = {
+    bot_offline: 'versus.botOffline', opponent_offline: 'versus.opponentOffline',
+    bot_busy: 'versus.botBusy', opponent_busy: 'versus.opponentBusy',
     bad_name: 'bots.badName', bad_roster: 'bots.badRoster', too_many_bots: 'bots.tooMany',
     bad_token: 'bots.badToken', bot_owned: 'bots.owned', name_required: 'bots.nameNote', login_required: 'bots.loginNote'
 };
@@ -28,6 +31,7 @@ let form = null; // { botId (null for a new bot), hero, units: { Ranger: 2, ... 
 let match = null; // { matchId, botId, botTeam, watchUrl, state, round }
 let os = /Win/i.test(navigator.platform || navigator.userAgent) ? 'win' : 'unix';
 let pollTimer = null;
+let online = []; // every bot waiting for challenges, mine included
 let tocObserver = null;
 
 function setStatus(id, text = '', isError = false) {
@@ -102,6 +106,8 @@ function render() {
     }
 
     renderArmies();
+    renderChallenge();
+    document.querySelectorAll('[data-os]').forEach(btn => btn.setAttribute('aria-pressed', String(btn.dataset.os === os)));
     $('run-empty').classList.toggle('hidden', !!match);
     $('match-result').classList.toggle('hidden', !match);
     if (match) renderMatch();
@@ -162,7 +168,6 @@ function renderMatch() {
     $('token-missing').classList.toggle('hidden', !!token);
     $('copy-cmd-btn').disabled = !token;
     $('run-cmd').textContent = runCommands(window.location.origin, token, match.matchId)[os];
-    document.querySelectorAll('[data-os]').forEach(btn => btn.setAttribute('aria-pressed', String(btn.dataset.os === os)));
     $('match-id').textContent = match.matchId;
 
     const finished = ['won', 'lost', 'draw'].includes(match.state);
@@ -313,6 +318,77 @@ async function pollMatch() {
     schedulePoll();
 }
 
+// ---- Challenges
+
+function renderChallenge() {
+    const bot = selectedBot();
+    const token = savedTokens()[bot?.id];
+    const mine = online.find(item => item.id === bot?.id);
+
+    $('online-status').dataset.state = mine ? 'live' : 'waiting';
+    $('online-status').textContent = !bot
+        ? t('bots.needBot')
+        : t(mine ? (mine.watchUrl ? 'versus.playing' : 'versus.ready') : 'versus.notOnline', { name: bot.name });
+    $('online-setup').classList.toggle('hidden', !bot || !!mine);
+    $('online-cmd').textContent = onlineCommands(window.location.origin, token)[os];
+    $('copy-online-btn').textContent = t(token ? 'bots.copyCmd' : 'bots.newToken');
+
+    const others = online.filter(item => item.id !== bot?.id).sort((a, b) => b.elo - a.elo);
+    if (!others.length) {
+        $('online-list').innerHTML = '<li class="bot-note"></li>';
+        $('online-list').firstChild.textContent = t('versus.nobody');
+        return;
+    }
+    // Keep the keyboard focus across the refresh every few seconds
+    const focused = document.activeElement?.dataset?.opponent;
+    $('online-list').replaceChildren(...others.map(item => {
+        const row = document.createElement('li');
+        row.innerHTML = '<img alt=""><div><a class="bot-link"></a><small></small></div>';
+        row.querySelector('img').src = heroImage(item.roster.hero, 'red');
+        row.querySelector('a').textContent = item.name;
+        row.querySelector('a').href = `/profile.html?bot=${encodeURIComponent(item.id)}`;
+        row.querySelector('small').textContent = `${item.elo} Elo${item.owner ? ` · ${item.owner.name}` : ''}`;
+        if (item.watchUrl) {
+            const watch = document.createElement('a');
+            watch.className = 'btn btn-quiet';
+            watch.href = item.watchUrl;
+            watch.textContent = t('bots.watch');
+            row.append(watch);
+        } else {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'btn btn-go';
+            button.dataset.opponent = item.id;
+            button.disabled = !mine || !!mine.watchUrl;
+            button.textContent = t('versus.challenge');
+            row.append(button);
+        }
+        return row;
+    }));
+    if (focused) $('online-list').querySelector(`[data-opponent="${focused}"]`)?.focus();
+}
+
+async function pollOnline() {
+    if (!document.hidden) {
+        const { ok, data } = await api('GET', '/api/bots/online').catch(() => ({}));
+        if (ok) {
+            online = data.bots;
+            renderChallenge();
+        }
+    }
+    setTimeout(pollOnline, ONLINE_POLL_MS);
+}
+
+async function challengeBot(opponentId) {
+    setStatus('challenge-status', t('bots.starting'));
+    const { ok, data } = await api('POST', `/api/bots/${selectedId}/challenge`, { opponentId });
+    if (ok) {
+        window.location.href = data.watchUrl;
+        return;
+    }
+    setStatus('challenge-status', t(ERRORS[data.code] || 'bots.startError'), true);
+}
+
 // ---- Guide
 
 function renderGuide() {
@@ -365,11 +441,13 @@ onAccount(({ user }) => {
     if (user && !user.guest && !user.needsName) loadBots().catch(() => setStatus('bot-status', t('bots.failed'), true));
 });
 initAccount();
+pollOnline();
 
 window.addEventListener('sc:lang', () => {
     renderGuide();
     setStatus('bot-status');
     setStatus('match-status');
+    setStatus('challenge-status');
     render();
 });
 
@@ -381,6 +459,17 @@ onRun($('start-match-btn'), 'click', $('start-match-btn'), 'match-status', 'bots
 onRun($('token-btn'), 'click', $('token-btn'), 'bot-status', 'bots.failed', async () => {
     const token = savedTokens()[selectedId];
     await (token ? copyText(token) : getNewToken());
+});
+
+onRun($('copy-online-btn'), 'click', $('copy-online-btn'), 'challenge-status', 'bots.failed', async () => {
+    await (savedTokens()[selectedId] ? copyText($('online-cmd').textContent) : getNewToken());
+});
+$('online-list').addEventListener('click', async (e) => {
+    const button = e.target.closest('[data-opponent]');
+    if (!button) return;
+    button.disabled = true;
+    await challengeBot(button.dataset.opponent).catch(() => setStatus('challenge-status', t('bots.startError'), true));
+    renderChallenge();
 });
 
 $('bot-list').addEventListener('change', (e) => {

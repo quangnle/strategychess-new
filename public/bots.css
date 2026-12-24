@@ -276,3 +276,15 @@
 .bot-link.is-danger { color: #fca5a5; }
 .token-missing { margin-bottom: 0.9rem; padding: 0.75rem; border-radius: 0.5rem; background: #78350f; }
 .token-missing p { margin-bottom: 0.6rem; font-size: 0.85rem; line-height: 1.5; color: #fef3c7; }
+
+/* Challenges */
+.challenge { margin-top: 1rem; }
+.challenge h3 { margin-bottom: 0.6rem; font-weight: 700; }
+.challenge-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: 1.25rem; }
+.challenge-grid > div { min-width: 0; }
+.online-list { display: grid; gap: 0.5rem; margin-bottom: 0.75rem; }
+.online-list li:not(.bot-note) { display: flex; align-items: center; gap: 0.75rem; padding: 0.55rem 0.75rem; border-radius: 0.5rem; background: #111827; }
+.online-list img { width: 2.25rem; height: 2.25rem; object-fit: contain; }
+.online-list div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.online-list small { display: block; font-size: 0.75rem; color: #d1d5db; }
+.online-list .btn { width: auto; margin: 0; padding: 0.4rem 0.8rem; font-size: 0.85rem; }

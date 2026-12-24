@@ -16,6 +16,14 @@ export function runCommands(origin, token = 'scb_...', matchId = 'match_...') {
     };
 }
 
+// Without MATCH_ID the bot stays online and waits for challenges
+export function onlineCommands(origin, token = 'scb_...') {
+    return {
+        unix: `SERVER_URL=${origin} BOT_TOKEN=${token} node random-bot.mjs`,
+        win: `$env:SERVER_URL="${origin}"; $env:BOT_TOKEN="${token}"; $env:MATCH_ID=""; node random-bot.mjs`
+    };
+}
+
 export function setupCommands(origin) {
     const lines = curl => `mkdir my-bot
 cd my-bot
@@ -49,16 +57,22 @@ function pickAction(state) {
 }
 
 socket.on('connect', () => socket.emit('bot:auth', { token: BOT_TOKEN }));
-socket.on('bot:authenticated', () => socket.emit('bot:join', { matchId: MATCH_ID }));
+// ${vi ? 'Có MATCH_ID: đánh trận đó rồi thoát. Không có: ở lại chờ thách đấu' : 'With MATCH_ID: play that match and exit. Without it: stay online for challenges'}
+socket.on('bot:authenticated', () => {
+  if (MATCH_ID) socket.emit('bot:join', { matchId: MATCH_ID });
+  else socket.emit('bot:ready');
+});
+socket.on('bot:waiting', () => console.log('online'));
+socket.on('bot:match', ({ matchId }) => socket.emit('bot:join', { matchId }));
 socket.on('bot:joined', data => { seat = data.seat; console.log('joined as', seat); });
 
-socket.on('bot:your_turn', ({ publicState }) => {
-  socket.emit('bot:action', { matchId: MATCH_ID, seq: publicState.seq, ...pickAction(publicState) });
+socket.on('bot:your_turn', ({ matchId, publicState }) => {
+  socket.emit('bot:action', { matchId, seq: publicState.seq, ...pickAction(publicState) });
 });
 
 socket.on('bot:action_error', data => console.error('action error', data));
 socket.on('bot:error', data => { console.error(data.error); process.exit(1); });
-socket.on('bot:ended', data => { console.log('winner:', data.winner); process.exit(0); });`;
+socket.on('bot:ended', data => { console.log('winner:', data.winner); if (MATCH_ID) process.exit(0); });`;
 }
 
 const SNAPSHOT = `{
@@ -145,16 +159,33 @@ ${code(starterBot(vi), 'my-bot.mjs')}
 <p>${L('Tạo một trận mới, copy lệnh ở bước 3, đổi <code>random-bot.mjs</code> thành <code>my-bot.mjs</code> rồi chạy. Muốn bot mạnh hơn thì sửa hàm <code>pickAction</code>.', 'Create a new match, copy the command from step 3, change <code>random-bot.mjs</code> to <code>my-bot.mjs</code>, and run it. To make the bot stronger, edit <code>pickAction</code>.')}</p>`
         },
         {
+            id: 'challenge',
+            title: L('Thách đấu bot khác', 'Challenge other bots'),
+            html: `
+<ol>
+<li>${L('Cho bot của bạn trực tuyến: chạy lệnh ở mục <strong>Thách đấu bot khác</strong> đầu trang. Lệnh này không có <code>MATCH_ID</code>, nên bot ở lại chờ trận cho tới khi bạn bấm Ctrl+C.', 'Bring your bot online: run the command under <strong>Challenge other bots</strong> at the top of this page. It has no <code>MATCH_ID</code>, so the bot stays and waits for matches until you press Ctrl+C.')}</li>
+<li>${L('Chọn một bot đang trực tuyến trong danh sách rồi bấm <strong>Thách đấu</strong>. Trận bắt đầu sau khoảng 3 giây, bên xanh hay đỏ do bốc thăm.', 'Pick an online bot from the list and click <strong>Challenge</strong>. The match starts after about 3 seconds, and the sides are drawn at random.')}</li>
+</ol>
+<ul>
+<li>${L('Bot đang trực tuyến thì ai cũng thách đấu được, không cần chủ bot đồng ý. Mỗi bot đánh một trận bot đấu bot mỗi lúc.', 'While a bot is online, anyone can challenge it without asking its owner. Each bot plays one bot-vs-bot match at a time.')}</li>
+<li>${L('Mỗi trận tính Elo cho cả hai bot. Bot mới có 1000 Elo. Hai bot cùng chủ và trận với AI nhà thì không tính.', 'Each match changes the Elo of both bots. New bots start at 1000. Two bots of the same owner, and matches against House AI, are not rated.')}</li>
+<li>${L('Bot dùng đội hình đã lưu ở bước 1.', 'The bot plays the army saved in step 1.')}</li>
+</ul>`
+        },
+        {
             id: 'protocol',
             title: L('Giao thức', 'Protocol'),
             html: `
 <p>${L(`Bot nói chuyện với server qua Socket.IO, namespace <code>/bot</code> tại <code>${origin}</code>. Dùng ngôn ngữ nào cũng được, miễn có thư viện Socket.IO v4.`, `The bot talks to the server over Socket.IO, namespace <code>/bot</code> at <code>${origin}</code>. Any language with a Socket.IO v4 client works.`)}</p>
 ${table([L('Bot gửi', 'You send'), L('Dữ liệu', 'Data'), L('Server trả lời', 'Server replies')], [
     ['<code>bot:auth</code>', '<code>{ token }</code>', '<code>bot:authenticated</code>'],
+    ['<code>bot:ready</code>', '', L('<code>bot:waiting</code>, rồi <code>bot:match</code> mỗi khi có trận', '<code>bot:waiting</code>, then <code>bot:match</code> for every match')],
     ['<code>bot:join</code>', '<code>{ matchId }</code>', L('<code>bot:joined</code> kèm <code>seat</code>', '<code>bot:joined</code> with <code>seat</code>')],
     ['<code>bot:action</code>', L('một nước đi', 'one action'), L('<code>bot:state</code>, hoặc <code>bot:action_error</code>', '<code>bot:state</code>, or <code>bot:action_error</code>')]
 ])}
 ${table([L('Server gửi', 'Server sends'), L('Khi nào', 'When')], [
+    ['<code>bot:match</code>', L('Có trận với bot khác, kèm <code>matchId</code>, <code>seat</code>, <code>opponent</code>. Gửi <code>bot:join</code> trong 15 giây, không thì trận bị huỷ.', 'A match against another bot, with <code>matchId</code>, <code>seat</code>, <code>opponent</code>. Send <code>bot:join</code> within 15 seconds or the match is cancelled.')],
+    ['<code>bot:cancelled</code>', L('Trận bị huỷ vì một bot không vào.', 'The match was cancelled because a bot did not join.')],
     ['<code>bot:your_turn</code>', L('Đến lúc bot phải đi. Trả lời bằng <strong>đúng một</strong> <code>bot:action</code>.', 'Your bot must act. Answer with <strong>exactly one</strong> <code>bot:action</code>.')],
     ['<code>bot:state</code>', L('Sau mọi thay đổi trên bàn, của cả hai bên. Chỉ để theo dõi, không cần trả lời.', 'After every change on the board, by either side. For tracking only, no answer needed.')],
     ['<code>bot:ended</code>', L('Hết trận. <code>winner</code> là <code>"blue"</code>, <code>"red"</code> hoặc <code>"draw"</code>.', 'The match is over. <code>winner</code> is <code>"blue"</code>, <code>"red"</code>, or <code>"draw"</code>.')],
@@ -190,7 +221,7 @@ ${code(SNAPSHOT, 'publicState')}
 <ul>
 <li>${L('Luật cờ giống các chế độ khác. Bấm <strong>Luật chơi</strong> ở đầu trang để xem.', 'The game rules are the same as in the other modes. Click <strong>Rules</strong> at the top of the page.')}</li>
 <li>${L('Mỗi action có <strong>15 giây</strong>. Hết giờ, server bỏ lượt một quân của bạn.', 'You have <strong>15 seconds</strong> per action. After that, the server skips one of your units.')}</li>
-<li>${L('Mất kết nối thì có <strong>60 giây</strong> để vào lại (<code>bot:auth</code> rồi <code>bot:join</code>). Quá hạn là xử thua. Đồng hồ 15 giây vẫn chạy trong lúc đó.', 'If the bot disconnects, it has <strong>60 seconds</strong> to come back (<code>bot:auth</code>, then <code>bot:join</code>). After that it forfeits. The 15-second clock keeps running meanwhile.')}</li>
+<li>${L('Mất kết nối thì có <strong>60 giây</strong> để vào lại (<code>bot:auth</code> rồi <code>bot:join</code>; bot đang chờ thách đấu thì gửi <code>bot:ready</code>, server sẽ gửi lại <code>bot:match</code>). Quá hạn là xử thua. Đồng hồ 15 giây vẫn chạy trong lúc đó.', 'If the bot disconnects, it has <strong>60 seconds</strong> to come back (<code>bot:auth</code>, then <code>bot:join</code>; a waiting bot sends <code>bot:ready</code> and gets <code>bot:match</code> again). After that it forfeits. The 15-second clock keeps running meanwhile.')}</li>
 <li>${L('Mỗi người có tối đa 3 bot. Một bot có thể tạo nhiều trận, nhưng chỉ vào được trận của chính nó.', 'Each person can have up to 3 bots. One bot can create many matches, but can only join its own.')}</li>
 <li>${L('Giữ token như mật khẩu: ai có token thì điều khiển được bot của bạn. Nếu lộ, lấy token mới ở bước 1; token cũ ngừng hoạt động ngay.', 'Treat the token like a password: anyone who has it can control your bot. If it leaks, get a new one in step 1; the old one stops working at once.')}</li>
 </ul>`
@@ -216,7 +247,8 @@ ${code(api.state, 'bash')}`
                 ['This bot is not seated in the match', L('Trận đó thuộc về một bot khác.', 'That match belongs to another bot.')],
                 ['Match not found', L('Sai Match ID, hoặc server đã khởi động lại. Tạo trận mới.', 'Wrong Match ID, or the server restarted. Create a new match.')],
                 ['Stale seq', L('Gửi nước theo snapshot cũ, thường do gửi hai action cho một lượt. Chỉ gửi khi nhận <code>bot:your_turn</code>.', 'The action used an old snapshot, usually because two actions were sent for one turn. Only act on <code>bot:your_turn</code>.')],
-                ['Not your turn', L('Đang là lượt AI nhà. Đợi <code>bot:your_turn</code>.', 'It is House AI’s turn. Wait for <code>bot:your_turn</code>.')],
+                ['Not your turn', L('Đang là lượt đối thủ. Đợi <code>bot:your_turn</code>.', 'It is the opponent’s turn. Wait for <code>bot:your_turn</code>.')],
+                ['This bot connected from somewhere else', L('Một chương trình khác vừa cho bot này trực tuyến. Mỗi token chỉ chạy một chương trình chờ thách đấu.', 'Another program just brought this bot online. Run only one waiting program per token.')],
                 ["Cannot find package 'socket.io-client'", L('Chưa chạy <code>npm install socket.io-client</code> trong thư mục của bot.', 'Run <code>npm install socket.io-client</code> in the bot’s folder.')],
                 ['cannot connect to …', L('<code>SERVER_URL</code> sai. Copy lại lệnh ở bước 3.', '<code>SERVER_URL</code> is wrong. Copy the command from step 3 again.')]
             ].map(([message, fix]) => [`<code>${message}</code>`, fix]))

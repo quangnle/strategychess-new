@@ -1,7 +1,10 @@
 // Sample bot: pick a random legal action whenever it is this bot's turn.
 //
 //   npm install socket.io-client
-//   SERVER_URL=http://localhost:3999 BOT_TOKEN=scb_... MATCH_ID=match_... node random-bot.mjs
+//   SERVER_URL=http://localhost:3999 BOT_TOKEN=scb_... node random-bot.mjs
+//
+// It stays online and plays every challenge until you stop it with Ctrl+C.
+// With MATCH_ID=match_... it plays that one match and exits.
 //
 // To write your own bot, change pickAction().
 
@@ -9,10 +12,10 @@ import { io } from 'socket.io-client';
 
 const serverUrl = process.env.SERVER_URL || 'http://localhost:3999';
 const token = process.env.BOT_TOKEN;
-const matchId = process.env.MATCH_ID;
+const onlyMatch = process.env.MATCH_ID;
 
-if (!token || !matchId) {
-    console.error('Set BOT_TOKEN and MATCH_ID');
+if (!token) {
+    console.error('Set BOT_TOKEN');
     process.exit(1);
 }
 
@@ -37,6 +40,17 @@ socket.on('connect_error', (error) => {
 
 socket.on('bot:authenticated', (data) => {
     console.log('authenticated as', data.name);
+    if (onlyMatch) socket.emit('bot:join', { matchId: onlyMatch });
+    else socket.emit('bot:ready');
+});
+
+socket.on('bot:waiting', () => {
+    console.log('online, waiting for challenges');
+});
+
+// Someone started a match between your bot and theirs. Join within 15 seconds.
+socket.on('bot:match', ({ matchId, opponent }) => {
+    console.log('match against', opponent);
     socket.emit('bot:join', { matchId });
 });
 
@@ -46,7 +60,7 @@ socket.on('bot:joined', (data) => {
 });
 
 // The server sends this once for every action it wants from you: answer with one bot:action.
-socket.on('bot:your_turn', ({ publicState }) => {
+socket.on('bot:your_turn', ({ matchId, publicState }) => {
     const choice = pickAction(publicState);
     if (choice) socket.emit('bot:action', { matchId, seq: publicState.seq, ...choice });
 });
@@ -55,7 +69,7 @@ socket.on('bot:action_error', (data) => {
     console.error('action error', data);
 });
 
-// Wrong token or match: retrying will not help.
+// Wrong token or match, or the same bot started twice: retrying will not help.
 socket.on('bot:error', (data) => {
     console.error('bot error:', data.error);
     process.exit(1);
@@ -64,6 +78,5 @@ socket.on('bot:error', (data) => {
 socket.on('bot:ended', (data) => {
     const result = data.winner === 'draw' ? 'draw' : data.winner === seat ? 'you won' : 'you lost';
     console.log(`ended: ${result} (winner: ${data.winner}, round ${data.publicState.round})`);
-    socket.close();
-    process.exit(0);
+    if (onlyMatch) process.exit(0);
 });

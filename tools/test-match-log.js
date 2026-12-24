@@ -8,8 +8,9 @@ import path from 'path';
 import ServerGameManager from '../services/gameManager.js';
 import { createBot, deleteBot } from '../services/botStore.js';
 import { closeDb, getDb } from '../services/db.js';
+import { nextElo, rateMatch } from '../services/elo.js';
 import { getRecord, listMatches } from '../services/matchLog.js';
-import { loginWithIdentity, setUserName } from '../services/users.js';
+import { getUser, loginWithIdentity, setUserName } from '../services/users.js';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sc-log-'));
 process.env.GAME_DB_PATH = path.join(dir, 'game.db');
@@ -92,6 +93,23 @@ try {
         pages++;
     }
     check('paging covers every match once', seen.length === 45 && new Set(seen).size === 45 && pages === 3, { seen: seen.length, pages });
+
+    // 400 points of difference means ten to one odds
+    const near = (a, b) => Math.abs(a - b) < 1e-9;
+    const strong = { elo: 1400, rated: 50 };
+    const weak = { elo: 1000, rated: 50 };
+    check('Elo formula', near(nextElo(weak, strong, 1), 1000 + 20 * 10 / 11) && near(nextElo(strong, weak, 1), 1400 + 20 / 11) &&
+        near(nextElo(strong, strong, 0.5), 1400) && near(nextElo({ elo: 1000, rated: 0 }, weak, 0), 980));
+    const [a, b] = [getUser(an), getUser(binh)];
+    check('players are rated, bots do not touch their Elo', a.rated === 44 && b.rated === 44 && a.elo > 1000 && b.elo < 1000 &&
+        Math.abs(a.elo + b.elo - 2000) <= 1, [a, b]);
+    play(an, 'guest_0123456789abcdef', game => game.forfeitGame(an, 'opponent_left'));
+    check('guests are not rated', getUser(an).rated === 44 && last().eloChange === null);
+
+    // The same matches rated again from scratch, as the migration does
+    getDb().exec('UPDATE users SET elo = 1000, rated = 0');
+    for (const seq of getDb().prepare('SELECT seq FROM matches ORDER BY seq').pluck().all()) rateMatch(getDb(), seq);
+    check('rating old matches gives the same Elo', getUser(an).elo === a.elo && getUser(binh).elo === b.elo, [getUser(an), a]);
 
     const plan = getDb().prepare(
         'EXPLAIN QUERY PLAN SELECT * FROM match_players WHERE player_id = ? AND match_seq < ? ORDER BY match_seq DESC'

@@ -4,6 +4,7 @@
 // browser, which could report any result it likes.
 
 import { getDb } from './db.js';
+import { rateMatch } from './elo.js';
 import { publicWinner } from '../core-logic/public-state.js';
 
 const PAGE_SIZE = 20;
@@ -45,10 +46,11 @@ export function logMatch(game) {
         for (const { team, userId, username } of seats) {
             insert.run(seq, team, userId, username, teams[team].hero, JSON.stringify(teams[team].units));
         }
+        rateMatch(db, seq);
     })();
 }
 
-// Wins, losses and draws, split by opponent: other players, or each House AI level
+// Wins, losses and draws, split by opponent: other players, other bots (level is null), or each House AI level
 export function getRecord(playerId) {
     return getDb().prepare(`
         SELECT m.kind, m.level,
@@ -58,14 +60,14 @@ export function getRecord(playerId) {
         FROM match_players me JOIN matches m ON m.seq = me.match_seq
         WHERE me.player_id = ?
         GROUP BY m.kind, m.level
-        ORDER BY m.kind DESC, CASE m.level WHEN 'easy' THEN 1 WHEN 'medium' THEN 2 ELSE 3 END
+        ORDER BY m.kind DESC, CASE m.level WHEN 'easy' THEN 1 WHEN 'medium' THEN 2 WHEN 'hard' THEN 3 ELSE 0 END
     `).all(playerId);
 }
 
 // Newest first. `next` is the cursor for the following page, or null on the last one.
 export function listMatches(playerId, before) {
     const rows = getDb().prepare(`
-        SELECT m.*, me.team, me.hero, me.units,
+        SELECT m.*, me.team, me.hero, me.units, me.elo_before, me.elo_after,
             foe.player_id AS foeId, foe.hero AS foeHero, foe.units AS foeUnits,
             COALESCE(users.name, bots.name, foe.name) AS foeName,
             users.id IS NOT NULL OR bots.id IS NOT NULL AS foeHasProfile
@@ -88,6 +90,7 @@ export function listMatches(playerId, before) {
             endReason: row.end_reason,
             rounds: row.rounds,
             endedAt: row.ended_at,
+            eloChange: row.elo_after === null ? null : Math.round(row.elo_after) - Math.round(row.elo_before),
             team: row.team,
             hero: row.hero,
             units: JSON.parse(row.units),

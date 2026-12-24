@@ -23,6 +23,8 @@ class GameInstance {
         this.controllers = {};
         this.houseLevel = null;
         this.botJoined = false;
+        this.seated = new Set(); // teams whose bot has joined
+        this.starting = false;
         
         // Tạo matchInfo từ teamsData
         const capitalizeFirst = (str) => str ? str.charAt(0).toUpperCase() + str.slice(1).toLowerCase() : '';
@@ -1013,6 +1015,10 @@ class ServerGameManager {
             if (game.status === 'finished' && 
                 game.endedAt && 
                 now - game.endedAt.getTime() > 300000) { // 5 phút
+                gamesToRemove.push(matchId);
+            }
+            // Bot matches nobody ever joined would fill up maxGames
+            if (game.kind === 'bot' && !game.botJoined && now - game.createdAt.getTime() > 3600000) {
                 gamesToRemove.push(matchId);
             }
         }

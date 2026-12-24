@@ -6,7 +6,7 @@ import { displayName, getUser } from '../services/users.js';
 const router = express.Router();
 
 // Profiles are public, so only names and results go out: no linked accounts
-const publicUser = user => ({ id: user.id, name: displayName(user), createdAt: user.createdAt });
+const publicUser = user => ({ id: user.id, name: displayName(user), createdAt: user.createdAt, elo: user.elo, rated: user.rated });
 
 function sendMatches(req, res, playerId) {
     const before = Number(req.query.before);

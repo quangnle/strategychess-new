@@ -21,58 +21,44 @@ export function readBotToken(req) {
     return (req.get('x-bot-token') || req.body?.token || '').trim();
 }
 
+// Creates a running match for two seated sides: { id, name, type, roster }
+function seatMatch(sides, houseLevel = null) {
+    const matchId = matchService.generateMatchId();
+    const { store } = matchService;
+    const { blue, red } = sides;
+    const match = store.createMatch(matchId, { name: `${blue.name} vs ${red.name}`, kind: 'bot' });
+    for (const [team, side] of Object.entries(sides)) {
+        store.addPlayerToMatch(matchId, side.id, { username: side.name });
+        store.updatePlayerInMatch(matchId, side.id, { team: teamPayload(team, side.roster), isReady: true });
+    }
+    store.updateMatch(matchId, { status: 'in_game' });
+
+    const game = gameManager.createGame(matchId, match.name, { blue: blue.roster, red: red.roster }, {
+        kind: 'bot',
+        houseLevel,
+        controllers: {
+            blue: { type: blue.type, playerId: blue.id },
+            red: { type: red.type, playerId: red.id }
+        }
+    });
+    if (!game) throw new Error('Failed to create game instance');
+    gameManager.addPlayerToGame(matchId, blue.id);
+    gameManager.addPlayerToGame(matchId, red.id);
+    return { matchId, game };
+}
+
 export function createBotMatch(bot, body = {}) {
     const level = LEVELS.has(body.level) ? body.level : 'easy';
     const botTeam = body.botTeam === 'red' ? 'red' : 'blue';
     const houseTeam = botTeam === 'blue' ? 'red' : 'blue';
     const defaults = { ...DEFAULT_ROSTERS, ...(bot.roster ? { [botTeam]: bot.roster } : {}) };
-    const blue = sanitizeRoster(body.blue, defaults.blue);
-    const red = sanitizeRoster(body.red, defaults.red);
-
-    const matchId = matchService.generateMatchId();
-    const match = matchService.store.createMatch(matchId, {
-        name: `${bot.name} vs House AI`,
-        creatorId: bot.id,
-        creatorUsername: bot.name,
-        kind: 'bot',
-        houseLevel: level,
-        botTeam,
-        houseTeam
-    });
-
-    matchService.store.addPlayerToMatch(matchId, bot.id, {
-        username: bot.name,
-        isCreator: true,
-        controller: 'user_bot'
-    });
-    matchService.store.addPlayerToMatch(matchId, HOUSE_AI_ID, {
-        username: 'House AI',
-        isCreator: false,
-        controller: 'house_ai'
-    });
-    matchService.store.updatePlayerInMatch(matchId, bot.id, {
-        team: teamPayload(botTeam, botTeam === 'blue' ? blue : red),
-        isReady: true
-    });
-    matchService.store.updatePlayerInMatch(matchId, HOUSE_AI_ID, {
-        team: teamPayload(houseTeam, houseTeam === 'blue' ? blue : red),
-        isReady: true
-    });
-    matchService.store.updateMatch(matchId, { status: 'in_game' });
-
-    const game = gameManager.createGame(matchId, match.name, { blue, red }, {
-        kind: 'bot',
-        source: 'bot',
-        houseLevel: level,
-        controllers: {
-            [botTeam]: { type: 'user_bot', playerId: bot.id },
-            [houseTeam]: { type: 'house_ai', playerId: HOUSE_AI_ID }
-        }
-    });
-    if (!game) throw new Error('Failed to create game instance');
-
-    gameManager.addPlayerToGame(matchId, bot.id);
-    gameManager.addPlayerToGame(matchId, HOUSE_AI_ID);
+    const rosters = {
+        blue: sanitizeRoster(body.blue, defaults.blue),
+        red: sanitizeRoster(body.red, defaults.red)
+    };
+    const own = { id: bot.id, name: bot.name, type: 'user_bot', roster: rosters[botTeam] };
+    const house = { id: HOUSE_AI_ID, name: 'House AI', type: 'house_ai', roster: rosters[houseTeam] };
+    const { matchId, game } = seatMatch(botTeam === 'blue' ? { blue: own, red: house } : { blue: house, red: own }, level);
 
     return {
         matchId,
@@ -82,6 +68,22 @@ export function createBotMatch(bot, body = {}) {
         level,
         publicState: game.getPublicState(botTeam)
     };
+}
+
+export function createVersusMatch(blue, red) {
+    const side = bot => ({ id: bot.id, name: bot.name, type: 'user_bot', roster: bot.roster || DEFAULT_ROSTERS.blue });
+    return seatMatch({ blue: side(blue), red: side(red) }).matchId;
+}
+
+// Seats played by users' bots, as [{ team, playerId }]
+export function botSeats(game) {
+    return Object.entries(game?.controllers || {})
+        .filter(([, controller]) => controller.type === 'user_bot')
+        .map(([team, { playerId }]) => ({ team, playerId }));
+}
+
+export function seatOf(game, botId) {
+    return botSeats(game).find(seat => seat.playerId === botId)?.team || null;
 }
 
 export function controllerForTeam(game, teamId) {
@@ -99,14 +101,12 @@ export function applyBotAction({ token, matchId, seq, action, unitId, targetId, 
     if (!game) return { success: false, error: 'Game not found' };
     if (game.status !== 'active') return { success: false, error: 'Game is not active' };
 
-    const botTeam = match.botTeam;
-    const controller = controllerForTeam(game, botTeam);
-    if (!controller || controller.playerId !== bot.id) {
-        return { success: false, error: 'This bot is not seated in the match' };
-    }
+    const botTeam = seatOf(game, bot.id);
+    if (!botTeam) return { success: false, error: 'This bot is not seated in the match' };
     if (!Number.isInteger(seq) || seq !== game.seq) {
         return { success: false, error: 'Stale seq' };
     }
+    if (!game.botJoined) return { success: false, error: 'The match has not started' };
     if (game.gameLogic.currentTurnTeamId !== botTeam) {
         return { success: false, error: 'Not your turn' };
     }

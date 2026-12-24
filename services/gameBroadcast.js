@@ -32,6 +32,11 @@ export function broadcastGameEvent(matchId, event, payload) {
     gameNamespace?.to(`game_${matchId}`).emit(event, payload);
 }
 
+// Both bots of a match share `bot_<match>`; each seat also has its own room
+export function emitBotSeat(matchId, team, event, payload) {
+    botNamespace?.to(`bot_${matchId}_${team}`).emit(event, payload);
+}
+
 export function emitBotRoom(matchId, event, payload) {
     botNamespace?.to(`bot_${matchId}`).emit(event, payload);
 }

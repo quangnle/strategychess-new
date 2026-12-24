@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Strategy Chess — Xếp hạng</title>
+    <link rel="icon" href="/favicon.ico" type="image/x-icon">
+    <link rel="apple-touch-icon" href="/imgs/ui/logo.png">
+    <link rel="stylesheet" href="/brand.css">
+    <link rel="stylesheet" href="/profile.css">
+    <meta name="description" content="Strategy Chess — bảng xếp hạng Elo của người chơi và bot.">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Strategy Chess">
+    <meta property="og:locale" content="vi_VN">
+    <meta property="og:locale:alternate" content="en_US">
+    <meta property="og:url" content="__OG_URL__">
+    <meta property="og:title" content="Strategy Chess — Xếp hạng">
+    <meta property="og:description" content="Strategy Chess — bảng xếp hạng Elo của người chơi và bot.">
+    <meta property="og:image" content="__OG_ORIGIN__/imgs/ui/strategy-chess-og-image.png">
+    <meta property="og:image:secure_url" content="__OG_ORIGIN__/imgs/ui/strategy-chess-og-image.png">
+    <meta property="og:image:type" content="image/png">
+    <meta property="og:image:width" content="1536">
+    <meta property="og:image:height" content="1024">
+    <meta property="og:image:alt" content="Strategy Chess">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Strategy Chess — Xếp hạng">
+    <meta name="twitter:description" content="Strategy Chess — bảng xếp hạng Elo của người chơi và bot.">
+    <meta name="twitter:image" content="__OG_ORIGIN__/imgs/ui/strategy-chess-og-image.png">
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="text-white min-h-screen">
+    <header class="bg-gray-900/90 border-b border-gray-700">
+        <div class="max-w-4xl mx-auto px-4 py-2 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-3 min-w-0">
+                <a href="index.html" class="bg-gray-700 hover:bg-gray-600 text-white text-xs font-bold py-1.5 px-2 rounded whitespace-nowrap" data-i18n="nav.back">← Trang chủ</a>
+                <img src="/imgs/ui/logo.png" alt="Strategy Chess" class="site-logo-sm">
+            </div>
+            <div class="flex flex-wrap gap-2">
+                <button type="button" data-lang-set="vi" class="px-2 py-1 rounded text-xs font-bold bg-gray-700">VI</button>
+                <button type="button" data-lang-set="en" class="px-2 py-1 rounded text-xs font-bold bg-gray-700">EN</button>
+                <a href="bots.html" class="bg-gray-700 hover:bg-gray-600 text-white font-bold px-3 py-1 rounded text-sm">Bots</a>
+                <span data-account></span>
+            </div>
+        </div>
+    </header>
+
+    <main class="profile">
+        <h1 data-i18n="rank.title">Bảng xếp hạng</h1>
+        <div class="rank-tabs" role="group">
+            <button type="button" data-board="players" data-i18n="rank.players">Người chơi</button>
+            <button type="button" data-board="bots">Bots</button>
+        </div>
+        <p id="rank-note" class="rank-note"></p>
+        <p id="rank-status" role="status" data-i18n="replay.loading">Đang tải...</p>
+        <table id="rank-table" class="rank-table" hidden>
+            <thead><tr>
+                <th class="num">#</th>
+                <th data-i18n="rank.name">Tên</th>
+                <th class="num">Elo</th>
+                <th class="num" data-i18n="rank.rated">Số trận</th>
+            </tr></thead>
+            <tbody id="rank-rows"></tbody>
+        </table>
+    </main>
+    <script type="module" src="leaderboard.js"></script>
+</body>
+</html>

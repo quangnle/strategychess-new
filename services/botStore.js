@@ -35,7 +35,9 @@ function fromRow(row) {
         ownerId: row.owner_id,
         name: row.name,
         roster: row.roster ? JSON.parse(row.roster) : null,
-        createdAt: row.created_at
+        createdAt: row.created_at,
+        elo: Math.round(row.elo),
+        rated: row.rated
     };
 }
 
@@ -45,7 +47,14 @@ export function hashToken(token) {
 
 export function publicBot(bot) {
     if (!bot) return null;
-    return { id: bot.id, name: bot.name, roster: bot.roster || DEFAULT_ROSTERS.blue, createdAt: bot.createdAt };
+    return {
+        id: bot.id,
+        name: bot.name,
+        roster: bot.roster || DEFAULT_ROSTERS.blue,
+        createdAt: bot.createdAt,
+        elo: bot.elo,
+        rated: bot.rated
+    };
 }
 
 export function findBotByToken(token) {

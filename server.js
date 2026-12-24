@@ -47,7 +47,7 @@ function sendPublicHtml(fileName, req, res) {
 app.use('/api', attachIdentity);
 
 // Every page visit gets an identity, so sockets and API calls never have to trust the browser
-app.get(['/', '/index.html', '/play-with-ai.html', '/lobby.html', '/play.html', '/replay.html', '/bots.html', '/watch.html', '/profile.html'], attachIdentity, (req, res) => {
+app.get(['/', '/index.html', '/play-with-ai.html', '/lobby.html', '/play.html', '/replay.html', '/bots.html', '/watch.html', '/profile.html', '/leaderboard.html'], attachIdentity, (req, res) => {
     const file = (req.path === '/' || req.path === '/index.html') ? 'index.html' : req.path.replace(/^\//, '');
     ensureIdentity(req, res);
     sendPublicHtml(file, req, res);
@@ -133,11 +133,13 @@ import replaysRouter from './api/replays.js';
 import botsRouter from './api/bots.js';
 import authRouter from './api/auth.js';
 import profilesRouter from './api/profiles.js';
+import leaderboardRouter from './api/leaderboard.js';
 app.use('/api/matches', matchesRouter);
 app.use('/api/replays', replaysRouter);
 app.use('/api/bots', botsRouter);
 app.use('/api/auth', authRouter);
 app.use('/api/profiles', profilesRouter);
+app.use('/api/leaderboard', leaderboardRouter);
 
 // Debug API endpoints
 app.get('/api/debug', (req, res) => {

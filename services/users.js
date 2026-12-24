@@ -26,7 +26,7 @@ export function displayName(user) {
 }
 
 export function getUser(userId) {
-    const user = getDb().prepare('SELECT id, name, created_at AS createdAt FROM users WHERE id = ?').get(userId);
+    const user = getDb().prepare('SELECT id, name, created_at AS createdAt, ROUND(elo) AS elo, rated FROM users WHERE id = ?').get(userId);
     if (!user) return null;
     user.providers = getDb().prepare('SELECT provider FROM identities WHERE user_id = ? ORDER BY provider').pluck().all(userId);
     return user;

@@ -12,10 +12,11 @@ import { closeDb } from '../services/db.js';
 import { createBot } from '../services/botStore.js';
 import { loginWithIdentity } from '../services/users.js';
 import { starterBot, guideSections } from '../public/bots-guide.js';
+import { freePort } from './free-port.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sc-guide-'));
-const port = 20000 + (process.pid % 20000);
+const port = await freePort();
 const origin = `http://localhost:${port}`;
 let fail = 0;
 
@@ -66,7 +67,7 @@ const server = spawn('node', ['server.js'], {
 });
 
 try {
-    for (let i = 0; i < 50; i++) {
+    for (let i = 0; i < 200; i++) {
         if (await fetch(`${origin}/api/health`).then(res => res.ok, () => false)) break;
         await new Promise(resolve => setTimeout(resolve, 100));
     }

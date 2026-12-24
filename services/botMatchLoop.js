@@ -1,31 +1,44 @@
 import gameManager from './gameRuntime.js';
-import matchService from './matchService.js';
-import {
-    broadcastGameAction,
-    broadcastGameEnded,
-    emitBotRoom
-} from './gameBroadcast.js';
+import { broadcastGameAction, broadcastGameEnded, emitBotRoom, emitBotSeat } from './gameBroadcast.js';
+import { botSeats } from './botMatchService.js';
 import { publicWinner } from '../core-logic/public-state.js';
 import { maybeRunHouseAi, setHouseAiPublisher } from './houseAi.js';
 import { armTurnClock, clearTurnClock } from './turnClock.js';
 
-function botPayload(matchId, game, extra = {}) {
-    const match = matchService.getMatch(matchId);
-    const botTeam = match?.botTeam || null;
+// Fast bots finish within a second. This gives the watch page time to open first.
+const VERSUS_DELAY_MS = 3000;
+
+function seatPayload(matchId, game, team, extra = {}) {
     return {
         matchId,
         seq: game.seq,
-        publicState: game.getPublicState(botTeam),
-        yourTurn: game.status === 'active' && game.gameLogic.currentTurnTeamId === botTeam,
+        publicState: game.getPublicState(team),
+        yourTurn: game.status === 'active' && game.gameLogic.currentTurnTeamId === team,
         ...extra
     };
+}
+
+// Every seat gets the board; the one to move is also asked for an action
+function tellSeats(matchId, game, extra) {
+    for (const { team } of botSeats(game)) {
+        const payload = seatPayload(matchId, game, team, extra);
+        emitBotSeat(matchId, team, 'bot:state', payload);
+        if (payload.yourTurn) emitBotSeat(matchId, team, 'bot:your_turn', payload);
+    }
+}
+
+function runNextTurn(matchId) {
+    armTurnClock(matchId, (timeoutResult) => {
+        publishMatchUpdate(matchId, 'timeout', 'end_turn', {}, timeoutResult);
+    });
+    maybeRunHouseAi(matchId);
 }
 
 export function publishMatchUpdate(matchId, playerId, action, actionData, result) {
     const game = gameManager.getGame(matchId);
     if (!game) return;
 
-    const payload = {
+    broadcastGameAction(matchId, {
         matchId,
         action,
         actionData,
@@ -34,17 +47,8 @@ export function publishMatchUpdate(matchId, playerId, action, actionData, result
         gameState: result.gameState,
         gameEnded: result.gameEnded,
         actionDetails: result.actionDetails
-    };
-    broadcastGameAction(matchId, payload);
-
-    const statePayload = botPayload(matchId, game, {
-        action,
-        actionData,
-        playerId,
-        gameEnded: !!result.gameEnded
     });
-    emitBotRoom(matchId, 'bot:state', statePayload);
-    if (statePayload.yourTurn) emitBotRoom(matchId, 'bot:your_turn', statePayload);
+    tellSeats(matchId, game, { action, actionData, playerId, gameEnded: !!result.gameEnded });
 
     if (result.gameEnded) {
         const ended = {
@@ -58,35 +62,34 @@ export function publishMatchUpdate(matchId, playerId, action, actionData, result
         clearTurnClock(matchId);
         return;
     }
-
-    armTurnClock(matchId, (timeoutResult) => {
-        publishMatchUpdate(matchId, 'timeout', 'end_turn', {}, timeoutResult);
-        maybeRunHouseAi(matchId);
-    });
-    maybeRunHouseAi(matchId);
+    runNextTurn(matchId);
 }
 
+// Starts the match once every bot has taken its seat
 export function markBotJoined(matchId) {
     const game = gameManager.getGame(matchId);
     if (!game) return;
     game.botJoined = true;
-    const match = matchService.getMatch(matchId);
-    const botTeam = match?.botTeam || null;
-    const payload = botPayload(matchId, game);
-    emitBotRoom(matchId, 'bot:state', payload);
-    if (payload.yourTurn) emitBotRoom(matchId, 'bot:your_turn', payload);
-
-    armTurnClock(matchId, (timeoutResult) => {
-        publishMatchUpdate(matchId, 'timeout', 'end_turn', {}, timeoutResult);
-        maybeRunHouseAi(matchId);
-    });
-    maybeRunHouseAi(matchId);
+    tellSeats(matchId, game);
+    runNextTurn(matchId);
 }
 
-export function startBotMatchLoop(matchId) {
+// A bot took its seat. When it is a return to a running match, only that bot
+// hears about it: repeating the turn to its opponent would make it act twice.
+export function seatBot(socket, matchId, team) {
     const game = gameManager.getGame(matchId);
-    if (!game) return;
-    game.botJoined = false;
+    game.seated.add(team);
+    if (!game.botJoined) {
+        const seats = botSeats(game);
+        if (game.starting || !seats.every(seat => game.seated.has(seat.team))) return;
+        game.starting = true;
+        if (seats.length === 1) markBotJoined(matchId);
+        else setTimeout(() => markBotJoined(matchId), VERSUS_DELAY_MS);
+        return;
+    }
+    const payload = seatPayload(matchId, game, team);
+    socket.emit('bot:state', payload);
+    if (payload.yourTurn) socket.emit('bot:your_turn', payload);
 }
 
 setHouseAiPublisher(publishMatchUpdate);
