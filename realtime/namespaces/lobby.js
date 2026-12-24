@@ -9,26 +9,14 @@ function registerLobbyNS(lobbyNamespace) {
         console.log(`Socket ID: ${socket.id}`);
         console.log(`Socket remote address: ${socket.handshake.address}`);
         
-        // Handle user authentication
-        socket.on('lobby:authenticate', (data) => {
-            const { userId, username } = data;
-            
-            if (!userId || !username) {
-                socket.emit('error', { message: 'User ID and username are required' });
+        // The identity comes from the session cookie (attachSocketIdentity), never from the message
+        socket.on('lobby:authenticate', () => {
+            const { userId, username } = socket;
+            if (!userId) {
+                socket.emit('error', { message: 'No session. Reload the page.' });
                 return;
             }
-            
-            // Store user data in socket
-            socket.userId = userId;
-            socket.username = username;
-            
-            console.log(`Lobby user authenticated: ${username} (${userId})`);
-            
-            // Send authentication confirmation
-            socket.emit('lobby:authenticated', {
-                userId: userId,
-                username: username
-            });
+            socket.emit('lobby:authenticated', { userId, username });
         });
         
         // Register all lobby handlers

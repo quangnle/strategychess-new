@@ -1,5 +1,6 @@
 import { t, initI18n } from './i18n.js';
-import { showToast } from './battle-ui.js';
+import { showDialog, showToast } from './battle-ui.js';
+import { initAccount } from './account.js';
 
 // Chat functionality
 let chatSocket = null;
@@ -18,6 +19,7 @@ let onlineCountCache = 0;
 
 document.addEventListener('DOMContentLoaded', () => {
     initI18n();
+    initAccount();
     window.addEventListener('sc:lang', () => {
         displayWaitingMatches(lastWaitingMatches);
         if (onlineCountCache != null) updateOnlineCount(onlineCountCache);
@@ -359,6 +361,24 @@ function displayWaitingMatchesError(error) {
     `;
 }
 
+// One match at a time: offer the way back to the unfinished one
+async function handleMatchError(data, fallbackKey) {
+    if (data.code !== 'active_match') {
+        showToast(t(fallbackKey));
+        return;
+    }
+    const goBack = await showDialog({
+        title: t('home.activeMatch'),
+        body: t('home.activeMatchBody'),
+        confirm: t('home.activeMatchGo'),
+        cancel: t('dialog.cancel')
+    });
+    if (!goBack) return;
+    localStorage.setItem('lobbyUser', JSON.stringify({ userId: currentUser.userId, username: currentUser.username }));
+    const page = data.activeMatch.status === 'in_game' ? 'play.html' : 'lobby.html';
+    window.location.href = `${page}?matchId=${encodeURIComponent(data.activeMatch.id)}`;
+}
+
 // Create a new match
 async function createMatch(matchName) {
     if (!currentUser) {
@@ -373,8 +393,6 @@ async function createMatch(matchName) {
                 'Content-Type': 'application/json'
             },
             body: JSON.stringify({
-                creatorUserId: currentUser.userId,
-                creatorUsername: currentUser.username,
                 matchName: matchName
             })
         });
@@ -392,7 +410,7 @@ async function createMatch(matchName) {
             // Redirect to lobby
             window.location.href = `lobby.html?matchId=${data.match.id}`;
         } else {
-            showToast(t(/active match/.test(data.error) ? 'home.activeMatch' : 'home.createError'));
+            handleMatchError(data, 'home.createError');
         }
     } catch (error) {
         console.error('Error creating match:', error);
@@ -414,9 +432,7 @@ async function joinMatch(matchId) {
                 'Content-Type': 'application/json'
             },
             body: JSON.stringify({
-                matchId: matchId,
-                userId: currentUser.userId,
-                username: currentUser.username
+                matchId: matchId
             })
         });
         
@@ -433,7 +449,7 @@ async function joinMatch(matchId) {
             // Redirect to lobby
             window.location.href = `lobby.html?matchId=${data.match.id}`;
         } else {
-            showToast(t(/active match/.test(data.error) ? 'home.activeMatch' : 'home.joinError'));
+            handleMatchError(data, 'home.joinError');
         }
     } catch (error) {
         console.error('Error joining match:', error);

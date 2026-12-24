@@ -1,4 +1,6 @@
 import chatService from '../../services/chatService.js';
+import { newGuest } from '../../services/sessions.js';
+import { isNameTaken } from '../../services/users.js';
 
 class ChatHandlers {
     constructor() {
@@ -7,12 +9,15 @@ class ChatHandlers {
 
     // Handle user connection
     handleConnect(socket, io) {
-        const userId = this.service.generateUserId();
-        const username = `Player_${Math.floor(Math.random() * 1000)}`;
-        
-        // Store user data in socket
-        socket.userId = userId;
-        socket.username = username;
+        if (!socket.userId) {
+            // No session cookie: chat still works, under a throwaway guest
+            const guest = newGuest();
+            socket.userId = guest.userId;
+            socket.username = guest.username;
+            socket.isGuest = true;
+        }
+        const { userId, username } = socket;
+        const alreadyOnline = this.isOnlineElsewhere(socket, io);
         
         // Connect user to service
         this.service.connectUser(userId, { username });
@@ -25,7 +30,7 @@ class ChatHandlers {
         });
         
         // Broadcast user joined to all clients
-        socket.broadcast.emit('user:joined', {
+        if (!alreadyOnline) socket.broadcast.emit('user:joined', {
             userId,
             username,
             onlineUsers: this.service.getOnlineUsers()
@@ -38,9 +43,14 @@ class ChatHandlers {
         console.log(`User connected: ${username} (${userId})`);
     }
 
+    // The same person in another tab
+    isOnlineElsewhere(socket, io) {
+        return [...io.sockets.values()].some(other => other.id !== socket.id && other.userId === socket.userId);
+    }
+
     // Handle user disconnection
     handleDisconnect(socket, io) {
-        if (socket.userId) {
+        if (socket.userId && !this.isOnlineElsewhere(socket, io)) {
             this.service.disconnectUser(socket.userId);
             
             // Broadcast user left to all clients
@@ -94,6 +104,8 @@ class ChatHandlers {
             
             // Validate new username
             const validatedUsername = this.service.validateUsername(username);
+            if (!socket.isGuest) throw new Error('Change your name in your account');
+            if (isNameTaken(validatedUsername)) throw new Error('That name is taken');
             
             // Update user in service
             this.service.connectUser(socket.userId, { username: validatedUsername });

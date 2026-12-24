@@ -50,22 +50,6 @@ document.addEventListener('DOMContentLoaded', () => {
 function initializeGame(matchId) {
     console.log('🔌 Connecting to game server for match:', matchId);
     
-    // Get user info from localStorage
-    const lobbyUserData = localStorage.getItem('lobbyUser');
-    if (!lobbyUserData) {
-        showError(t('lobby.noUser'));
-        setTimeout(() => window.location.href = 'index.html', 2000);
-        return;
-    }
-    
-    const lobbyUser = JSON.parse(lobbyUserData);
-    console.log('🐛 DEBUG AUTHENTICATION - lobbyUser from localStorage:', {
-        userId: lobbyUser.userId,
-        username: lobbyUser.username,
-        matchId: matchId,
-        timestamp: new Date().toISOString()
-    });
-    
     // Connect to game namespace
     gameSocket = io('/game');
     
@@ -73,11 +57,8 @@ function initializeGame(matchId) {
     gameSocket.on('connect', () => {
         console.log('✅ Connected to game server');
         
-        // Authenticate first
-        gameSocket.emit('game:authenticate', {
-            userId: lobbyUser.userId,
-            username: lobbyUser.username
-        });
+        // Authenticate first: the server knows who we are from the session cookie
+        gameSocket.emit('game:authenticate');
     });
     
     gameSocket.on('disconnect', () => {

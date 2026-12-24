@@ -245,3 +245,34 @@
 @media (prefers-reduced-motion: no-preference) {
     html { scroll-behavior: smooth; }
 }
+
+/* Bot list and editor */
+.bot-list { display: grid; gap: 0.5rem; }
+.bot-list label { position: relative; cursor: pointer; }
+.bot-list input { position: absolute; opacity: 0; inset: 0; }
+.bot-list .bot-chip { border: 2px solid transparent; }
+.bot-list label:hover .bot-chip { border-color: #4b5563; }
+.bot-list input:checked + .bot-chip { border-color: #eab308; }
+.bot-list input:focus-visible + .bot-chip { outline: 2px solid #fde047; outline-offset: 2px; }
+.bot-chip small { display: block; font-size: 0.75rem; color: #d1d5db; }
+#add-bot-btn { font-size: 0.875rem; }
+.hero-picker { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.35rem; }
+.hero-picker label { position: relative; cursor: pointer; }
+.hero-picker input { position: absolute; opacity: 0; inset: 0; }
+.hero-picker span { display: block; padding: 0.25rem 0; border: 2px solid transparent; border-radius: 0.5rem; background: #374151; text-align: center; }
+.hero-picker img { width: 2.25rem; height: 2.25rem; margin: 0 auto; object-fit: contain; }
+.hero-picker small { font-size: 0.65rem; color: #e5e7eb; }
+.hero-picker label:hover span { background: #4b5563; }
+.hero-picker input:checked + span { border-color: #eab308; background: #1f2937; }
+.hero-picker input:focus-visible + span { outline: 2px solid #fde047; outline-offset: 2px; }
+.unit-row { display: flex; align-items: center; gap: 0.6rem; padding: 0.2rem 0; }
+.unit-row img { width: 2rem; height: 2rem; object-fit: contain; }
+.unit-row span { flex: 1; font-size: 0.9rem; }
+.unit-row b { width: 1.25rem; text-align: center; }
+.unit-row button { width: 2rem; height: 2rem; border-radius: 0.375rem; font-weight: 700; background: #4b5563; }
+.unit-row button:hover { background: #6b7280; }
+.unit-row button:disabled { opacity: 0.35; cursor: not-allowed; }
+.bot-form-links { display: flex; justify-content: space-between; margin-top: 0.9rem; font-size: 0.875rem; }
+.bot-link.is-danger { color: #fca5a5; }
+.token-missing { margin-bottom: 0.9rem; padding: 0.75rem; border-radius: 0.5rem; background: #78350f; }
+.token-missing p { margin-bottom: 0.6rem; font-size: 0.85rem; line-height: 1.5; color: #fef3c7; }

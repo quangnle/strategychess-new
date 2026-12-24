@@ -11,10 +11,12 @@ import { markBotJoined } from '../services/botMatchLoop.js';
 import { maybeRunHouseAi, shutdownHouseAi } from '../services/houseAi.js';
 import { clearAllTurnClocks } from '../services/turnClock.js';
 import gameManager from '../services/gameRuntime.js';
+import { closeDb } from '../services/db.js';
+import { loginWithIdentity } from '../services/users.js';
 import GameHandlers from '../realtime/handlers/gameHandlers.js';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sc-bot-'));
-process.env.BOT_STORE_PATH = path.join(dir, 'bots.json');
+process.env.GAME_DB_PATH = path.join(dir, 'game.db');
 process.env.REPLAY_DIR = path.join(dir, 'replays');
 process.env.HOUSE_AI_TIME_MS = '200';
 process.env.BOT_TURN_MS = '20000';
@@ -36,13 +38,14 @@ function snapshotHasNoMethods(value) {
 }
 
 try {
-    const created = createBot('Tester');
+    const owner = loginWithIdentity('google', 'tester');
+    const created = createBot(owner, 'Tester');
     check('create bot returns token', typeof created.token === 'string' && created.token.startsWith('scb_'));
     check('token hash is not plaintext', hashToken(created.token) !== created.token);
     check('find bot by token', findBotByToken(created.token)?.id === created.bot.id);
     check('wrong token rejected', findBotByToken('scb_nope') === null);
 
-    const match = createBotMatch(created.token, { level: 'easy', botTeam: 'blue' });
+    const match = createBotMatch(findBotByToken(created.token), { level: 'easy', botTeam: 'blue' });
     check('bot match created', !!match.matchId);
     const game = gameManager.getGame(match.matchId);
     check('game instance exists', !!game);
@@ -65,7 +68,7 @@ try {
     });
     check('stale seq rejected', stale.success === false && stale.error === 'Stale seq', stale.error);
 
-    const other = createBot('Other');
+    const other = createBot(owner, 'Other');
     const wrongSeat = applyBotAction({
         token: other.token,
         matchId: match.matchId,
@@ -129,6 +132,7 @@ try {
     clearAllTurnClocks();
     shutdownHouseAi();
     gameManager.shutdown();
+    closeDb();
     fs.rmSync(dir, { recursive: true, force: true });
 }
 

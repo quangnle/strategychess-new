@@ -338,6 +338,10 @@ class LobbyHandlers {
                 return;
             }
             
+            // Still in the lobby from another tab
+            const inRoom = io.adapter.rooms.get(`match_${matchId}`) || [];
+            if ([...inRoom].some(id => id !== socket.id && io.sockets.get(id)?.userId === socket.userId)) return;
+
             // Normal lobby disconnect handling
             this.handleLeaveLobby(socket, io, {});
         }

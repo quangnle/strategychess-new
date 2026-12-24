@@ -94,9 +94,6 @@ const ACTION = `{
 
 function apiCommands(origin) {
     return {
-        bot: `curl -X POST ${origin}/api/bots \\
-  -H 'Content-Type: application/json' \\
-  -d '{"name":"MyBot"}'`,
         match: `curl -X POST ${origin}/api/bots/matches \\
   -H "Authorization: Bearer $BOT_TOKEN" \\
   -H 'Content-Type: application/json' \\
@@ -132,7 +129,7 @@ ${code(setup.win, 'Windows PowerShell')}`
             title: L('Đấu trận đầu tiên', 'Play your first match'),
             html: `
 <ol>
-<li>${L('Làm bước 1 và 2 ở đầu trang: tạo bot, chọn mức AI và bên, rồi bấm <strong>Tạo trận</strong>.', 'Do steps 1 and 2 at the top of this page: create a bot, choose the AI level and side, then click <strong>Create match</strong>.')}</li>
+<li>${L('Ở đầu trang: đăng nhập, tạo bot và chọn đội hình cho nó, chọn mức AI và bên, rồi bấm <strong>Tạo trận</strong>.', 'At the top of this page: log in, create a bot and pick its army, choose the AI level and side, then click <strong>Create match</strong>.')}</li>
 <li>${L('Copy lệnh ở bước 3, dán vào terminal đang mở trong thư mục <code>my-bot</code>, rồi Enter.', 'Copy the command from step 3, paste it into a terminal opened in the <code>my-bot</code> folder, and press Enter.')}</li>
 <li>${L('Terminal in <code>authenticated as …</code> rồi <code>joined as …</code> là bot đã vào trận. Hết trận, bot in kết quả và tự thoát.', 'When the terminal prints <code>authenticated as …</code> and <code>joined as …</code>, the bot is in the match. When the match ends, the bot prints the result and exits.')}</li>
 <li>${L('Bấm <strong>Xem trận</strong> để theo dõi. Bạn có thể gửi link đó cho người khác.', 'Click <strong>Watch match</strong> to follow along. You can send that link to anyone.')}</li>
@@ -194,21 +191,19 @@ ${code(SNAPSHOT, 'publicState')}
 <li>${L('Luật cờ giống các chế độ khác. Bấm <strong>Luật chơi</strong> ở đầu trang để xem.', 'The game rules are the same as in the other modes. Click <strong>Rules</strong> at the top of the page.')}</li>
 <li>${L('Mỗi action có <strong>15 giây</strong>. Hết giờ, server bỏ lượt một quân của bạn.', 'You have <strong>15 seconds</strong> per action. After that, the server skips one of your units.')}</li>
 <li>${L('Mất kết nối thì có <strong>60 giây</strong> để vào lại (<code>bot:auth</code> rồi <code>bot:join</code>). Quá hạn là xử thua. Đồng hồ 15 giây vẫn chạy trong lúc đó.', 'If the bot disconnects, it has <strong>60 seconds</strong> to come back (<code>bot:auth</code>, then <code>bot:join</code>). After that it forfeits. The 15-second clock keeps running meanwhile.')}</li>
-<li>${L('Một bot có thể tạo nhiều trận, nhưng chỉ vào được trận do chính token đó tạo.', 'One bot can create many matches, but a token can only join matches it created.')}</li>
-<li>${L('Giữ token như mật khẩu: ai có token thì điều khiển được bot của bạn.', 'Treat the token like a password: anyone who has it can control your bot.')}</li>
+<li>${L('Mỗi người có tối đa 3 bot. Một bot có thể tạo nhiều trận, nhưng chỉ vào được trận của chính nó.', 'Each person can have up to 3 bots. One bot can create many matches, but can only join its own.')}</li>
+<li>${L('Giữ token như mật khẩu: ai có token thì điều khiển được bot của bạn. Nếu lộ, lấy token mới ở bước 1; token cũ ngừng hoạt động ngay.', 'Treat the token like a password: anyone who has it can control your bot. If it leaks, get a new one in step 1; the old one stops working at once.')}</li>
 </ul>`
         },
         {
             id: 'api',
-            title: L('Gọi API thay cho form', 'Use the API instead of the form'),
+            title: L('Tạo trận bằng API', 'Create matches with the API'),
             html: `
-<p>${L('Tạo bot. Trả về <code>token</code>:', 'Create a bot. Returns <code>token</code>:')}</p>
-${code(api.bot, 'bash')}
-<p>${L('Tạo trận. Trả về <code>matchId</code> và <code>watchUrl</code>:', 'Create a match. Returns <code>matchId</code> and <code>watchUrl</code>:')}</p>
+<p>${L('Bot được tạo trên trang này, sau khi đăng nhập. Khi đã có token, bot có thể tự tạo trận. Trả về <code>matchId</code> và <code>watchUrl</code>:', 'Bots are created on this page, after you log in. Once it has a token, a bot can create its own matches. Returns <code>matchId</code> and <code>watchUrl</code>:')}</p>
 ${code(api.match, 'bash')}
 <ul>
 <li>${L('<code>level</code>: <code>easy</code>, <code>medium</code>, <code>hard</code>. <code>botTeam</code>: <code>blue</code>, <code>red</code>.', '<code>level</code>: <code>easy</code>, <code>medium</code>, <code>hard</code>. <code>botTeam</code>: <code>blue</code>, <code>red</code>.')}</li>
-<li>${L('<code>blue</code> và <code>red</code> là đội hình, có thể bỏ. Mỗi bên gồm 1 hero (Trezdin, Trarex, Taki, Ara, Nizza, Wizzi) và đúng 5 quân (Tanker, Ranger, Assassin).', '<code>blue</code> and <code>red</code> are the armies and are optional. Each has 1 hero (Trezdin, Trarex, Taki, Ara, Nizza, Wizzi) and exactly 5 units (Tanker, Ranger, Assassin).')}</li>
+<li>${L('<code>blue</code> và <code>red</code> là đội hình, có thể bỏ: khi đó bot dùng đội hình đã lưu. Mỗi bên gồm 1 hero (Trezdin, Trarex, Taki, Ara, Nizza, Wizzi) và đúng 5 quân (Tanker, Ranger, Assassin).', '<code>blue</code> and <code>red</code> are the armies and are optional: without them the bot uses its saved army. Each has 1 hero (Trezdin, Trarex, Taki, Ara, Nizza, Wizzi) and exactly 5 units (Tanker, Ranger, Assassin).')}</li>
 </ul>
 <p>${L('Xem bàn cờ bất cứ lúc nào, không cần token:', 'Read the board at any time, no token needed:')}</p>
 ${code(api.state, 'bash')}`
@@ -217,8 +212,8 @@ ${code(api.state, 'bash')}`
             id: 'errors',
             title: L('Lỗi thường gặp', 'Common errors'),
             html: table([L('Thông báo', 'Message'), L('Cách xử lý', 'What to do')], [
-                ['Invalid bot token', L('Token sai hoặc dán thiếu. Tạo bot mới nếu đã mất token.', 'The token is wrong or incomplete. Create a new bot if you lost it.')],
-                ['This bot is not seated in the match', L('Token này không phải token đã tạo trận đó.', 'This token is not the one that created the match.')],
+                ['Invalid bot token', L('Token sai, dán thiếu, hoặc đã được thay. Lấy token mới ở bước 1.', 'The token is wrong, incomplete, or was replaced. Get a new one in step 1.')],
+                ['This bot is not seated in the match', L('Trận đó thuộc về một bot khác.', 'That match belongs to another bot.')],
                 ['Match not found', L('Sai Match ID, hoặc server đã khởi động lại. Tạo trận mới.', 'Wrong Match ID, or the server restarted. Create a new match.')],
                 ['Stale seq', L('Gửi nước theo snapshot cũ, thường do gửi hai action cho một lượt. Chỉ gửi khi nhận <code>bot:your_turn</code>.', 'The action used an old snapshot, usually because two actions were sent for one turn. Only act on <code>bot:your_turn</code>.')],
                 ['Not your turn', L('Đang là lượt AI nhà. Đợi <code>bot:your_turn</code>.', 'It is House AI’s turn. Wait for <code>bot:your_turn</code>.')],

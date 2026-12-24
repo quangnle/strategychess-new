@@ -8,6 +8,9 @@ import os from 'os';
 import path from 'path';
 import { spawn } from 'child_process';
 import { fileURLToPath } from 'url';
+import { closeDb } from '../services/db.js';
+import { createBot } from '../services/botStore.js';
+import { loginWithIdentity } from '../services/users.js';
 import { starterBot, guideSections } from '../public/bots-guide.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -30,8 +33,8 @@ async function post(url, body, token) {
     return res.json();
 }
 
-async function play(file, botTeam) {
-    const { token } = await post('/api/bots', { name: file });
+async function play(file, botTeam, owner) {
+    const { token } = createBot(owner, `${file} ${botTeam}`);
     const { matchId } = await post('/api/bots/matches', { level: 'easy', botTeam }, token);
     const bot = spawn('node', [file], {
         cwd: dir,
@@ -48,10 +51,12 @@ async function play(file, botTeam) {
         output);
 }
 
+process.env.GAME_DB_PATH = path.join(dir, 'game.db');
+
 const server = spawn('node', ['server.js'], {
     cwd: root,
     stdio: 'ignore',
-    env: { ...process.env, PORT: port, BOT_STORE_PATH: path.join(dir, 'bots.json'), REPLAY_DIR: path.join(dir, 'replays') }
+    env: { ...process.env, PORT: port, GAME_DB_PATH: process.env.GAME_DB_PATH, REPLAY_DIR: path.join(dir, 'replays') }
 });
 
 try {
@@ -59,17 +64,22 @@ try {
         if (await fetch(`${origin}/api/health`).then(res => res.ok, () => false)) break;
         await new Promise(resolve => setTimeout(resolve, 100));
     }
+    // Bots belong to accounts now. The server shares this database file.
     fs.symlinkSync(path.join(root, 'node_modules'), path.join(dir, 'node_modules'));
     fs.writeFileSync(path.join(dir, 'random-bot.mjs'), await (await fetch(`${origin}/random-bot.mjs`)).text());
     fs.writeFileSync(path.join(dir, 'my-bot.mjs'), starterBot(true));
 
     const ids = lang => guideSections(lang, origin).map(section => section.id).join();
     check('both languages have the same sections', ids('vi') === ids('en'));
-    await Promise.all(['random-bot.mjs', 'my-bot.mjs'].flatMap(file => ['blue', 'red'].map(team => play(file, team))));
+    await Promise.all(['random-bot.mjs', 'my-bot.mjs'].flatMap(file => {
+        const owner = loginWithIdentity('google', file);
+        return ['blue', 'red'].map(team => play(file, team, owner));
+    }));
 } catch (error) {
     check('test crashed', false, error.stack);
 } finally {
     server.kill();
+    closeDb();
     fs.rmSync(dir, { recursive: true, force: true });
 }
 

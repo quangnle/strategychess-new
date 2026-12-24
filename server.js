@@ -1,3 +1,4 @@
+import './utils/env.js';
 import express from 'express';
 import path from 'path';
 import cors from 'cors';
@@ -5,6 +6,8 @@ import { createServer } from 'http';
 import { Server } from 'socket.io';
 import { fileURLToPath } from 'url';
 import fs from 'fs';
+import { publicOrigin } from './utils/public-origin.js';
+import { attachIdentity, ensureIdentity } from './services/sessions.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -23,42 +26,6 @@ const io = new Server(server, {
 
 const PORT = process.env.PORT || 3999;
 const isDebug = process.argv.includes('--inspect') || process.argv.includes('--inspect-brk');
-const TLS_ONLY_HOSTS = new Set(['strategychess.online', 'www.strategychess.online']);
-
-function publicOrigin(req) {
-    if (process.env.PUBLIC_ORIGIN) {
-        return process.env.PUBLIC_ORIGIN
-            .replace(/\/$/, '')
-            .replace(/^http:\/\/([^/?#]+):443(?=\/|$)/i, 'https://$1');
-    }
-
-    let proto = String(req.get('x-forwarded-proto') || req.protocol || 'http')
-        .split(',')[0]
-        .trim()
-        .toLowerCase()
-        .replace(/:$/, '');
-    if (proto !== 'http' && proto !== 'https') proto = 'http';
-
-    let host = String(req.get('x-forwarded-host') || req.get('host') || `localhost:${PORT}`)
-        .split(',')[0]
-        .trim();
-
-    const hostname = host.replace(/:\d+$/, '').replace(/^\[|\]$/g, '').toLowerCase();
-    const port = (host.match(/:(\d+)$/) || [])[1]
-        || String(req.get('x-forwarded-port') || '').split(',')[0].trim();
-
-    // Live nginx forwards Host: strategychess.online:443 and does not send
-    // X-Forwarded-Proto. Express then sees plain HTTP and would emit
-    // http://strategychess.online:443/ . Facebook refetches og:url, sends
-    // cleartext to port 443, and nginx returns
-    // "400 The plain HTTP request was sent to HTTPS port".
-    if (port === '443' || TLS_ONLY_HOSTS.has(hostname)) proto = 'https';
-
-    if (proto === 'https') host = host.replace(/:443$/, '');
-    else host = host.replace(/:80$/, '');
-
-    return `${proto}://${host}`;
-}
 
 function sendPublicHtml(fileName, req, res) {
     const filePath = path.join(__dirname, 'public', fileName);
@@ -77,8 +44,12 @@ function sendPublicHtml(fileName, req, res) {
     });
 }
 
-app.get(['/', '/index.html', '/play-with-ai.html', '/lobby.html', '/play.html', '/replay.html', '/bots.html', '/watch.html'], (req, res) => {
+app.use('/api', attachIdentity);
+
+// Every page visit gets an identity, so sockets and API calls never have to trust the browser
+app.get(['/', '/index.html', '/play-with-ai.html', '/lobby.html', '/play.html', '/replay.html', '/bots.html', '/watch.html'], attachIdentity, (req, res) => {
     const file = (req.path === '/' || req.path === '/index.html') ? 'index.html' : req.path.replace(/^\//, '');
+    ensureIdentity(req, res);
     sendPublicHtml(file, req, res);
 });
 
@@ -131,8 +102,11 @@ app.use('/ai-processor', express.static(path.join(__dirname, 'ai-processor'), {
 // Parse JSON bodies. Replays post the full action log.
 app.use(express.json({ limit: '1mb' }));
 
-// Bot tokens work like passwords, so they must not reach the log
-const hideBotTokens = text => String(text).replace(/scb_\w+/gi, 'scb_***');
+// Bot tokens, session cookies and login codes work like passwords, so they must not reach the log
+const hideSecrets = text => String(text)
+    .replace(/scb_\w+/gi, 'scb_***')
+    .replace(/(sc_session|sc_oauth)=[^;"\s]+/g, '$1=***')
+    .replace(/([?&](?:code|state)=)[^&"\s]+/g, '$1***');
 
 // Debug middleware with enhanced logging
 app.use((req, res, next) => {
@@ -141,13 +115,13 @@ app.use((req, res, next) => {
     const url = req.url;
     const userAgent = req.get('User-Agent');
     
-    console.log(`[${timestamp}] ${method} ${url}`);
+    console.log(`[${timestamp}] ${method} ${hideSecrets(url)}`);
     console.log(`   User-Agent: ${userAgent}`);
-    console.log(`   Headers: ${hideBotTokens(JSON.stringify(req.headers, null, 2))}`);
+    console.log(`   Headers: ${hideSecrets(JSON.stringify(req.headers, null, 2))}`);
     
     // Log request body for POST/PUT requests
     if (['POST', 'PUT'].includes(method)) {
-        console.log(`   Body: ${hideBotTokens(JSON.stringify(req.body, null, 2))}`);
+        console.log(`   Body: ${hideSecrets(JSON.stringify(req.body, null, 2))}`);
     }
     
     next();
@@ -157,9 +131,11 @@ app.use((req, res, next) => {
 import matchesRouter from './api/matches.js';
 import replaysRouter from './api/replays.js';
 import botsRouter from './api/bots.js';
+import authRouter from './api/auth.js';
 app.use('/api/matches', matchesRouter);
 app.use('/api/replays', replaysRouter);
 app.use('/api/bots', botsRouter);
+app.use('/api/auth', authRouter);
 
 // Debug API endpoints
 app.get('/api/debug', (req, res) => {

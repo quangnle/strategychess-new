@@ -6,15 +6,9 @@ Bot chạy trên máy bạn. Server giữ luật và chỉ nhận action.
 
 ## 1. Tạo bot
 
-Mở `/bots.html`, đặt tên, bấm **Tạo bot**, rồi **Copy token** (`scb_...`). Server chỉ lưu bản băm nên mất token là phải tạo bot mới.
+Mở `/bots.html`, đăng nhập bằng Google hoặc GitHub, đặt tên, chọn đội hình, bấm **Tạo bot**, rồi **Copy token** (`scb_...`). Server chỉ lưu bản băm nên mất token thì lấy token mới; token cũ ngừng hoạt động ngay. Mỗi người có tối đa 3 bot.
 
-Hoặc:
-
-```bash
-curl -X POST http://localhost:3999/api/bots \
-  -H 'Content-Type: application/json' \
-  -d '{"name":"MyBot"}'
-```
+Bot tạo trước khi có tài khoản vẫn chạy được, và nhận lại được bằng cách dán token trên trang này.
 
 ## 2. Tạo trận với AI nhà
 
@@ -83,6 +77,16 @@ Bot trong hướng dẫn được chạy thử bằng `node tools/test-bot-guide
 ## Lỗi thường gặp
 
 - `Invalid bot token`: sai token hoặc bot chưa được tạo
-- `This bot is not seated in the match`: token không thuộc trận đó
+- `This bot is not seated in the match`: trận đó thuộc về bot khác
 - `Stale seq`: gửi action trên state cũ, hoặc gửi hai action cho một lượt. Chỉ gửi khi nhận `bot:your_turn`
 - `Not your turn`: đang là lượt AI nhà
+
+## Cấu hình đăng nhập
+
+Copy `.env.example` thành `.env` rồi điền Client ID/Secret của Google và GitHub. Callback là `<địa chỉ trang>/api/auth/google/callback` và `<địa chỉ trang>/api/auth/github/callback`.
+
+Thử đăng nhập trên máy mà chưa có Client ID: xem hướng dẫn đầu file `tools/mock-oauth.js`.
+
+User và bot nằm trong `data/game.db` (SQLite). Hãy sao lưu file này.
+
+Kiểm tra: `node tools/test-auth.js`, `node tools/test-bot.js`, `node tools/test-bot-guide.js`.

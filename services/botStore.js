@@ -1,79 +1,119 @@
-import fs from 'fs';
-import path from 'path';
 import crypto from 'crypto';
-import { fileURLToPath } from 'url';
+import { getDb } from './db.js';
+import { DEFAULT_ROSTERS, sanitizeRoster } from './roster.js';
 
-const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+export const MAX_BOTS_PER_USER = 3;
 const NAME_RE = /^[\p{L}\p{N} _.-]{1,40}$/u;
 
-function botsFile() {
-    const configured = process.env.BOT_STORE_PATH;
-    if (configured && String(configured).trim()) return path.resolve(String(configured));
-    return path.join(projectRoot, 'data', 'bots.json');
+// Errors the web page can translate
+function fail(code, message) {
+    throw Object.assign(new Error(message), { code });
 }
 
-function ensureDir(file) {
-    fs.mkdirSync(path.dirname(file), { recursive: true });
+function cleanName(name) {
+    const trimmed = String(name || '').trim().normalize('NFC');
+    if (!NAME_RE.test(trimmed)) fail('bad_name', 'Bot name must be 1-40 letters, numbers, spaces, or ._-');
+    return trimmed;
 }
 
-function readAll() {
-    const file = botsFile();
+function cleanRoster(roster) {
     try {
-        const parsed = JSON.parse(fs.readFileSync(file, 'utf8'));
-        return Array.isArray(parsed) ? parsed : [];
-    } catch {
-        return [];
+        return JSON.stringify(sanitizeRoster(roster, DEFAULT_ROSTERS.blue));
+    } catch (error) {
+        return fail('bad_roster', error.message);
     }
 }
 
-function writeAll(bots) {
-    const file = botsFile();
-    ensureDir(file);
-    const tmp = `${file}.tmp`;
-    fs.writeFileSync(tmp, JSON.stringify(bots, null, 2));
-    fs.renameSync(tmp, file);
+function newToken() {
+    return `scb_${crypto.randomBytes(24).toString('hex')}`;
+}
+
+function fromRow(row) {
+    if (!row) return null;
+    return {
+        id: row.id,
+        ownerId: row.owner_id,
+        name: row.name,
+        roster: row.roster ? JSON.parse(row.roster) : null,
+        createdAt: row.created_at
+    };
 }
 
 export function hashToken(token) {
     return crypto.createHash('sha256').update(String(token)).digest('hex');
 }
 
-export function createBot(name) {
-    const trimmed = String(name || '').trim();
-    if (!NAME_RE.test(trimmed)) {
-        throw new Error('Bot name must be 1-40 letters, numbers, spaces, or ._-');
-    }
-
-    const token = `scb_${crypto.randomBytes(24).toString('hex')}`;
-    const bot = {
-        id: `bot_${Date.now().toString(36)}_${crypto.randomBytes(4).toString('hex')}`,
-        name: trimmed,
-        tokenHash: hashToken(token),
-        createdAt: new Date().toISOString()
-    };
-
-    const bots = readAll();
-    bots.push(bot);
-    writeAll(bots);
-    return { bot: publicBot(bot), token };
-}
-
 export function publicBot(bot) {
     if (!bot) return null;
-    return { id: bot.id, name: bot.name, createdAt: bot.createdAt };
+    return { id: bot.id, name: bot.name, roster: bot.roster || DEFAULT_ROSTERS.blue, createdAt: bot.createdAt };
 }
 
 export function findBotByToken(token) {
     if (!token || typeof token !== 'string') return null;
-    const tokenHash = hashToken(token.trim());
-    return readAll().find(bot => bot.tokenHash === tokenHash) || null;
+    return fromRow(getDb().prepare('SELECT * FROM bots WHERE token_hash = ?').get(hashToken(token.trim())));
 }
 
-export function findBotById(botId) {
-    if (!botId) return null;
-    return readAll().find(bot => bot.id === botId) || null;
+export function findOwnedBot(ownerId, botId) {
+    return fromRow(getDb().prepare('SELECT * FROM bots WHERE id = ? AND owner_id = ?').get(botId, ownerId));
 }
 
-export function listBots() {
-    return readAll().map(publicBot);
+export function listOwnedBots(ownerId) {
+    return getDb().prepare('SELECT * FROM bots WHERE owner_id = ? ORDER BY created_at, id').all(ownerId).map(fromRow);
+}
+
+function checkRoom(ownerId) {
+    if (listOwnedBots(ownerId).length >= MAX_BOTS_PER_USER) {
+        fail('too_many_bots', `You can have at most ${MAX_BOTS_PER_USER} bots`);
+    }
+}
+
+export function createBot(ownerId, name, roster) {
+    const token = newToken();
+    const bot = {
+        id: `bot_${Date.now().toString(36)}_${crypto.randomBytes(4).toString('hex')}`,
+        name: cleanName(name),
+        roster: cleanRoster(roster)
+    };
+    checkRoom(ownerId);
+    getDb().prepare('INSERT INTO bots (id, owner_id, name, token_hash, roster, created_at) VALUES (?, ?, ?, ?, ?, ?)')
+        .run(bot.id, ownerId, bot.name, hashToken(token), bot.roster, new Date().toISOString());
+    return { bot: publicBot(findOwnedBot(ownerId, bot.id)), token };
+}
+
+// Takes over a bot made before accounts existed
+export function claimBot(ownerId, token) {
+    const bot = findBotByToken(token);
+    if (!bot) fail('bad_token', 'Invalid bot token');
+    if (bot.ownerId === ownerId) return publicBot(bot);
+    if (bot.ownerId) fail('bot_owned', 'This bot belongs to another account');
+    checkRoom(ownerId);
+    getDb().prepare('UPDATE bots SET owner_id = ? WHERE id = ? AND owner_id IS NULL').run(ownerId, bot.id);
+    return publicBot(findOwnedBot(ownerId, bot.id));
+}
+
+function requireOwned(ownerId, botId) {
+    return findOwnedBot(ownerId, botId) || fail('not_found', 'Bot not found');
+}
+
+export function updateBot(ownerId, botId, { name, roster }) {
+    const bot = requireOwned(ownerId, botId);
+    getDb().prepare('UPDATE bots SET name = ?, roster = ? WHERE id = ?').run(
+        name === undefined ? bot.name : cleanName(name),
+        roster === undefined ? (bot.roster && JSON.stringify(bot.roster)) : cleanRoster(roster),
+        botId
+    );
+    return publicBot(findOwnedBot(ownerId, botId));
+}
+
+// The old token stops working at once
+export function rotateToken(ownerId, botId) {
+    requireOwned(ownerId, botId);
+    const token = newToken();
+    getDb().prepare('UPDATE bots SET token_hash = ? WHERE id = ?').run(hashToken(token), botId);
+    return token;
+}
+
+export function deleteBot(ownerId, botId) {
+    requireOwned(ownerId, botId);
+    getDb().prepare('DELETE FROM bots WHERE id = ?').run(botId);
 }

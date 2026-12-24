@@ -536,15 +536,23 @@ class GameInstance {
         this.winner = winner;
         this.endedAt = new Date();
         this.seq += 1;
+        this._releasePlayers();
         this._finishReplay(this._replayWinner(winner));
         
         console.log(`Game ${this.matchId} ended. Winner: ${winner}`);
+    }
+    
+    // The match stays 'in_game' for a while so players can still see the result,
+    // but it no longer stops them from starting another one
+    _releasePlayers() {
+        this.serverGameManager?.service?.store?.updateMatch?.(this.matchId, { gameOver: true });
     }
     
     // Kết thúc game bằng forfeit (player đối thủ thoát ra)
     forfeitGame(winnerPlayerId, endReason = null) {
         this.status = 'finished';
         this.endReason = endReason;
+        this._releasePlayers();
         this.endedAt = new Date();
         this.seq += 1;
         
@@ -956,6 +964,7 @@ class ServerGameManager {
             // If no players left, remove game. Finished games stay until cleanupFinishedGames,
             // so a late reconnect sees the result instead of starting a new game.
             if (game.players.length === 0 && game.status !== 'finished') {
+                game._releasePlayers();
                 this.removeGame(matchId);
             }
             return true;

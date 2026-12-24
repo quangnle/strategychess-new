@@ -115,16 +115,6 @@ async function leaveWithNotice(message) {
 function initializeLobby(matchId) {
     console.log('Initializing lobby for match:', matchId);
     
-    // Get user info from localStorage (set when creating/joining match)
-    const lobbyUserData = localStorage.getItem('lobbyUser');
-    if (!lobbyUserData) {
-        leaveWithNotice(t('lobby.noUser'));
-        return;
-    }
-    
-    const lobbyUser = JSON.parse(lobbyUserData);
-    console.log('Lobby user data:', lobbyUser);
-    
     // Connect to lobby namespace
     lobbySocket = io('/lobby');
     
@@ -132,8 +122,7 @@ function initializeLobby(matchId) {
     lobbySocket.on('connect', () => {
         console.log('Connected to lobby server');
         
-        // Authenticate with lobby using stored user data
-        authenticateWithLobby(lobbyUser);
+        authenticateWithLobby();
     });
     
     lobbySocket.on('lobby:authenticated', (data) => {
@@ -213,12 +202,10 @@ function initializeLobby(matchId) {
 }
 
 // Authenticate with lobby namespace
-function authenticateWithLobby(lobbyUser) {
-    if (lobbyUser && lobbySocket) {
-        lobbySocket.emit('lobby:authenticate', {
-            userId: lobbyUser.userId,
-            username: lobbyUser.username
-        });
+function authenticateWithLobby() {
+    if (lobbySocket) {
+        // The server knows who we are from the session cookie
+        lobbySocket.emit('lobby:authenticate');
     }
 }
 

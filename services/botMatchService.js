@@ -1,37 +1,11 @@
 import matchService from './matchService.js';
 import gameManager from './gameRuntime.js';
 import { findBotByToken } from './botStore.js';
-import { UNIT_TYPES } from '../core-logic/definitions.js';
+import { DEFAULT_ROSTERS, sanitizeRoster } from './roster.js';
 import { applyLoggedAction, toReplayEntry } from '../core-logic/replay-actions.js';
 
-const HEROES = new Set(['Trezdin', 'Trarex', 'Taki', 'Ara', 'Nizza', 'Wizzi']);
-const REGULARS = new Set(['Tanker', 'Ranger', 'Assassin']);
 const LEVELS = new Set(['easy', 'medium', 'hard']);
 const HOUSE_AI_ID = 'house_ai';
-
-export const DEFAULT_ROSTERS = {
-    blue: { hero: 'Trezdin', units: ['Ranger', 'Ranger', 'Tanker', 'Tanker', 'Assassin'] },
-    red: { hero: 'Taki', units: ['Ranger', 'Ranger', 'Tanker', 'Tanker', 'Assassin'] }
-};
-
-function capitalize(name) {
-    const raw = String(name || '').trim();
-    if (!raw) return '';
-    return raw.charAt(0).toUpperCase() + raw.slice(1).toLowerCase();
-}
-
-function sanitizeRoster(input, fallback) {
-    const source = input && typeof input === 'object' ? input : fallback;
-    const hero = capitalize(source.hero || fallback.hero);
-    const units = Array.isArray(source.units) ? source.units.map(capitalize) : [...fallback.units];
-    if (!HEROES.has(hero) || !UNIT_TYPES[hero]) {
-        throw new Error('Invalid hero');
-    }
-    if (units.length !== 5 || units.some(unit => !REGULARS.has(unit))) {
-        throw new Error('Each team needs exactly 5 Tanker/Ranger/Assassin units');
-    }
-    return { hero, units };
-}
 
 function teamPayload(teamId, roster) {
     return {
@@ -47,15 +21,13 @@ export function readBotToken(req) {
     return (req.get('x-bot-token') || req.body?.token || '').trim();
 }
 
-export function createBotMatch(token, body = {}) {
-    const bot = findBotByToken(token);
-    if (!bot) throw new Error('Invalid bot token');
-
+export function createBotMatch(bot, body = {}) {
     const level = LEVELS.has(body.level) ? body.level : 'easy';
     const botTeam = body.botTeam === 'red' ? 'red' : 'blue';
     const houseTeam = botTeam === 'blue' ? 'red' : 'blue';
-    const blue = sanitizeRoster(body.blue, DEFAULT_ROSTERS.blue);
-    const red = sanitizeRoster(body.red, DEFAULT_ROSTERS.red);
+    const defaults = { ...DEFAULT_ROSTERS, ...(bot.roster ? { [botTeam]: bot.roster } : {}) };
+    const blue = sanitizeRoster(body.blue, defaults.blue);
+    const red = sanitizeRoster(body.red, defaults.red);
 
     const matchId = matchService.generateMatchId();
     const match = matchService.store.createMatch(matchId, {

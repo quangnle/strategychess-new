@@ -1,8 +1,21 @@
 import express from 'express';
 import matchService from '../services/matchService.js';
 import gameManager from '../services/gameRuntime.js';
+import { requireIdentity } from '../services/sessions.js';
 
 const router = express.Router();
+
+// One unfinished match at a time. The page offers to go back to it.
+function requireNoActiveMatch(req, res, next) {
+    const active = matchService.getUserActiveMatch(req.identity.userId);
+    if (!active) return next();
+    res.status(409).json({
+        success: false,
+        error: 'User already has an active match',
+        code: 'active_match',
+        activeMatch: { id: active.id, status: active.status }
+    });
+}
 
 // Get waiting matches
 router.get('/waiting', (req, res) => {
@@ -22,18 +35,10 @@ router.get('/waiting', (req, res) => {
 });
 
 // Create a new match
-router.post('/create', (req, res) => {
+router.post('/create', requireIdentity, requireNoActiveMatch, (req, res) => {
     try {
-        const { creatorUserId, creatorUsername, matchName } = req.body;
-        
-        if (!creatorUserId || !creatorUsername) {
-            return res.status(400).json({
-                success: false,
-                error: 'Creator user ID and username are required'
-            });
-        }
-        
-        const match = matchService.createMatch(creatorUserId, creatorUsername, matchName);
+        const { userId, username } = req.identity;
+        const match = matchService.createMatch(userId, username, req.body?.matchName);
         
         res.json({
             success: true,
@@ -56,14 +61,15 @@ router.post('/create', (req, res) => {
 });
 
 // Join a match
-router.post('/join', (req, res) => {
+router.post('/join', requireIdentity, requireNoActiveMatch, (req, res) => {
     try {
-        const { matchId, userId, username } = req.body;
+        const { userId, username } = req.identity;
+        const matchId = req.body?.matchId;
         
-        if (!matchId || !userId || !username) {
+        if (!matchId) {
             return res.status(400).json({
                 success: false,
-                error: 'Match ID, user ID, and username are required'
+                error: 'Match ID is required'
             });
         }
         

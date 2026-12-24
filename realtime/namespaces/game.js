@@ -12,34 +12,14 @@ function registerGameNS(gameNamespace) {
         console.log(`Socket ID: ${socket.id}`);
         console.log(`Socket remote address: ${socket.handshake.address}`);
         
-        // Handle user authentication
-        socket.on('game:authenticate', (data) => {
-            const { userId, username } = data;
-            
-            console.log(`🐛 DEBUG AUTHENTICATION - game:authenticate received:`, {
-                socketId: socket.id,
-                userId: userId,
-                username: username,
-                socketAddress: socket.handshake.address,
-                timestamp: new Date().toISOString()
-            });
-            
-            if (!userId || !username) {
-                socket.emit('error', { message: 'User ID and username are required' });
+        // The identity comes from the session cookie (attachSocketIdentity), never from the message
+        socket.on('game:authenticate', () => {
+            const { userId, username } = socket;
+            if (!userId) {
+                socket.emit('error', { message: 'No session. Reload the page.' });
                 return;
             }
-            
-            // Store user data in socket
-            socket.userId = userId;
-            socket.username = username;
-            
-            console.log(`Game user authenticated: ${username} (${userId})`);
-            
-            // Send authentication confirmation
-            socket.emit('game:authenticated', {
-                userId: userId,
-                username: username
-            });
+            socket.emit('game:authenticated', { userId, username });
         });
         
         // Register all game handlers

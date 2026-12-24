@@ -5,6 +5,7 @@ node_modules/
 data/replays/*
 !data/replays/.gitkeep
 data/bots.json
+data/game.db*
 public/uploads/
 .vscode/chrome-debug-profile/
 

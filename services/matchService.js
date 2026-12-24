@@ -161,7 +161,7 @@ class MatchService {
     getUserActiveMatch(userId) {
         const allMatches = this.store.getAllMatches();
         for (const match of allMatches) {
-            if (match.players.has(userId) && match.status !== 'finished') {
+            if (match.players.has(userId) && match.status !== 'finished' && !match.gameOver) {
                 return match;
             }
         }
