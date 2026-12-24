@@ -83,7 +83,7 @@ Bot trong hướng dẫn được chạy thử bằng `node tools/test-bot-guide
 
 ## Cấu hình đăng nhập
 
-Copy `.env.example` thành `.env` rồi điền Client ID/Secret của Google và GitHub. Callback là `<địa chỉ trang>/api/auth/google/callback` và `<địa chỉ trang>/api/auth/github/callback`.
+Cài đăng nhập Google/GitHub và deploy: xem [DEPLOY.md](DEPLOY.md).
 
 Thử đăng nhập trên máy mà chưa có Client ID: xem hướng dẫn đầu file `tools/mock-oauth.js`.
 
