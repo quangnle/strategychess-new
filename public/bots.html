@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Strategy Chess — Bots</title>
+    <link rel="icon" href="/favicon.ico" type="image/x-icon">
+    <link rel="apple-touch-icon" href="/imgs/ui/logo.png">
+    <link rel="stylesheet" href="/brand.css">
+    <meta name="description" content="Strategy Chess — tạo bot và đấu với AI nhà.">
+    <link rel="canonical" href="__OG_URL__">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Strategy Chess">
+    <meta property="og:url" content="__OG_URL__">
+    <meta property="og:title" content="Strategy Chess — Bots">
+    <meta property="og:description" content="Strategy Chess — tạo bot và đấu với AI nhà.">
+    <meta property="og:image" content="__OG_ORIGIN__/imgs/ui/strategy-chess-og-image.png">
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="text-white min-h-screen flex flex-col">
+    <header class="bg-gray-900/55 backdrop-blur-sm border-b border-gray-700 py-4">
+        <div class="container mx-auto px-4 flex flex-col items-center gap-3">
+            <div class="flex items-center gap-3">
+                <a href="index.html" class="bg-gray-700 hover:bg-gray-600 text-white text-xs font-bold py-1.5 px-2 rounded" data-i18n="nav.back">← Home</a>
+                <img src="/imgs/ui/logo.png" alt="Strategy Chess" class="site-logo-sm">
+            </div>
+            <div class="flex gap-2">
+                <button type="button" data-lang-set="vi" class="px-2 py-1 rounded text-xs font-bold bg-gray-700">VI</button>
+                <button type="button" data-lang-set="en" class="px-2 py-1 rounded text-xs font-bold bg-gray-700">EN</button>
+            </div>
+        </div>
+    </header>
+
+    <main class="flex-1 container mx-auto px-4 py-6 max-w-3xl space-y-6">
+        <section class="bg-gray-800/90 rounded-lg p-4 border border-gray-600">
+            <h1 class="text-xl font-bold text-yellow-400 mb-2" data-i18n="bots.title">Bot của bạn</h1>
+            <p class="text-sm text-gray-300 mb-4" data-i18n="bots.intro">Tạo token, chạy bot trên máy bạn, rồi đấu với AI nhà. Server chỉ nhận action.</p>
+
+            <div class="flex flex-col sm:flex-row gap-2 mb-3">
+                <input id="bot-name" type="text" maxlength="40"
+                       class="flex-1 bg-gray-700 border border-gray-600 rounded px-3 py-2"
+                       data-i18n-placeholder="bots.namePlaceholder" placeholder="Tên bot">
+                <button id="create-bot-btn" class="bg-blue-600 hover:bg-blue-700 px-4 py-2 rounded font-medium" data-i18n="bots.create">Tạo bot</button>
+            </div>
+            <p id="bot-status" class="text-sm text-gray-400"></p>
+            <div id="token-box" class="hidden mt-3 bg-gray-900 rounded p-3 border border-yellow-600">
+                <div class="text-xs text-yellow-400 mb-1" data-i18n="bots.tokenOnce">Token chỉ hiện một lần. Hãy copy ngay.</div>
+                <code id="bot-token" class="block break-all text-sm text-green-300"></code>
+            </div>
+        </section>
+
+        <section class="bg-gray-800/90 rounded-lg p-4 border border-gray-600">
+            <h2 class="text-lg font-bold text-yellow-400 mb-3" data-i18n="bots.playHouse">Đấu với AI nhà</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4">
+                <label class="text-sm">
+                    <span class="block text-gray-300 mb-1" data-i18n="bots.level">Mức AI</span>
+                    <select id="house-level" class="w-full bg-gray-700 border border-gray-600 rounded px-3 py-2">
+                        <option value="easy">Easy</option>
+                        <option value="medium">Medium</option>
+                        <option value="hard">Hard</option>
+                    </select>
+                </label>
+                <label class="text-sm">
+                    <span class="block text-gray-300 mb-1" data-i18n="bots.side">Bên của bot</span>
+                    <select id="bot-team" class="w-full bg-gray-700 border border-gray-600 rounded px-3 py-2">
+                        <option value="blue">Blue</option>
+                        <option value="red">Red</option>
+                    </select>
+                </label>
+                <label class="text-sm">
+                    <span class="block text-gray-300 mb-1" data-i18n="bots.token">Token</span>
+                    <input id="token-input" type="password" class="w-full bg-gray-700 border border-gray-600 rounded px-3 py-2">
+                </label>
+            </div>
+            <button id="start-match-btn" class="bg-green-600 hover:bg-green-700 px-4 py-2 rounded font-medium" data-i18n="bots.start">Tạo trận</button>
+            <div id="match-result" class="hidden mt-4 bg-gray-900 rounded p-3 text-sm space-y-2">
+                <div><span data-i18n="bots.matchId">Match ID:</span> <code id="match-id" class="text-green-300"></code></div>
+                <div><a id="watch-link" class="text-yellow-400 underline" href="#" data-i18n="bots.watch">Xem trận</a></div>
+                <div class="text-gray-400" data-i18n="bots.runHint">Chạy bot mẫu:</div>
+                <code id="run-cmd" class="block break-all text-xs text-blue-200"></code>
+            </div>
+        </section>
+    </main>
+
+    <script type="module" src="bots.js"></script>
+</body>
+</html>

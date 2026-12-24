@@ -1,5 +1,6 @@
 import express from 'express';
 import matchService from '../services/matchService.js';
+import gameManager from '../services/gameRuntime.js';
 
 const router = express.Router();
 
@@ -79,6 +80,46 @@ router.post('/join', (req, res) => {
         });
     } catch (error) {
         console.error('Error joining match:', error);
+        res.status(500).json({
+            success: false,
+            error: error.message
+        });
+    }
+});
+
+// Public snapshot for bots, spectators, and tools. Does not include GameLogic methods.
+router.get('/:matchId/public-state', (req, res) => {
+    try {
+        const { matchId } = req.params;
+        const match = matchService.getMatch(matchId);
+        const publicState = gameManager.getPublicState(matchId);
+
+        if (!match && !publicState) {
+            return res.status(404).json({
+                success: false,
+                error: 'Match not found'
+            });
+        }
+
+        if (!publicState) {
+            return res.status(404).json({
+                success: false,
+                error: 'Game state not found'
+            });
+        }
+
+        res.json({
+            success: true,
+            match: match ? {
+                id: match.id,
+                name: match.name,
+                status: match.status,
+                kind: match.kind || 'pvp'
+            } : null,
+            state: publicState
+        });
+    } catch (error) {
+        console.error('Error getting public state:', error);
         res.status(500).json({
             success: false,
             error: error.message

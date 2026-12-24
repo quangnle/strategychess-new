@@ -7,12 +7,13 @@ import { canSuicide, confirmSuicide, explainBarrier } from './battle-ui.js';
 import { UnitAnimator, animationImagePaths, snapshotUnit, isMeleeAttacker } from './unit-anim.js';
 
 class BattleGraphicsMultiplayer {
-    constructor(matchInfo, gameSocket, currentUserId, playerTeam) {
+    constructor(matchInfo, gameSocket, currentUserId, playerTeam, options = {}) {
         
         this.matchInfo = matchInfo;
         this.gameSocket = gameSocket;
         this.currentUserId = currentUserId;
         this.playerTeam = playerTeam; // 'blue' or 'red'
+        this.spectator = !!options.spectator;
         this.gameLogic = null; // Will be updated from server
         
         // Perspective settings - always show player team at bottom
@@ -979,6 +980,7 @@ class BattleGraphicsMultiplayer {
 
     // Event handlers
     handleCanvasClick(mouseX, mouseY) {
+        if (this.spectator) return;
         if (this.animator.isBusy()) return;
 
         // Check if it's our turn

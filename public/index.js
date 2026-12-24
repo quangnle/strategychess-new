@@ -65,6 +65,13 @@ document.addEventListener('DOMContentLoaded', () => {
             window.location.href = 'play-with-ai.html';
         });
     }
+
+     const playBotBtn = document.getElementById('play-bot-btn');
+     if (playBotBtn) {
+        playBotBtn.addEventListener('click', () => {
+            window.location.href = 'bots.html';
+        });
+    }
  }
 
 // Chat functionality

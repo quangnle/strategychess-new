@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Strategy Chess — Watch</title>
+    <link rel="icon" href="/favicon.ico" type="image/x-icon">
+    <link rel="apple-touch-icon" href="/imgs/ui/logo.png">
+    <link rel="stylesheet" href="/brand.css">
+    <meta name="description" content="Strategy Chess — xem trận bot trực tiếp.">
+    <link rel="canonical" href="__OG_URL__">
+    <meta property="og:url" content="__OG_URL__">
+    <meta property="og:title" content="Strategy Chess — Watch">
+    <meta property="og:image" content="__OG_ORIGIN__/imgs/ui/strategy-chess-og-image.png">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.socket.io/4.7.4/socket.io.min.js"></script>
+    <style>
+        #game-canvas-container {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+        }
+    </style>
+</head>
+<body class="text-white flex flex-col overflow-hidden" style="height: 100vh; height: 100dvh;">
+    <header class="bg-gray-800 border-b border-gray-700 py-2 flex-shrink-0">
+        <div class="container mx-auto px-4 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-2">
+                <a href="bots.html" class="bg-gray-700 hover:bg-gray-600 text-white text-xs font-bold py-1.5 px-2 rounded" data-i18n="nav.back">← Home</a>
+                <div>
+                    <div class="text-sm font-bold text-yellow-400" data-i18n="watch.title">Đang xem trận bot</div>
+                    <div id="watch-status" class="text-xs text-gray-300"></div>
+                </div>
+            </div>
+            <div class="flex gap-1">
+                <button type="button" data-lang-set="vi" class="px-2 py-0.5 rounded text-[10px] font-bold bg-gray-700">VI</button>
+                <button type="button" data-lang-set="en" class="px-2 py-0.5 rounded text-[10px] font-bold bg-gray-700">EN</button>
+            </div>
+        </div>
+    </header>
+    <main class="flex-1 min-h-0 p-1 md:p-3">
+        <div class="relative w-full h-full">
+            <div id="game-canvas-container">
+                <div id="loading-overlay" class="absolute inset-0 bg-gray-900 bg-opacity-75 flex items-center justify-center">
+                    <div class="text-yellow-400 font-bold" data-i18n="watch.loading">Đang tải trận...</div>
+                </div>
+            </div>
+        </div>
+    </main>
+    <script type="module" src="watch.js"></script>
+</body>
+</html>

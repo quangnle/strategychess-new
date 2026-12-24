@@ -3,6 +3,7 @@ import GameLogic from '../core-logic/game-logic.js';
 import { applyLoggedAction, isLoggedAction, toReplayEntry } from '../core-logic/replay-actions.js';
 import { saveReplay } from './replayStore.js';
 import { RULES_VERSION } from '../core-logic/definitions.js';
+import { buildPublicState } from '../core-logic/public-state.js';
 
 // Mỗi game instance quản lý 1 trận đấu
 class GameInstance {
@@ -16,6 +17,11 @@ class GameInstance {
         this.endReason = null;
         this.players = [];
         this.serverGameManager = serverGameManagerRef; // 🔧 Store reference to access service
+        this.seq = 0;
+        this.kind = 'pvp';
+        this.controllers = {};
+        this.houseLevel = null;
+        this.botJoined = false;
         
         // Tạo matchInfo từ teamsData
         const capitalizeFirst = (str) => str ? str.charAt(0).toUpperCase() + str.slice(1).toLowerCase() : '';
@@ -155,6 +161,7 @@ class GameInstance {
             if (result) {
                 console.log(`✅ Action ${action} processed successfully`);
                 if (isLoggedAction(replayEntry.action)) this._appendReplay(replayEntry);
+                this.seq += 1;
 
                 // Check if game ended
                 const gameEndResult = this.gameLogic.isGameEnd();
@@ -191,6 +198,11 @@ class GameInstance {
             if (this.serverGameManager && this.serverGameManager.service && this.serverGameManager.service.store) {
                 const players = this.serverGameManager.service.store.getMatchPlayers(this.matchId);
                 
+                const stored = players.find(player => player.userId === playerId);
+                if (stored?.team?.teamId === 'blue' || stored?.team?.teamId === 'red') {
+                    return stored.team.teamId;
+                }
+
                 if (players && players.length === 2) {
                     // Use exact same logic as gameHandlers.determinePlayerTeam()
                     const sortedPlayers = players.sort((a, b) => a.joinedAt - b.joinedAt);
@@ -513,12 +525,17 @@ class GameInstance {
                 this.gameLogic._calculateTeamMovementPoint(this.gameLogic.matchInfo.team2.teamId) : 0
         };
     }
+
+    getPublicState(viewerTeam = null) {
+        return buildPublicState(this, { viewerTeam });
+    }
     
     // Kết thúc game
     endGame(winner) {
         this.status = 'finished';
         this.winner = winner;
         this.endedAt = new Date();
+        this.seq += 1;
         this._finishReplay(this._replayWinner(winner));
         
         console.log(`Game ${this.matchId} ended. Winner: ${winner}`);
@@ -529,6 +546,7 @@ class GameInstance {
         this.status = 'finished';
         this.endReason = endReason;
         this.endedAt = new Date();
+        this.seq += 1;
         
         // Determine winner team based on player ID
         const winnerTeam = this.getPlayerTeam(winnerPlayerId);
@@ -551,7 +569,7 @@ class GameInstance {
             version: 1,
             rulesVersion: RULES_VERSION,
             matchId: String(this.matchId),
-            source: 'pvp',
+            source: this.kind === 'bot' ? 'bot' : 'pvp',
             createdAt: this.createdAt.toISOString(),
             endedAt: null,
             players: [],
@@ -858,7 +876,7 @@ class ServerGameManager {
     }
     
     // Tạo game instance mới
-    createGame(matchId, matchName, teamsData) {
+    createGame(matchId, matchName, teamsData, options = {}) {
         try {
             // Check if game already exists
             if (this.activeGames.has(matchId)) {
@@ -874,6 +892,13 @@ class ServerGameManager {
             
             // Create new game instance
             const gameInstance = new GameInstance(matchId, matchName, teamsData, this);
+            gameInstance.kind = options.kind || 'pvp';
+            gameInstance.controllers = options.controllers || {};
+            gameInstance.houseLevel = options.houseLevel || null;
+            if (gameInstance.replay) {
+                gameInstance.replay.source = gameInstance.kind === 'bot' ? 'bot' : 'pvp';
+                gameInstance._writeReplay();
+            }
             this.activeGames.set(matchId, gameInstance);
             
             console.log(`Created game instance for match ${matchId}. Total games: ${this.activeGames.size}`);
@@ -942,6 +967,11 @@ class ServerGameManager {
     getGameState(matchId) {
         const game = this.getGame(matchId);
         return game ? game.getGameState() : null;
+    }
+
+    getPublicState(matchId, viewerTeam = null) {
+        const game = this.getGame(matchId);
+        return game ? game.getPublicState(viewerTeam) : null;
     }
     
     // Start cleanup interval

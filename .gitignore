@@ -4,6 +4,7 @@ node_modules/
 # Saved match replays (directory kept via data/replays/.gitkeep)
 data/replays/*
 !data/replays/.gitkeep
+data/bots.json
 public/uploads/
 .vscode/chrome-debug-profile/
 

@@ -77,7 +77,7 @@ function sendPublicHtml(fileName, req, res) {
     });
 }
 
-app.get(['/', '/index.html', '/play-with-ai.html', '/lobby.html', '/play.html', '/replay.html'], (req, res) => {
+app.get(['/', '/index.html', '/play-with-ai.html', '/lobby.html', '/play.html', '/replay.html', '/bots.html', '/watch.html'], (req, res) => {
     const file = (req.path === '/' || req.path === '/index.html') ? 'index.html' : req.path.replace(/^\//, '');
     sendPublicHtml(file, req, res);
 });
@@ -147,8 +147,10 @@ app.use((req, res, next) => {
 // API routes
 import matchesRouter from './api/matches.js';
 import replaysRouter from './api/replays.js';
+import botsRouter from './api/bots.js';
 app.use('/api/matches', matchesRouter);
 app.use('/api/replays', replaysRouter);
+app.use('/api/bots', botsRouter);
 
 // Debug API endpoints
 app.get('/api/debug', (req, res) => {

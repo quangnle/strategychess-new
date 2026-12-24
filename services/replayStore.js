@@ -57,7 +57,7 @@ function indexSummary(record) {
         createdAt: record.createdAt || null,
         endedAt: record.endedAt || null,
         winner: record.winner ?? null,
-        source: record.source === 'ai' ? 'ai' : 'pvp',
+        source: record.source === 'ai' ? 'ai' : record.source === 'bot' ? 'bot' : 'pvp',
         updatedAt: record.updatedAt || null,
         heroes: { blue: record.teams?.blue?.hero || null, red: record.teams?.red?.hero || null },
         actionCount: Array.isArray(record.actions) ? record.actions.length : 0

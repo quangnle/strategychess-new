@@ -1,6 +1,8 @@
 import { registerChatNS } from './namespaces/chat.js';
 import { registerLobbyNS } from './namespaces/lobby.js';
 import { registerGameNS } from './namespaces/game.js';
+import { registerBotNS } from './namespaces/bot.js';
+import { setGameNamespaces } from '../services/gameBroadcast.js';
 
 function initSocket(io) {
     console.log('Initializing Socket.IO...');
@@ -19,6 +21,12 @@ function initSocket(io) {
     const gameNamespace = io.of('/game');
     console.log('Registering game namespace...');
     registerGameNS(gameNamespace);
+
+    const botNamespace = io.of('/bot');
+    console.log('Registering bot namespace...');
+    registerBotNS(botNamespace);
+
+    setGameNamespaces({ io, game: gameNamespace, bot: botNamespace });
     
     // Register default namespace for general events
     io.on('connection', (socket) => {

@@ -1,5 +1,5 @@
 import matchService from '../../services/matchService.js';
-import ServerGameManager from '../../services/gameManager.js';
+import gameManager from '../../services/gameRuntime.js';
 
 // How long a player who lost the connection (or reloaded) has to come back before forfeiting
 const RECONNECT_GRACE_MS = Number(process.env.RECONNECT_GRACE_MS) || 60000;
@@ -8,7 +8,7 @@ class GameHandlers {
     constructor() {
         this.pendingForfeits = new Map(); // `${matchId}:${userId}` -> { timer, deadline }
         this.service = matchService;
-        this.gameManager = new ServerGameManager(this.service); // 🔧 Pass service reference
+        this.gameManager = gameManager;
     }
 
     // Handle user joining game
@@ -188,6 +188,11 @@ class GameHandlers {
                 return;
             }
 
+            if (socket.spectatingMatchId) {
+                socket.emit('game:action_error', { error: 'Spectators cannot send actions' });
+                return;
+            }
+
             if (!socket.currentGameId || socket.currentGameId !== matchId) {
                 socket.emit('error', { message: 'You are not in this game' });
                 return;
@@ -242,6 +247,14 @@ class GameHandlers {
                 return;
             }
 
+            const match = this.service.getMatch(matchId);
+            const players = match ? this.service.store.getMatchPlayers(matchId) : [];
+            const inMatch = players.some(player => player.userId === socket.userId);
+            if (!inMatch && socket.spectatingMatchId !== matchId) {
+                socket.emit('error', { message: 'You are not in this match' });
+                return;
+            }
+
             const gameState = this.gameManager.getGameState(matchId);
             if (!gameState) {
                 socket.emit('error', { message: 'Game state not found' });
@@ -275,6 +288,71 @@ class GameHandlers {
         socket.on('game:get_state', (data) => {
             this.handleGetGameState(socket, io, data);
         });
+
+        socket.on('game:spectate', (data) => {
+            this.handleSpectate(socket, io, data);
+        });
+    }
+
+    handleSpectate(socket, io, data) {
+        try {
+            const { matchId } = data || {};
+            if (!matchId) {
+                socket.emit('error', { message: 'Match ID is required' });
+                return;
+            }
+
+            const match = this.service.getMatch(matchId);
+            if (!match) {
+                socket.emit('error', { message: 'Match not found' });
+                return;
+            }
+            if (match.kind !== 'bot') {
+                socket.emit('error', { message: 'Spectating is only available for bot matches' });
+                return;
+            }
+            if (match.status !== 'in_game' && match.status !== 'finished') {
+                socket.emit('error', { message: 'Match is not in game phase' });
+                return;
+            }
+
+            let gameInstance = this.gameManager.getGame(matchId);
+            if (!gameInstance) {
+                socket.emit('error', { message: 'Game state not found' });
+                return;
+            }
+
+            socket.join(`game_${matchId}`);
+            socket.spectatingMatchId = matchId;
+            socket.currentGameId = null;
+
+            const gameState = this.gameManager.getGameState(matchId);
+            const players = this.service.store.getMatchPlayers(matchId);
+            socket.emit('game:spectating', {
+                matchId,
+                matchName: match.name,
+                matchInfo: gameInstance.matchInfo,
+                gameState,
+                publicState: gameInstance.getPublicState(),
+                players: players.map(p => ({
+                    userId: p.userId,
+                    username: p.username,
+                    teamId: p.team?.teamId || this.determinePlayerTeam(p, match)
+                }))
+            });
+
+            if (gameInstance.status === 'finished') {
+                socket.emit('game:ended', {
+                    matchId,
+                    winner: gameInstance.winner,
+                    gameState,
+                    reason: gameInstance.endReason
+                });
+            }
+        } catch (error) {
+            console.error('Error handling spectate:', error);
+            socket.emit('error', { message: error.message });
+        }
     }
 
     // Handle socket disconnection: a reload or a network drop gets a grace period
@@ -378,6 +456,10 @@ class GameHandlers {
         console.log(`  - players.length: ${players.length}`);
         console.log(`  - players:`, players.map(p => ({ userId: p.userId, username: p.username, joinedAt: p.joinedAt })));
         
+        if (player?.team?.teamId === 'blue' || player?.team?.teamId === 'red') {
+            return player.team.teamId;
+        }
+
         // If there are exactly 2 players, assign teams based on order
         if (players.length === 2) {
             const sortedPlayers = players.sort((a, b) => a.joinedAt - b.joinedAt);

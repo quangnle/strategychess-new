@@ -35,7 +35,7 @@ function escapeHtml(text) {
 function myTeam(replay) {
     if (!mine.has(replay.matchId)) return null;
     const players = replay.players || [];
-    const me = replay.source === 'ai'
+    const me = replay.source === 'ai' || replay.source === 'bot'
         ? players.find(player => player.username === 'You')
         : players.find(player => player.userId === myUserId);
     return me?.team || null;
@@ -70,7 +70,7 @@ function winnerColor(replay) {
 }
 
 function sourceText(source) {
-    return source === 'ai' ? t('replay.ai') : t('replay.pvp');
+    return source === 'ai' ? t('replay.ai') : source === 'bot' ? t('replay.bot') : t('replay.pvp');
 }
 
 function formatWhen(iso) {
