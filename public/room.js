@@ -59,7 +59,7 @@ function render() {
         message = t('room.login');
     } else if (bots?.length === 0) {
         message = t('room.needBot');
-        link = ['/bots.html', t('bots.create')];
+        link = ['/bots-versus.html', t('bots.create')];
     } else if (canSeat) {
         message = roomId ? t('room.joinHint', { name: room.host.user.name }) : t('room.createHint');
     }

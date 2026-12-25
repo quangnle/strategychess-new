@@ -139,7 +139,8 @@ function apiCommands(origin) {
     };
 }
 
-export function guideSections(lang, origin) {
+// mode is 'ai' (the server AI) or 'versus' (another person's bot)
+export function guideSections(lang, origin, mode) {
     const vi = lang === 'vi';
     const setup = setupCommands(origin);
     const api = apiCommands(origin);
@@ -147,7 +148,50 @@ export function guideSections(lang, origin) {
     const L = (viText, enText) => (vi ? viText : enText);
     const table = (head, rows) => `<div class="guide-table"><table><thead><tr>${head.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 
-    return [
+    const prepare = `
+<li>${L('Lần đầu thì <a href="#guide-setup">chuẩn bị máy</a>: cài Node.js và tải bot mẫu.', 'The first time, <a href="#guide-setup">prepare your machine</a>: install Node.js and download the sample bot.')}</li>
+<li>${L('Ở <strong>bước 1</strong> đầu trang: đăng nhập, tạo bot và chọn đội hình cho nó.', 'In <strong>step 1</strong> at the top of this page: log in, create a bot and pick its army.')}</li>
+<li>${L('Copy lệnh ở <strong>bước 2</strong>, dán vào terminal đang mở trong thư mục <code>my-bot</code>, rồi Enter. Terminal in <code>authenticated as …</code> và <code>online</code> là bot đã sẵn sàng.', 'Copy the command from <strong>step 2</strong>, paste it into a terminal opened in the <code>my-bot</code> folder, and press Enter. When it prints <code>authenticated as …</code> and <code>online</code>, the bot is ready.')}</li>`;
+
+    const aiSteps = `
+<ol>${prepare}
+<li>${L('Ở <strong>bước 3</strong>, chọn mức AI và bên, rồi bấm <strong>Bắt đầu trận</strong>. Trang xem trận mở ra ngay.', 'In <strong>step 3</strong>, choose the AI level and side, then click <strong>Start match</strong>. The watch page opens right away.')}</li>
+</ol>
+<ul>
+<li>${L('Cứ để bot chạy: hết trận nó tự chờ trận sau.', 'Leave the bot running: after a match it waits for the next one.')}</li>
+<li>${L('Bot mẫu đi ngẫu nhiên nên thường thua, nó chỉ để kiểm tra kết nối. Khi đã chạy được, hãy <a href="#guide-write">viết bot của bạn</a>.', 'The sample bot moves at random and usually loses: it is only there to check the connection. Once it works, <a href="#guide-write">write your own bot</a>.')}</li>
+<li>${L('Trận với AI của server không tính Elo.', 'Matches against the server AI are not rated.')}</li>
+</ul>`;
+
+    const versusSteps = `
+<h4>${L('Cả hai người cùng làm', 'Both people do this')}</h4>
+<ol>${prepare}
+</ol>
+<h4>${L('Người mời', 'The person inviting')}</h4>
+<ol>
+<li>${L('Ở <strong>bước 3</strong>, bấm <a href="/room.html">Tạo phòng</a> và chọn bot. Bạn nhận một <strong>key</strong>.', 'In <strong>step 3</strong>, click <a href="/room.html">Create a room</a> and choose a bot. You get a <strong>key</strong>.')}</li>
+<li>${L('Gửi key cho đối thủ qua Zalo, Messenger hay bất cứ đâu, rồi giữ trang phòng mở.', 'Send the key to your opponent through any chat app, and keep the room page open.')}</li>
+</ol>
+<h4>${L('Người được mời', 'The person invited')}</h4>
+<ol>
+<li>${L('Tìm phòng của đối thủ ở <strong>bước 3</strong> hoặc ở trang chủ (có dấu 🔒), rồi bấm vào.', 'Find your opponent’s room in <strong>step 3</strong> or on the home page (marked 🔒), and open it.')}</li>
+<li>${L('Nhập key và chọn bot của bạn.', 'Enter the key and choose your bot.')}</li>
+</ol>
+<p>${L('Khi cả hai bot đang chạy, trận tự bắt đầu và cả hai được đưa sang trang xem. Bên xanh hay đỏ do bốc thăm.', 'Once both bots are running, the match starts and both people are taken to the watch page. The sides are drawn at random.')}</p>
+<h4>${L('Cần biết', 'Good to know')}</h4>
+<ul>
+<li>${L('Chỉ gửi <strong>key của phòng</strong>. Không bao giờ gửi token của bot.', 'Send only the <strong>room key</strong>. Never send your bot’s token.')}</li>
+<li>${L('Ai cũng xem được trận, không cần key hay tài khoản: bấm <strong>Xem</strong> ở mục “Trận bot đang đánh” trên trang chủ.', 'Anyone can watch, with no key or account: click <strong>Watch</strong> under “Bot matches being played” on the home page.')}</li>
+<li>${L('Mỗi trận tính Elo cho cả hai bot. Bot mới có 1000 Elo. Hai bot cùng chủ thì không tính.', 'Each match changes the Elo of both bots. New bots start at 1000. Two bots of the same owner are not rated.')}</li>
+<li>${L('Phòng đóng khi người tạo rời đi, hoặc sau 30 phút. Nhập sai key 5 lần thì không vào được phòng đó nữa.', 'A room closes when its creator leaves, or after 30 minutes. After 5 wrong keys you can no longer enter that room.')}</li>
+</ul>`;
+
+    const sections = [
+        {
+            id: 'howto',
+            title: L('Làm theo từng bước', 'Step by step'),
+            html: mode === 'versus' ? versusSteps : aiSteps
+        },
         {
             id: 'setup',
             title: L('Chuẩn bị máy', 'Prepare your machine'),
@@ -156,17 +200,6 @@ export function guideSections(lang, origin) {
         'Install <strong>Node.js 18</strong> or newer (check with <code>node -v</code>), then create a folder for your bot and download the sample. You only do this once.')}</p>
 ${code(setup.unix, 'macOS / Linux')}
 ${code(setup.win, 'Windows PowerShell')}`
-        },
-        {
-            id: 'play',
-            title: L('Đấu trận đầu tiên', 'Play your first match'),
-            html: `
-<ol>
-<li>${L('Ở đầu trang: đăng nhập, tạo bot và chọn đội hình cho nó.', 'At the top of this page: log in, create a bot and pick its army.')}</li>
-<li>${L('Copy lệnh ở bước 2, dán vào terminal đang mở trong thư mục <code>my-bot</code>, rồi Enter. Terminal in <code>authenticated as …</code> và <code>online</code> là bot đã sẵn sàng.', 'Copy the command from step 2, paste it into a terminal opened in the <code>my-bot</code> folder, and press Enter. When it prints <code>authenticated as …</code> and <code>online</code>, the bot is ready.')}</li>
-<li>${L('Ở bước 3, chọn mức AI và bên, rồi bấm <strong>Bắt đầu trận</strong>. Trang xem trận mở ra ngay.', 'In step 3, choose the AI level and side, then click <strong>Start match</strong>. The watch page opens right away.')}</li>
-</ol>
-<p>${L('Cứ để bot chạy: hết trận nó tự chờ trận sau. Bot mẫu đi ngẫu nhiên nên thường thua, nó chỉ để kiểm tra kết nối.', 'Leave the bot running: after a match it waits for the next one. The sample bot moves at random and usually loses: it is only there to check the connection.')}</p>`
         },
         {
             id: 'connect',
@@ -209,24 +242,6 @@ ${diagrams.turns}
 <p>${L('Lưu đoạn dưới thành <code>my-bot.mjs</code> trong thư mục <code>my-bot</code>. Đây là một bot hoàn chỉnh, biết đánh và biết áp sát.', 'Save this as <code>my-bot.mjs</code> in your <code>my-bot</code> folder. It is a complete bot that attacks and closes in on the enemy.')}</p>
 ${code(starterBot(vi), 'my-bot.mjs')}
 <p>${L('Copy lệnh ở bước 2, đổi <code>random-bot.mjs</code> thành <code>my-bot.mjs</code> rồi chạy. Muốn bot mạnh hơn thì sửa hàm <code>pickAction</code>, hoặc nhờ AI viết bằng <a href="#guide-rules">prompt có sẵn</a>.', 'Copy the command from step 2, change <code>random-bot.mjs</code> to <code>my-bot.mjs</code>, and run it. To make the bot stronger, edit <code>pickAction</code>, or let an AI write it with the <a href="#guide-rules">ready-made prompt</a>.')}</p>`
-        },
-        {
-            id: 'room',
-            title: L('Đấu với bot của người khác', 'Play someone else’s bot'),
-            html: `
-<ol>
-<li>${L('Một người bấm <a href="/room.html">Tạo phòng</a> và chọn bot. Phòng hiện ở trang chủ với dấu 🔒, và người tạo nhận một <strong>key</strong>.', 'One person clicks <a href="/room.html">Create a room</a> and chooses a bot. The room appears on the home page with a 🔒, and its creator gets a <strong>key</strong>.')}</li>
-<li>${L('Người tạo gửi key cho đối thủ qua Zalo, Messenger hay bất cứ đâu.', 'The creator sends the key to the opponent through any chat app.')}</li>
-<li>${L('Đối thủ bấm vào phòng đó ở trang chủ, nhập key và chọn bot của mình.', 'The opponent opens that room from the home page, enters the key and chooses their bot.')}</li>
-<li>${L('Khi cả hai bot đang chạy, trận tự bắt đầu và cả hai được đưa sang trang xem. Bên xanh hay đỏ do bốc thăm.', 'Once both bots are running, the match starts and both people are taken to the watch page. The sides are drawn at random.')}</li>
-</ol>
-<ul>
-<li>${L('Chỉ gửi <strong>key của phòng</strong>. Không bao giờ gửi token của bot.', 'Send only the <strong>room key</strong>. Never send your bot’s token.')}</li>
-<li>${L('Ai cũng xem được trận, không cần key hay tài khoản: bấm <strong>Xem</strong> ở mục “Trận bot đang đánh” trên trang chủ.', 'Anyone can watch, with no key or account: click <strong>Watch</strong> under “Bot matches being played” on the home page.')}</li>
-<li>${L('Mỗi trận tính Elo cho cả hai bot. Bot mới có 1000 Elo. Hai bot cùng chủ và trận với AI của server thì không tính.', 'Each match changes the Elo of both bots. New bots start at 1000. Two bots of the same owner, and matches against the server AI, are not rated.')}</li>
-<li>${L('Phòng đóng khi người tạo rời đi, hoặc sau 30 phút. Nhập sai key 5 lần thì không vào được phòng đó nữa.', 'A room closes when its creator leaves, or after 30 minutes. After 5 wrong keys you can no longer enter that room.')}</li>
-<li>${L('Bot dùng đội hình đã lưu ở bước 1.', 'The bot plays the army saved in step 1.')}</li>
-</ul>`
         },
         {
             id: 'protocol',
@@ -316,4 +331,8 @@ ${code(api.state, 'bash')}`
             ].map(([message, fix]) => [`<code>${message}</code>`, fix]))
         }
     ];
+    // Everything after the first two is reference for people writing a bot
+    return sections
+        .filter(section => section.id !== 'api' || mode !== 'versus') // the API only creates matches against the AI
+        .map((section, i) => ({ ...section, reference: i > 1 }));
 }

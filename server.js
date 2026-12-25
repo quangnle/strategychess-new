@@ -27,8 +27,9 @@ const io = new Server(server, {
 const PORT = process.env.PORT || 3999;
 const isDebug = process.argv.includes('--inspect') || process.argv.includes('--inspect-brk');
 
-function sendPublicHtml(fileName, req, res) {
-    const filePath = path.join(__dirname, 'public', fileName);
+// source: the file to send, when several pages share one
+function sendPublicHtml(fileName, req, res, source = fileName) {
+    const filePath = path.join(__dirname, 'public', source);
     fs.readFile(filePath, 'utf8', (err, html) => {
         if (err) {
             res.status(404).send('Not found');
@@ -47,10 +48,10 @@ function sendPublicHtml(fileName, req, res) {
 app.use('/api', attachIdentity);
 
 // Every page visit gets an identity, so sockets and API calls never have to trust the browser
-app.get(['/', '/index.html', '/play-with-ai.html', '/lobby.html', '/play.html', '/replay.html', '/bots.html', '/room.html', '/watch.html', '/profile.html', '/leaderboard.html'], attachIdentity, (req, res) => {
+app.get(['/', '/index.html', '/play-with-ai.html', '/lobby.html', '/play.html', '/replay.html', '/bots.html', '/bots-ai.html', '/bots-versus.html', '/room.html', '/watch.html', '/profile.html', '/leaderboard.html'], attachIdentity, (req, res) => {
     const file = (req.path === '/' || req.path === '/index.html') ? 'index.html' : req.path.replace(/^\//, '');
     ensureIdentity(req, res);
-    sendPublicHtml(file, req, res);
+    sendPublicHtml(file, req, res, /^bots-(ai|versus)\.html$/.test(file) ? 'bot-mode.html' : file);
 });
 
 // Enhanced CORS configuration

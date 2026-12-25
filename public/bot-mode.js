@@ -8,6 +8,7 @@ import {
     replaceToken, runCommand, savedTokens, saveToken, setStatus
 } from './bot-common.js';
 
+const MODE = document.documentElement.dataset.mode; // 'ai' or 'versus'
 const OLD_TOKEN_KEY = 'sc_bot_token'; // from before accounts existed
 const POLL_MS = 3000;
 const HEROES = ['Trezdin', 'Trarex', 'Taki', 'Ara', 'Nizza', 'Wizzi'];
@@ -21,6 +22,7 @@ const ERRORS = {
 let bots = null; // null until the list has loaded
 let maxBots = 3;
 let selectedId = localStorage.getItem(SELECTED_KEY);
+let rooms = null; // null until the list has loaded
 let form = null; // { botId (null for a new bot), hero, units: { Ranger: 2, ... } }
 
 const selectedBot = () => bots?.find(bot => bot.id === selectedId) || null;
@@ -161,6 +163,36 @@ async function claimBot() {
     setStatus('bot-status', t('bots.claimed', { name: data.bot.name }));
 }
 
+// Rooms waiting for an opponent, and the person's own room
+function renderRooms() {
+    if (!rooms) return;
+    if (!rooms.length) {
+        $('room-list').textContent = t('mode.noRooms');
+        return;
+    }
+    $('room-list').replaceChildren(...rooms.map(room => {
+        const link = document.createElement('a');
+        link.href = `/room.html?id=${encodeURIComponent(room.id)}`;
+        link.innerHTML = '<span><b></b><small></small></span><em></em>';
+        link.querySelector('b').textContent = `🔒 ${room.host.bot?.name || '?'}`;
+        link.querySelector('small').textContent = t(room.isMember ? 'home.yourRoom' : 'home.createdBy', { name: room.host.user.name });
+        link.querySelector('em').textContent = t(room.isMember ? 'home.backToRoom' : 'room.join');
+        return link;
+    }));
+}
+
+async function pollRooms() {
+    if (!document.hidden) {
+        const { ok, data } = await api('GET', '/api/rooms').catch(() => ({}));
+        // Redraw only on a change, so a focused link keeps its focus
+        if (ok && JSON.stringify(data.rooms) !== JSON.stringify(rooms)) {
+            rooms = data.rooms;
+            renderRooms();
+        }
+    }
+    setTimeout(pollRooms, POLL_MS);
+}
+
 // Whether the bots are running, without touching a form being filled in
 async function pollBots() {
     if (!document.hidden && bots) {
@@ -191,10 +223,11 @@ async function startMatch() {
 function renderGuide() {
     // Changing the language rebuilds the guide; keep the same panels open
     const open = new Set([...document.querySelectorAll('.guide-section[open]')].map(el => el.id));
-    if (!$('bots-guide-body').children.length) open.add('guide-setup');
-    $('bots-guide-body').innerHTML = guideSections(getLang(), window.location.origin)
-        .map(s => `<details class="guide-section" id="guide-${s.id}"${open.has(`guide-${s.id}`) ? ' open' : ''}><summary><h3>${s.title}</h3></summary><div class="guide-content">${s.html}</div></details>`)
-        .join('');
+    if (!$('bots-guide-body').children.length) open.add('guide-howto');
+    const panel = s => `<details class="guide-section" id="guide-${s.id}"${open.has(`guide-${s.id}`) ? ' open' : ''}><summary><h3>${s.title}</h3></summary><div class="guide-content">${s.html}</div></details>`;
+    const sections = guideSections(getLang(), window.location.origin, MODE);
+    const html = reference => sections.filter(s => !!s.reference === reference).map(panel).join('');
+    $('bots-guide-body').innerHTML = `${html(false)}<h3 class="guide-group">${t('mode.reference')}</h3>${html(true)}`;
     applyI18n($('bots-guide-body'));
 }
 
@@ -232,12 +265,14 @@ onAccount(({ user }) => {
 });
 initAccount();
 pollBots();
+if (MODE === 'versus') pollRooms();
 
 window.addEventListener('sc:lang', () => {
     renderGuide();
     setStatus('bot-status');
     setStatus('match-status');
     setStatus('run-status');
+    renderRooms();
     render();
 });
 

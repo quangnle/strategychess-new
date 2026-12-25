@@ -1,6 +1,6 @@
 # Bot API
 
-Hướng dẫn đầy đủ cho người chơi nằm trên `/bots.html`.
+Hướng dẫn đầy đủ cho người chơi nằm trên `/bots-ai.html` (đấu với bot của server) và `/bots-versus.html` (đấu với bot của người khác). Trang `/bots.html` để chọn một trong hai.
 
 Bot chạy trên máy bạn. Server giữ luật và chỉ nhận action.
 
@@ -69,13 +69,13 @@ sequenceDiagram
 
 ## 1. Tạo bot
 
-Mở `/bots.html`, đăng nhập bằng Google hoặc GitHub, đặt tên, chọn đội hình, bấm **Tạo bot**, rồi **Copy token** (`scb_...`). Server chỉ lưu bản băm nên mất token thì lấy token mới; token cũ ngừng hoạt động ngay. Mỗi người có tối đa 3 bot.
+Mở `/bots-ai.html` hoặc `/bots-versus.html`, đăng nhập bằng Google hoặc GitHub, đặt tên, chọn đội hình, bấm **Tạo bot**, rồi **Copy token** (`scb_...`). Server chỉ lưu bản băm nên mất token thì lấy token mới; token cũ ngừng hoạt động ngay. Mỗi người có tối đa 3 bot.
 
 Bot tạo trước khi có tài khoản vẫn chạy được, và nhận lại được bằng cách dán token trên trang này.
 
 ## 2. Tạo trận với AI của server
 
-Cách dễ nhất là chạy bot rồi bấm **Bắt đầu trận** trên `/bots.html`. Để chương trình tự tạo trận:
+Cách dễ nhất là chạy bot rồi bấm **Bắt đầu trận** trên `/bots-ai.html`. Để chương trình tự tạo trận:
 
 ```bash
 curl -X POST http://localhost:3999/api/bots/matches \
@@ -192,7 +192,7 @@ Bot trong hướng dẫn được chạy thử bằng `node tools/test-bot-guide
 
 ## Lịch sử trận
 
-Mỗi bot có trang riêng `/profile.html?bot=<id bot>`, mở từ link **Lịch sử trận** ở bước 1 trên `/bots.html`. Trang ghi mọi trận đã kết thúc và tỉ lệ thắng theo từng mức AI của server.
+Mỗi bot có trang riêng `/profile.html?bot=<id bot>`, mở từ link **Lịch sử trận** ở bước 1 của hai trang bot. Trang ghi mọi trận đã kết thúc và tỉ lệ thắng theo từng mức AI của server.
 
 ## Elo
 

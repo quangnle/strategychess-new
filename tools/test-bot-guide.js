@@ -77,12 +77,22 @@ try {
     fs.writeFileSync(path.join(dir, 'random-bot.mjs'), await (await fetch(`${origin}/random-bot.mjs`)).text());
     fs.writeFileSync(path.join(dir, 'my-bot.mjs'), starterBot(true));
 
-    const ids = lang => guideSections(lang, origin).map(section => section.id).join();
-    check('both languages have the same sections', ids('vi') === ids('en'));
+    for (const mode of ['ai', 'versus']) {
+        const sections = lang => guideSections(lang, origin, mode);
+        const ids = lang => sections(lang).map(section => section.id).join();
+        check(`${mode}: both languages have the same sections`, ids('vi') === ids('en'));
+        const missing = ['vi', 'en'].flatMap(lang => sections(lang).flatMap(section => [...section.html.matchAll(/href="#guide-(\w+)"/g)].map(m => m[1])))
+            .filter(id => !ids('vi').split(',').includes(id));
+        check(`${mode}: links inside the guide lead somewhere`, !missing.length, missing.join());
+        const page = await fetch(`${origin}/bots-${mode}.html`).then(res => res.text());
+        check(`${mode}: the page is served`, page.includes('bot-mode.js') && page.includes(`${origin}/bots-${mode}.html`));
+    }
+    const howto = mode => guideSections('vi', origin, mode).find(section => section.id === 'howto').html;
+    check('each mode has its own steps', howto('ai').includes('mức AI') && howto('versus').includes('Người được mời'));
     // The first character of each line tells headings, lists and tables apart
     const shape = lang => rulesText(lang).split('\n').map(line => line.match(/^(#+|-|\d\.|\||\*\*)?/)[0]).join();
     check('both languages have the same rules layout', shape('vi') === shape('en'));
-    const rulesHtml = guideSections('vi', origin).find(section => section.id === 'rules').html;
+    const rulesHtml = guideSections('vi', origin, 'ai').find(section => section.id === 'rules').html;
     check('the prompt holds the rules and the sample bot', rulesHtml.includes('# Code mẫu') && rulesHtml.includes('## 8. Kỹ năng'));
     const served = await fetch(`${origin}/bot-rules.js`).then(res => res.ok && fetch(`${origin}/core-logic/definitions.js`)).then(res => res.ok);
     check('the browser can load the rules', served);
