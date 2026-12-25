@@ -61,7 +61,7 @@ export function getRecord(playerId) {
         FROM match_players me JOIN matches m ON m.seq = me.match_seq
         WHERE me.player_id = ?
         GROUP BY m.kind, m.level
-        ORDER BY m.kind DESC, CASE m.level WHEN 'easy' THEN 1 WHEN 'medium' THEN 2 WHEN 'hard' THEN 3 ELSE 0 END
+        ORDER BY m.kind DESC, CASE m.level WHEN 'easy' THEN 1 WHEN 'medium' THEN 2 WHEN 'hard' THEN 3 WHEN 'expert' THEN 4 ELSE 0 END
     `).all(playerId);
 }
 

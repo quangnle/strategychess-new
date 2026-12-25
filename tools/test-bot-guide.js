@@ -13,6 +13,7 @@ import { createBot } from '../services/botStore.js';
 import { loginWithIdentity } from '../services/users.js';
 import { starterBot, guideSections } from '../public/bots-guide.js';
 import { rulesText } from '../public/bot-rules.js';
+import { openAiPage } from './ai-page.js';
 import { freePort } from './free-port.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -37,7 +38,8 @@ async function post(url, body, token) {
 
 async function play(file, botTeam, owner) {
     const { bot: { id }, token } = createBot(owner, `${file} ${botTeam}`);
-    const { matchId } = await post('/api/bots/matches', { level: 'easy', botTeam }, token);
+    const { matchId, watchUrl } = await post('/api/bots/matches', { level: 'easy', botTeam }, token);
+    const page = openAiPage(origin, watchUrl);
     const bot = spawn('node', [file], {
         cwd: dir,
         env: { ...process.env, SERVER_URL: origin, BOT_TOKEN: token, MATCH_ID: matchId },
@@ -47,6 +49,7 @@ async function play(file, botTeam, owner) {
     bot.stdout.on('data', chunk => { output += chunk; });
     bot.stderr.on('data', chunk => { output += chunk; });
     const exitCode = await new Promise(resolve => bot.on('close', resolve));
+    page.socket.close();
     const { state } = await (await fetch(`${origin}/api/matches/${matchId}/public-state`)).json();
     check(`${file} (${botTeam}) finishes with no errors`,
         exitCode === 0 && !/error/i.test(output) && state.status === 'finished' && ['blue', 'red', 'draw'].includes(state.winner),

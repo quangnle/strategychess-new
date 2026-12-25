@@ -59,7 +59,10 @@ export function publicBot(bot) {
 
 export function findBotByToken(token) {
     if (!token || typeof token !== 'string') return null;
-    return fromRow(getDb().prepare('SELECT * FROM bots WHERE token_hash = ?').get(hashToken(token.trim())));
+    return fromRow(getDb().prepare(`
+        SELECT bots.* FROM bots LEFT JOIN users ON users.id = bots.owner_id
+        WHERE token_hash = ? AND users.banned_at IS NULL
+    `).get(hashToken(token.trim())));
 }
 
 export function findBot(botId) {
@@ -128,5 +131,9 @@ export function rotateToken(ownerId, botId) {
 
 export function deleteBot(ownerId, botId) {
     requireOwned(ownerId, botId);
+    removeBot(botId);
+}
+
+export function removeBot(botId) {
     getDb().prepare('DELETE FROM bots WHERE id = ?').run(botId);
 }

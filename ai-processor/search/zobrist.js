@@ -41,9 +41,16 @@ export const Z_SPEED = table(rng, MAX_UNITS * MAX_SPEED);
 export const Z_ENDED = table(rng, MAX_UNITS);
 export const Z_ROUND = table(rng, MAX_ROUND);
 export const Z_SIDE = table(rng, 4);
+// Giữ hai bảng này ở cuối: thêm vào giữa sẽ đổi mọi khoá phía sau
+const MAX_DURATION = 4;
+const Z_LOCK = table(rng, MAX_UNITS * MAX_DURATION);
+const Z_DASH = table(rng, MAX_UNITS * MAX_DURATION);
 
 // Trả về [lo, hi] qua mảng out để không cấp phát trong vòng lặp search.
-export function hashState(state, out) {
+//
+// exact: tính cả số round còn lại của Lock và Dash. Thiếu nó thì Lock còn 1 round và
+// còn 2 round bị coi là cùng một thế cờ. Chỉ mức Rất khó bật, để ba mức cũ chơi y như trước.
+export function hashState(state, out, exact = false) {
     let lo = 0, hi = 0;
 
     for (let i = 0; i < state.n; i++) {
@@ -60,6 +67,12 @@ export function hashState(state, out) {
         // berserk thay đổi vĩnh viễn tốc độ nên tốc độ phải nằm trong khoá băm
         const s = i * MAX_SPEED + Math.max(0, Math.min(MAX_SPEED - 1, state.speedX2[i]));
         lo ^= Z_SPEED.lo[s]; hi ^= Z_SPEED.hi[s];
+
+        if (exact) {
+            const l = i * MAX_DURATION + Math.min(MAX_DURATION - 1, state.lockDur[i]);
+            const d = i * MAX_DURATION + Math.min(MAX_DURATION - 1, state.dashDur[i]);
+            lo ^= Z_LOCK.lo[l] ^ Z_DASH.lo[d]; hi ^= Z_LOCK.hi[l] ^ Z_DASH.hi[d];
+        }
 
         if (state.endedMask & (1 << i)) { lo ^= Z_ENDED.lo[i]; hi ^= Z_ENDED.hi[i]; }
     }

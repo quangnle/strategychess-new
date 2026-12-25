@@ -1,12 +1,13 @@
+import crypto from 'crypto';
 import matchService from './matchService.js';
 import gameManager from './gameRuntime.js';
 import { findBotByToken } from './botStore.js';
-import { DEFAULT_ROSTERS, sanitizeRoster } from './roster.js';
+import { DEFAULT_ROSTERS, randomRoster, sanitizeRoster } from './roster.js';
 import { applyLoggedAction, toReplayEntry } from '../core-logic/replay-actions.js';
 import { checkBotAction } from './botActionCheck.js';
-import { isBotSeatConnected, viewerCount } from './gameBroadcast.js';
+import { broadcastGameEvent, emitBotRoom, isBotSeatConnected, viewerCount } from './gameBroadcast.js';
+import { AI_VERSION, LEVELS } from '../ai-processor/search/levels.js';
 
-const LEVELS = new Set(['easy', 'medium', 'hard']);
 const HOUSE_AI_ID = 'house_ai';
 // Turns in a row a connected bot may let run out before it loses. With 15 seconds
 // each this is as long as the time a disconnected bot gets to come back.
@@ -53,26 +54,51 @@ function seatMatch(sides, houseLevel = null) {
 }
 
 export function createBotMatch(bot, body = {}) {
-    const level = LEVELS.has(body.level) ? body.level : 'easy';
+    const level = Object.hasOwn(LEVELS, body.level) ? body.level : 'easy';
     const botTeam = body.botTeam === 'red' ? 'red' : 'blue';
-    const houseTeam = botTeam === 'blue' ? 'red' : 'blue';
-    const defaults = { ...DEFAULT_ROSTERS, ...(bot.roster ? { [botTeam]: bot.roster } : {}) };
+    const aiTeam = botTeam === 'blue' ? 'red' : 'blue';
+    const defaults = { [botTeam]: bot.roster || DEFAULT_ROSTERS[botTeam], [aiTeam]: randomRoster() };
     const rosters = {
         blue: sanitizeRoster(body.blue, defaults.blue),
         red: sanitizeRoster(body.red, defaults.red)
     };
     const own = { id: bot.id, name: bot.name, type: 'user_bot', roster: rosters[botTeam] };
-    const house = { id: HOUSE_AI_ID, name: 'House AI', type: 'house_ai', roster: rosters[houseTeam] };
+    const house = { id: HOUSE_AI_ID, name: 'House AI', type: 'house_ai', roster: rosters[aiTeam] };
     const { matchId, game } = seatMatch(botTeam === 'blue' ? { blue: own, red: house } : { blue: house, red: own }, level);
+    // Whoever holds the key runs the AI, see aiSeat.js
+    game.aiKey = crypto.randomBytes(16).toString('hex');
+    game.replay.ai = { version: AI_VERSION, level, team: aiTeam };
 
     return {
         matchId,
         botId: bot.id,
         botTeam,
-        houseTeam,
+        houseTeam: aiTeam,
         level,
         publicState: game.getPublicState(botTeam)
     };
+}
+
+// Only for the person who started the match: the key lets their page run the AI
+export function watchUrl(matchId) {
+    const key = gameManager.getGame(matchId)?.aiKey;
+    return `/watch.html?matchId=${encodeURIComponent(matchId)}${key ? `#ai=${key}` : ''}`;
+}
+
+// The team the House AI plays, or null
+export function houseTeam(game) {
+    return Object.keys(game.controllers).find(team => game.controllers[team].type === 'house_ai') || null;
+}
+
+// Ends a match with no result. The moves so far stay in its replay.
+export function cancelMatch(matchId, reason) {
+    const game = gameManager.getGame(matchId);
+    if (game?.status !== 'active') return;
+    game.abandon(reason);
+    matchService.store.updateMatch(matchId, { status: 'finished', gameOver: true });
+    gameManager.removeGame(matchId);
+    emitBotRoom(matchId, 'bot:cancelled', { matchId, reason });
+    broadcastGameEvent(matchId, 'game:cancelled', { matchId, reason });
 }
 
 export function createVersusMatch(blue, red) {
@@ -161,12 +187,6 @@ export function applyBotAction({ token, matchId, seq, action, unitId, targetId, 
         publicState: game.getPublicState(botTeam),
         botTeam
     };
-}
-
-export function applyHouseAction(matchId, action, actionData) {
-    const game = gameManager.getGame(matchId);
-    if (!game) return { success: false, error: 'Game not found' };
-    return gameManager.processAction(matchId, HOUSE_AI_ID, action, actionData);
 }
 
 // The other side wins. The result has the shape publishMatchUpdate expects.

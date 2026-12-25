@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="robots" content="noindex">
+    <title>Strategy Chess — Admin</title>
+    <link rel="icon" href="/favicon.ico" type="image/x-icon">
+    <link rel="stylesheet" href="/brand.css">
+    <link rel="stylesheet" href="/profile.css">
+    <link rel="stylesheet" href="/admin.css">
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="text-white min-h-screen">
+    <header class="bg-gray-900/90 border-b border-gray-700">
+        <div class="max-w-6xl mx-auto px-4 py-2 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-3 min-w-0">
+                <a href="/" class="bg-gray-700 hover:bg-gray-600 text-white text-xs font-bold py-1.5 px-2 rounded whitespace-nowrap" data-i18n="nav.back">← Trang chủ</a>
+                <img src="/imgs/ui/logo.png" alt="Strategy Chess" class="site-logo-sm">
+            </div>
+            <div class="flex flex-wrap gap-2">
+                <button type="button" data-lang-set="vi" class="px-2 py-1 rounded text-xs font-bold bg-gray-700">VI</button>
+                <button type="button" data-lang-set="en" class="px-2 py-1 rounded text-xs font-bold bg-gray-700">EN</button>
+                <button type="button" id="admin-logout" class="bg-gray-700 hover:bg-gray-600 font-bold px-3 py-1 rounded text-sm" data-i18n="admin.logout" hidden>Đăng xuất</button>
+            </div>
+        </div>
+    </header>
+
+    <main class="profile admin">
+        <h1 data-i18n="admin.title">Quản trị</h1>
+
+        <form id="admin-login" class="admin-login" hidden>
+            <label for="admin-name" data-i18n="admin.name">Tên tài khoản</label>
+            <input id="admin-name" name="username" autocomplete="username" autocapitalize="none" required>
+            <label for="admin-password" data-i18n="admin.password">Mật khẩu</label>
+            <input id="admin-password" name="password" type="password" autocomplete="current-password" required>
+            <p id="admin-login-error" class="admin-error" role="alert"></p>
+            <button class="admin-primary" data-i18n="admin.login">Đăng nhập</button>
+        </form>
+
+        <section id="admin-panel" hidden>
+            <p id="admin-counts" class="rank-note"></p>
+            <div class="rank-tabs admin-tabs" role="group">
+                <button type="button" data-tab="live" data-i18n="admin.tab.live">Đang đánh</button>
+                <button type="button" data-tab="matches" data-i18n="admin.tab.matches">Đã xong</button>
+                <button type="button" data-tab="players" data-i18n="admin.tab.players">Người chơi</button>
+                <button type="button" data-tab="bots" data-i18n="admin.tab.bots">Bot</button>
+            </div>
+            <input id="admin-search" type="search" class="admin-search" hidden>
+            <p id="admin-status" role="status"></p>
+            <div class="admin-scroll"><table id="admin-table" class="rank-table" hidden>
+                <thead><tr id="admin-head"></tr></thead>
+                <tbody id="admin-rows"></tbody>
+            </table></div>
+            <button type="button" id="admin-more" class="profile-more" data-i18n="admin.more" hidden>Xem thêm</button>
+        </section>
+    </main>
+    <script type="module" src="admin.js"></script>
+</body>
+</html>

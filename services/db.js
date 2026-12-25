@@ -90,7 +90,22 @@ const MIGRATIONS = [
             ALTER TABLE match_players ADD COLUMN elo_after REAL;
         `);
         for (const seq of database.prepare('SELECT seq FROM matches ORDER BY seq').pluck().all()) rateMatch(database, seq);
-    }
+    },
+    // Admin page
+    database => database.exec(`
+        ALTER TABLE users ADD COLUMN banned_at TEXT;
+        CREATE TABLE admins (
+            name_key TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            salt BLOB NOT NULL,
+            hash BLOB NOT NULL
+        );
+        CREATE TABLE admin_sessions (
+            token_hash TEXT PRIMARY KEY,
+            name_key TEXT NOT NULL REFERENCES admins(name_key) ON DELETE CASCADE,
+            expires_at INTEGER NOT NULL
+        );
+    `)
 ];
 
 // Bots made before accounts existed have no owner until someone claims them with the token
@@ -110,6 +125,8 @@ export function getDb() {
     fs.mkdirSync(path.dirname(file), { recursive: true });
     const database = new Database(file);
     database.pragma('foreign_keys = ON');
+    // SQLite's own lower() only knows a-z
+    database.function('fold', { deterministic: true }, text => text && text.normalize('NFC').toLowerCase());
     const version = database.pragma('user_version', { simple: true });
     for (let i = version; i < MIGRATIONS.length; i++) {
         database.transaction(() => {

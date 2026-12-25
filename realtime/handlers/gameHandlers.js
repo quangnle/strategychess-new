@@ -1,3 +1,4 @@
+import { leaveAi, offerAi, playAiMove, sendAiStatus } from '../../services/aiSeat.js';
 import matchService from '../../services/matchService.js';
 import gameManager from '../../services/gameRuntime.js';
 import { broadcastViewers } from '../../services/gameBroadcast.js';
@@ -290,6 +291,10 @@ class GameHandlers {
             this.handleGetGameState(socket, io, data);
         });
 
+        // The page of whoever started a match against the House AI runs the AI
+        socket.on('ai:offer', data => offerAi(socket, data));
+        socket.on('ai:move', data => playAiMove(socket, data));
+
         socket.on('game:spectate', (data) => {
             this.handleSpectate(socket, io, data);
         });
@@ -346,6 +351,7 @@ class GameHandlers {
                     teamId: p.team?.teamId || this.determinePlayerTeam(p, match)
                 }))
             });
+            sendAiStatus(socket, matchId);
 
             broadcastViewers(matchId);
 
@@ -367,6 +373,7 @@ class GameHandlers {
     // before it counts as a forfeit
     handleDisconnect(socket, io) {
         try {
+            leaveAi(socket);
             if (socket.spectatingMatchId) broadcastViewers(socket.spectatingMatchId);
             const matchId = socket.currentGameId;
             if (!matchId) return;

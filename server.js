@@ -48,7 +48,7 @@ function sendPublicHtml(fileName, req, res, source = fileName) {
 app.use('/api', attachIdentity);
 
 // Every page visit gets an identity, so sockets and API calls never have to trust the browser
-app.get(['/', '/index.html', '/play-with-ai.html', '/lobby.html', '/play.html', '/replay.html', '/bots.html', '/bots-ai.html', '/bots-versus.html', '/room.html', '/watch.html', '/profile.html', '/leaderboard.html'], attachIdentity, (req, res) => {
+app.get(['/', '/index.html', '/play-with-ai.html', '/lobby.html', '/play.html', '/replay.html', '/bots.html', '/bots-ai.html', '/bots-versus.html', '/room.html', '/watch.html', '/profile.html', '/leaderboard.html', '/admin.html'], attachIdentity, (req, res) => {
     const file = (req.path === '/' || req.path === '/index.html') ? 'index.html' : req.path.replace(/^\//, '');
     ensureIdentity(req, res);
     sendPublicHtml(file, req, res, /^bots-(ai|versus)\.html$/.test(file) ? 'bot-mode.html' : file);
@@ -103,11 +103,12 @@ app.use('/ai-processor', express.static(path.join(__dirname, 'ai-processor'), {
 // Parse JSON bodies. Replays post the full action log.
 app.use(express.json({ limit: '1mb' }));
 
-// Bot tokens, room keys, session cookies and login codes work like passwords, so they must not reach the log
+// Passwords, and everything that works like one (bot tokens, room keys, cookies, login codes), must not reach the log
 const hideSecrets = text => String(text)
     .replace(/scb_\w+/gi, 'scb_***')
     .replace(/("key":\s*")[^"]*/g, '$1***')
-    .replace(/(sc_session|sc_oauth)=[^;"\s]+/g, '$1=***')
+    .replace(/("password":\s*")(?:[^"\\]|\\.)*/g, '$1***')
+    .replace(/(sc_session|sc_oauth|sc_admin)=[^;"\s]+/g, '$1=***')
     .replace(/([?&](?:code|state)=)[^&"\s]+/g, '$1***');
 
 // Debug middleware with enhanced logging
@@ -137,6 +138,7 @@ import roomsRouter from './api/rooms.js';
 import authRouter from './api/auth.js';
 import profilesRouter from './api/profiles.js';
 import leaderboardRouter from './api/leaderboard.js';
+import adminRouter from './api/admin.js';
 app.use('/api/matches', matchesRouter);
 app.use('/api/replays', replaysRouter);
 app.use('/api/bots', botsRouter);
@@ -144,6 +146,7 @@ app.use('/api/rooms', roomsRouter);
 app.use('/api/auth', authRouter);
 app.use('/api/profiles', profilesRouter);
 app.use('/api/leaderboard', leaderboardRouter);
+app.use('/api/admin', adminRouter);
 
 // Debug API endpoints
 app.get('/api/debug', (req, res) => {

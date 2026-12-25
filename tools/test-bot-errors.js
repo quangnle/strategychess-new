@@ -12,6 +12,7 @@ import { io } from 'socket.io-client';
 import { createBot } from '../services/botStore.js';
 import { closeDb } from '../services/db.js';
 import { loginWithIdentity } from '../services/users.js';
+import { openAiPage } from './ai-page.js';
 import { freePort } from './free-port.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -42,11 +43,12 @@ const { bot, token } = createBot(owner, 'Tester');
 
 // A new match against House AI. `answer` is called on every bot:your_turn.
 async function start(answer = () => {}) {
-    const { matchId } = await fetch(`${origin}/api/bots/matches`, {
+    const { matchId, watchUrl } = await fetch(`${origin}/api/bots/matches`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({ level: 'easy', botTeam: 'blue' })
     }).then(res => res.json());
+    sockets.push(openAiPage(origin, watchUrl).socket);
     const socket = io(`${origin}/bot`, { forceNew: true, reconnection: false });
     sockets.push(socket);
     const events = [];
@@ -65,7 +67,7 @@ const server = spawn('node', ['server.js'], {
     cwd: root, stdio: ['ignore', log, log],
     env: {
         ...process.env, PORT: port, REPLAY_DIR: path.join(dir, 'replays'),
-        BOT_TURN_MS: TURN_MS, BOT_MAX_TIMEOUTS: 3, RECONNECT_GRACE_MS: 4500, HOUSE_AI_TIME_MS: 20
+        BOT_TURN_MS: TURN_MS, BOT_MAX_TIMEOUTS: 3, RECONNECT_GRACE_MS: 4500
     }
 });
 

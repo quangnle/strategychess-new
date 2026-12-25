@@ -8,6 +8,7 @@
 import crypto from 'crypto';
 import { findBot, findOwnedBot, publicBot } from './botStore.js';
 import { isOnline, matchOf, startVersus } from './botLobby.js';
+import { isBanned } from './users.js';
 
 const OPEN_MS = Number(process.env.ROOM_OPEN_MS) || 30 * 60 * 1000;
 // Browsers slow down timers in background tabs to one a minute, so this must be longer
@@ -111,8 +112,8 @@ function checkRooms() {
     const now = Date.now();
     for (const room of rooms.values()) {
         const hostLeft = !room.guest && now - room.hostSeenAt > HOST_AWAY_MS;
-        const botDeleted = !room.matchId && [room.host, room.guest].some(seat => seat && !findBot(seat.botId));
-        if (now > room.expiresAt || hostLeft || botDeleted) {
+        const seatGone = !room.matchId && [room.host, room.guest].some(seat => seat && (!findBot(seat.botId) || isBanned(seat.userId)));
+        if (now > room.expiresAt || hostLeft || seatGone) {
             rooms.delete(room.id);
             continue;
         }

@@ -5,8 +5,7 @@
 
 import gameManager from './gameRuntime.js';
 import matchService from './matchService.js';
-import { createBotMatch, createVersusMatch, seatOf } from './botMatchService.js';
-import { broadcastGameEvent, emitBotRoom } from './gameBroadcast.js';
+import { cancelMatch, createBotMatch, createVersusMatch, seatOf } from './botMatchService.js';
 
 const JOIN_MS = Number(process.env.BOT_JOIN_MS) || 15000;
 
@@ -86,9 +85,5 @@ export function startHouse(bot, options) {
 // A bot that is online but never joins costs nobody a match
 function cancelIfNotStarted(matchId) {
     const game = gameManager.getGame(matchId);
-    if (!game || game.starting || game.status !== 'active') return;
-    matchService.store.updateMatch(matchId, { status: 'finished', gameOver: true });
-    gameManager.removeGame(matchId);
-    emitBotRoom(matchId, 'bot:cancelled', { matchId });
-    broadcastGameEvent(matchId, 'game:cancelled', { matchId });
+    if (game && !game.starting) cancelMatch(matchId, 'bot_away');
 }

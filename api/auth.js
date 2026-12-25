@@ -4,7 +4,7 @@ import { authorizeUrl, availableProviders, createVerifier, fetchSubject } from '
 import {
     endUserSession, isSigned, readCookie, requireIdentity, setCookie, sign, startGuest, startUserSession
 } from '../services/sessions.js';
-import { getUser, linkIdentity, loginWithIdentity, setUserName } from '../services/users.js';
+import { getUser, isBanned, linkIdentity, loginWithIdentity, setUserName } from '../services/users.js';
 import { publicOrigin } from '../utils/public-origin.js';
 
 const router = express.Router();
@@ -85,7 +85,9 @@ router.get('/:provider/callback', async (req, res) => {
             if (attempt.linkTo !== req.identity?.userId) return finish('expired');
             return finish(linkIdentity(attempt.linkTo, provider, subject) || 'linked');
         }
-        startUserSession(req, res, loginWithIdentity(provider, subject));
+        const userId = loginWithIdentity(provider, subject);
+        if (isBanned(userId)) return finish('banned');
+        startUserSession(req, res, userId);
         finish('ok');
     } catch (error) {
         console.error(`${provider} login failed:`, error.message);

@@ -155,7 +155,7 @@ export function guideSections(lang, origin, mode) {
 
     const aiSteps = `
 <ol>${prepare}
-<li>${L('Ở <strong>bước 3</strong>, chọn mức AI và bên, rồi bấm <strong>Bắt đầu trận</strong>. Trang xem trận mở ra ngay.', 'In <strong>step 3</strong>, choose the AI level and side, then click <strong>Start match</strong>. The watch page opens right away.')}</li>
+<li>${L('Ở <strong>bước 3</strong>, chọn mức AI và bên, rồi bấm <strong>Bắt đầu trận</strong>. Trang xem trận mở ra ngay. AI chạy trong trang đó, nên <strong>giữ tab mở tới khi hết trận</strong>. Đóng quá 60 giây thì trận bị huỷ.', 'In <strong>step 3</strong>, choose the AI level and side, then click <strong>Start match</strong>. The watch page opens right away. The AI runs in that page, so <strong>keep the tab open until the match ends</strong>. After 60 seconds without it, the match is cancelled.')}</li>
 </ol>
 <ul>
 <li>${L('Cứ để bot chạy: hết trận nó tự chờ trận sau.', 'Leave the bot running: after a match it waits for the next one.')}</li>
@@ -222,7 +222,7 @@ ${diagrams.turns}
 <ul>
 <li>${L('Sơ đồ vẽ hai bot thay phiên cho dễ nhìn. Thực tế một bot có thể được hỏi nhiều lần liên tiếp, ví dụ đi xong rồi đánh.', 'The diagram alternates to stay simple. A bot can be asked several times in a row, for example to move and then attack.')}</li>
 <li>${L('Gửi nước sai: server trả <code>bot:action_error</code> rồi hỏi lại bằng <code>bot:your_turn</code>, tối đa 3 lần mỗi lượt.', 'After a wrong action the server sends <code>bot:action_error</code> and asks again with <code>bot:your_turn</code>, up to 3 times per turn.')}</li>
-<li>${L('Đấu với AI của server: AI chạy ngay trong server và thay chỗ Bot 2, các bước còn lại giống hệt.', 'Against the server AI: it runs inside the server and takes the place of Bot 2. Everything else is the same.')}</li>
+<li>${L('Đấu với AI của server: AI chạy trong trang xem trận của bạn và thay chỗ Bot 2, các bước còn lại giống hệt.', 'Against the server AI: it runs in your watch page and takes the place of Bot 2. Everything else is the same.')}</li>
 </ul>
 <p>${L('Chi tiết từng sự kiện nằm ở mục <a href="#guide-protocol">Giao thức</a>. Bot mẫu đã làm sẵn mọi bước này.', 'Every event is described under <a href="#guide-protocol">Protocol</a>. The sample bot already does all of these steps.')}</p>`
         },
@@ -304,11 +304,11 @@ ${code(SNAPSHOT, 'publicState')}
             id: 'api',
             title: L('Tạo trận bằng API', 'Create matches with the API'),
             html: `
-<p>${L('Bot được tạo trên trang này, sau khi đăng nhập. Khi đã có token, chương trình của bạn có thể tự tạo trận với AI của server. Trả về <code>matchId</code> và <code>watchUrl</code>; chạy bot với <code>MATCH_ID</code> đó để vào trận:', 'Bots are created on this page, after you log in. With the token, your own program can create matches against the server AI. Returns <code>matchId</code> and <code>watchUrl</code>; run the bot with that <code>MATCH_ID</code> to join:')}</p>
+<p>${L('Bot được tạo trên trang này, sau khi đăng nhập. Khi đã có token, chương trình của bạn có thể tự tạo trận với AI của server. Trả về <code>matchId</code> và <code>watchUrl</code>; mở <code>watchUrl</code> trong trình duyệt vì AI chạy ở đó, rồi chạy bot với <code>MATCH_ID</code> đó để vào trận:', 'Bots are created on this page, after you log in. With the token, your own program can create matches against the server AI. Returns <code>matchId</code> and <code>watchUrl</code>; open <code>watchUrl</code> in a browser, because the AI runs there, then run the bot with that <code>MATCH_ID</code> to join:')}</p>
 ${code(api.match, 'bash')}
 <ul>
-<li>${L('<code>level</code>: <code>easy</code>, <code>medium</code>, <code>hard</code>. <code>botTeam</code>: <code>blue</code>, <code>red</code>.', '<code>level</code>: <code>easy</code>, <code>medium</code>, <code>hard</code>. <code>botTeam</code>: <code>blue</code>, <code>red</code>.')}</li>
-<li>${L('<code>blue</code> và <code>red</code> là đội hình, có thể bỏ: khi đó bot dùng đội hình đã lưu. Mỗi bên gồm 1 hero (Trezdin, Trarex, Taki, Ara, Nizza, Wizzi) và đúng 5 quân (Tanker, Ranger, Assassin).', '<code>blue</code> and <code>red</code> are the armies and are optional: without them the bot uses its saved army. Each has 1 hero (Trezdin, Trarex, Taki, Ara, Nizza, Wizzi) and exactly 5 units (Tanker, Ranger, Assassin).')}</li>
+<li>${L('<code>level</code>: <code>easy</code>, <code>medium</code>, <code>hard</code>, <code>expert</code>. <code>botTeam</code>: <code>blue</code>, <code>red</code>.', '<code>level</code>: <code>easy</code>, <code>medium</code>, <code>hard</code>, <code>expert</code>. <code>botTeam</code>: <code>blue</code>, <code>red</code>.')}</li>
+<li>${L('<code>blue</code> và <code>red</code> là đội hình, có thể bỏ: khi đó bot dùng đội hình đã lưu, còn AI của server dùng đội hình ngẫu nhiên, mỗi trận một khác. Muốn luyện với một đội hình cố định thì ghi rõ đội hình cho bên của server. Mỗi bên gồm 1 hero (Trezdin, Trarex, Taki, Ara, Nizza, Wizzi) và đúng 5 quân (Tanker, Ranger, Assassin).', '<code>blue</code> and <code>red</code> are the armies and are optional: without them the bot uses its saved army and the server AI gets a random one, new for each match. To train against a fixed army, set the one on the server’s side. Each has 1 hero (Trezdin, Trarex, Taki, Ara, Nizza, Wizzi) and exactly 5 units (Tanker, Ranger, Assassin).')}</li>
 </ul>
 <p>${L('Xem bàn cờ bất cứ lúc nào, không cần token:', 'Read the board at any time, no token needed:')}</p>
 ${code(api.state, 'bash')}`

@@ -49,6 +49,15 @@ export function setUserName(userId, input) {
     return null;
 }
 
+export function isBanned(userId) {
+    return !!getDb().prepare('SELECT banned_at FROM users WHERE id = ?').pluck().get(userId);
+}
+
+export function setBanned(userId, banned) {
+    getDb().prepare('UPDATE users SET banned_at = ? WHERE id = ?').run(banned ? new Date().toISOString() : null, userId);
+    if (banned) getDb().prepare('DELETE FROM sessions WHERE user_id = ?').run(userId);
+}
+
 function addIdentity(userId, provider, subject) {
     getDb().prepare('INSERT INTO identities (provider, subject, user_id, created_at) VALUES (?, ?, ?, ?)')
         .run(provider, subject, userId, new Date().toISOString());

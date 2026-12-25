@@ -1,6 +1,5 @@
 import gameManager from './gameRuntime.js';
 import { applyTimeoutEndTurn, controllerForTeam } from './botMatchService.js';
-import { isHouseAiThinking } from './houseAi.js';
 
 const TURN_MS = Number(process.env.BOT_TURN_MS) || 15000;
 const timers = new Map();
@@ -19,17 +18,13 @@ export function armTurnClock(matchId, onTimeout) {
 
     const teamId = game.gameLogic.currentTurnTeamId;
     const controller = controllerForTeam(game, teamId);
-    if (!controller) return;
+    if (controller?.type !== 'user_bot') return; // the House AI has its own clock, in aiSeat.js
 
     const seq = game.seq;
     const timer = setTimeout(() => {
         timers.delete(matchId);
         const latest = gameManager.getGame(matchId);
         if (!latest || latest.status !== 'active' || latest.seq !== seq) return;
-        if (isHouseAiThinking(matchId)) {
-            armTurnClock(matchId, onTimeout);
-            return;
-        }
         const result = applyTimeoutEndTurn(matchId);
         if (result.success && onTimeout) onTimeout(result);
     }, TURN_MS);

@@ -7,13 +7,13 @@ const SIZE = 50;
 
 const toRow = row => ({ id: row.id, name: row.name, elo: Math.round(row.elo), rated: row.rated });
 
-// Only those who have played a rated match
+// Only those who have played a rated match and are not banned
 router.get('/', (req, res) => {
     const db = getDb();
-    const players = db.prepare('SELECT * FROM users WHERE rated > 0 ORDER BY elo DESC, rated DESC, id LIMIT ?').all(SIZE);
+    const players = db.prepare('SELECT * FROM users WHERE rated > 0 AND banned_at IS NULL ORDER BY elo DESC, rated DESC, id LIMIT ?').all(SIZE);
     const bots = db.prepare(`
         SELECT bots.*, users.name AS ownerName FROM bots LEFT JOIN users ON users.id = bots.owner_id
-        WHERE bots.rated > 0 ORDER BY bots.elo DESC, bots.rated DESC, bots.id LIMIT ?
+        WHERE bots.rated > 0 AND users.banned_at IS NULL ORDER BY bots.elo DESC, bots.rated DESC, bots.id LIMIT ?
     `).all(SIZE);
     res.json({
         success: true,

@@ -76,6 +76,12 @@ socket.on('bot:error', (data) => {
     process.exit(1);
 });
 
+// Nobody wins: the opponent never came, or an admin stopped the match
+socket.on('bot:cancelled', () => {
+    console.log('match cancelled');
+    if (onlyMatch) process.exit(0);
+});
+
 socket.on('bot:ended', (data) => {
     const result = data.winner === 'draw' ? 'draw' : data.winner === seat ? 'you won' : 'you lost';
     console.log(`ended: ${result} (winner: ${data.winner}, round ${data.publicState.round}${data.publicState.endReason ? `, ${data.publicState.endReason}` : ''})`);

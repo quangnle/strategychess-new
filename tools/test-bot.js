@@ -7,8 +7,9 @@ import os from 'os';
 import path from 'path';
 import { createBot, findBotByToken, hashToken } from '../services/botStore.js';
 import { createBotMatch, applyBotAction } from '../services/botMatchService.js';
-import { markBotJoined } from '../services/botMatchLoop.js';
-import { maybeRunHouseAi, shutdownHouseAi } from '../services/houseAi.js';
+import { markBotJoined, publishMatchUpdate } from '../services/botMatchLoop.js';
+import { leaveAi, offerAi, playAiMove } from '../services/aiSeat.js';
+import { planTurn } from '../ai-processor/search/levels.js';
 import { clearAllTurnClocks } from '../services/turnClock.js';
 import gameManager from '../services/gameRuntime.js';
 import { closeDb } from '../services/db.js';
@@ -18,7 +19,6 @@ import GameHandlers from '../realtime/handlers/gameHandlers.js';
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sc-bot-'));
 process.env.GAME_DB_PATH = path.join(dir, 'game.db');
 process.env.REPLAY_DIR = path.join(dir, 'replays');
-process.env.HOUSE_AI_TIME_MS = '200';
 process.env.BOT_TURN_MS = '20000';
 
 let pass = 0;
@@ -47,6 +47,16 @@ try {
 
     const match = createBotMatch(findBotByToken(created.token), { level: 'easy', botTeam: 'blue' });
     check('bot match created', !!match.matchId);
+    const rosterOf = ({ publicState }, team) => publicState.teams[team].units.filter(unit => unit.name !== 'Base').map(unit => unit.name).join();
+    const tries = Array.from({ length: 12 }, () => createBotMatch(findBotByToken(created.token), { botTeam: 'blue' }));
+    check('House AI army changes between matches', new Set(tries.map(item => rosterOf(item, 'red'))).size > 1);
+    check('House AI army has 6 units', tries.every(item => rosterOf(item, 'red').split(',').length === 6));
+    check('the bot keeps its own army', new Set(tries.map(item => rosterOf(item, 'blue'))).size === 1);
+    const fixed = { hero: 'Wizzi', units: ['Ranger', 'Ranger', 'Ranger', 'Tanker', 'Assassin'] };
+    const chosen = createBotMatch(findBotByToken(created.token), { botTeam: 'blue', red: fixed });
+    check('House AI army can be set', chosen.publicState.teams.red.hero === 'Wizzi');
+    for (const { matchId } of [...tries, chosen]) gameManager.removeGame(matchId);
+
     const game = gameManager.getGame(match.matchId);
     check('game instance exists', !!game);
     check('kind is bot', game.kind === 'bot');
@@ -92,6 +102,20 @@ try {
     });
     check('spectator cannot send actions', fakeSocket.last?.payload?.error === 'Spectators cannot send actions');
 
+    // The page of whoever started the match
+    const page = {
+        turns: 0,
+        emit(event, { matchId, seq, level, snapshot }) {
+            if (event !== 'ai:your_turn') return;
+            this.turns++;
+            setImmediate(() => playAiMove(this, { matchId, seq, plan: planTurn(snapshot, level) }));
+        }
+    };
+    offerAi(page, { matchId: match.matchId, key: 'wrong' });
+    check('a wrong key does not get the AI seat', !page.aiMatchId);
+    offerAi(page, { matchId: match.matchId, key: game.aiKey });
+    check('the right key does', page.aiMatchId === match.matchId);
+
     markBotJoined(match.matchId);
 
     let acted = 0;
@@ -99,8 +123,7 @@ try {
         const live = gameManager.getGame(match.matchId);
         if (!live || live.status !== 'active') break;
         if (live.gameLogic.currentTurnTeamId !== 'blue') {
-            await maybeRunHouseAi(match.matchId);
-            await new Promise(resolve => setTimeout(resolve, 200));
+            await new Promise(resolve => setTimeout(resolve, 50));
             continue;
         }
         const state = live.getPublicState('blue');
@@ -117,20 +140,23 @@ try {
             col: choice.col
         });
         check(`bot action ${choice.action} accepted`, result.success, result.error);
-        if (result.success) acted++;
-        await maybeRunHouseAi(match.matchId);
+        if (result.success) {
+            acted++;
+            publishMatchUpdate(match.matchId, created.bot.id, choice.action, {}, result);
+        }
         await new Promise(resolve => setTimeout(resolve, 50));
     }
     check('bot played several activations', acted >= 3, `acted=${acted}`);
 
     const after = gameManager.getGame(match.matchId);
     check('seq advanced', after.seq > 0);
+    check('the page played the AI turns', page.turns > 0);
+    leaveAi(page);
     check('replay source bot', after.replay?.source === 'bot');
 } catch (error) {
     check('test crashed', false, error.stack || error.message);
 } finally {
     clearAllTurnClocks();
-    shutdownHouseAi();
     gameManager.shutdown();
     closeDb();
     fs.rmSync(dir, { recursive: true, force: true });

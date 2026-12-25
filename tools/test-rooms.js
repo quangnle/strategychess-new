@@ -97,7 +97,7 @@ const second = createBot(an.id, 'An Second');
 const log = fs.openSync(path.join(dir, 'log.txt'), 'w');
 const server = spawn('node', ['server.js'], {
     cwd: root, stdio: ['ignore', log, log],
-    env: { ...process.env, PORT: port, REPLAY_DIR: path.join(dir, 'replays'), ROOM_AWAY_MS: 2500, HOUSE_AI_TIME_MS: 20 }
+    env: { ...process.env, PORT: port, REPLAY_DIR: path.join(dir, 'replays'), ROOM_AWAY_MS: 2500 }
 });
 
 let key;

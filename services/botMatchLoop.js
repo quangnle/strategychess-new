@@ -2,7 +2,7 @@ import gameManager from './gameRuntime.js';
 import { broadcastGameAction, broadcastGameEnded, emitBotRoom, emitBotSeat } from './gameBroadcast.js';
 import { botSeats } from './botMatchService.js';
 import { publicWinner } from '../core-logic/public-state.js';
-import { maybeRunHouseAi, setHouseAiPublisher } from './houseAi.js';
+import { askAi, setAiPublisher } from './aiSeat.js';
 import { armTurnClock, clearTurnClock, getTurnClockMs } from './turnClock.js';
 
 // Fast bots finish within a second. This gives the watch page time to open first.
@@ -46,7 +46,7 @@ function runNextTurn(matchId) {
         }
         publishMatchUpdate(matchId, 'timeout', action, {}, timeoutResult);
     });
-    maybeRunHouseAi(matchId);
+    askAi(matchId);
 }
 
 export function publishMatchUpdate(matchId, playerId, action, actionData, result) {
@@ -75,6 +75,7 @@ export function publishMatchUpdate(matchId, playerId, action, actionData, result
         broadcastGameEnded(matchId, ended);
         emitBotRoom(matchId, 'bot:ended', { ...ended, winner: publicWinner(game.winner) });
         clearTurnClock(matchId);
+        askAi(matchId); // nothing to ask any more, so its clock stops
         return;
     }
     runNextTurn(matchId);
@@ -121,4 +122,4 @@ export function seatBot(socket, matchId, team) {
     if (payload.yourTurn) socket.emit('bot:your_turn', payload);
 }
 
-setHouseAiPublisher(publishMatchUpdate);
+setAiPublisher(publishMatchUpdate);

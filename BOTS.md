@@ -65,7 +65,7 @@ sequenceDiagram
     S-->>B2: bot:ended { winner }
 ```
 
-Đấu với AI của server thì AI chạy trong server và thay chỗ Bot 2. Các bước còn lại giống hệt.
+Đấu với AI của server thì AI chạy trong trình duyệt của người tạo trận (trang xem trận) và thay chỗ Bot 2. Server chỉ kiểm tra luật và ghi log. Các bước còn lại giống hệt.
 
 ## 1. Tạo bot
 
@@ -84,11 +84,30 @@ curl -X POST http://localhost:3999/api/bots/matches \
   -d '{"level":"easy","botTeam":"blue"}'
 ```
 
-`level`: `easy` | `medium` | `hard`. `botTeam`: `blue` | `red`.
+`level`: `easy` | `medium` | `hard` | `expert`. `botTeam`: `blue` | `red`.
+
+AI của server dùng đội hình ngẫu nhiên, mỗi trận một khác. Đội hình hai bên hiện ở đầu trang xem trận, và bot đọc được trong `publicState.teams`. Muốn luyện với một đội hình cố định thì gửi thêm đội hình cho bên của server, ví dụ `"red": { "hero": "Wizzi", "units": ["Ranger", "Ranger", "Ranger", "Tanker", "Assassin"] }`.
 
 Xem live: `/watch.html?matchId=...`
 
 Đọc snapshot: `GET /api/matches/:matchId/public-state`
+
+### AI chạy ở đâu
+
+AI chạy trong trang xem trận, mở từ `watchUrl` mà API trả về. Phần `#ai=...` trong link là chìa khoá cho phép chạy AI; bỏ phần đó đi thì link chỉ để xem. Phải giữ trang mở tới khi hết trận:
+
+- Không có trang nào mở quá 60 giây khi tới lượt AI: trận bị huỷ, không tính kết quả.
+- Trang mở nhưng AI không trả lời trong 3 phút, hoặc gửi nước sai luật: trận cũng bị huỷ.
+
+### Kiểm tra gian lận
+
+Người chơi có thể sửa AI trên máy họ, nhưng log sẽ cho thấy. Mỗi lượt AI bị giới hạn bằng số thế cờ chứ không bằng thời gian, nên cùng một bàn cờ luôn ra cùng một nước trên mọi máy. Lệnh này tính lại mọi lượt của AI trong một trận và chỉ ra lượt nào khác log:
+
+```bash
+node tools/check-ai-match.js match_...
+```
+
+Replay ghi cả phiên bản AI. Khi sửa AI làm nó đi khác, phải tăng `AI_VERSION` trong `ai-processor/search/levels.js`; `node tools/test-ai-levels.js` sẽ nhắc. Trận của phiên bản cũ thì kiểm tra bằng mã nguồn của phiên bản đó.
 
 ## 3. Kết nối
 
@@ -208,4 +227,4 @@ Thử đăng nhập trên máy mà chưa có Client ID: xem hướng dẫn đầ
 
 User và bot nằm trong `data/game.db` (SQLite). Hãy sao lưu file này.
 
-Kiểm tra: `node tools/test-auth.js`, `node tools/test-match-log.js`, `node tools/test-versus.js`, `node tools/test-rooms.js`, `node tools/test-bot.js`, `node tools/test-bot-errors.js`, `node tools/test-bot-guide.js`.
+Kiểm tra: `node tools/test-ai-levels.js`, `node tools/test-ai-seat.js`, `node tools/test-auth.js`, `node tools/test-match-log.js`, `node tools/test-versus.js`, `node tools/test-rooms.js`, `node tools/test-bot.js`, `node tools/test-bot-errors.js`, `node tools/test-bot-guide.js`.

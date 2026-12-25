@@ -41,6 +41,18 @@ export function broadcastViewers(matchId) {
     broadcastGameEvent(matchId, 'game:viewers', { matchId, count: viewerCount(matchId) });
 }
 
+function disconnectWhere(namespace, matches) {
+    for (const socket of [...(namespace?.sockets?.values() || [])]) if (matches(socket)) socket.disconnect(true);
+}
+
+export function disconnectUser(userId) {
+    for (const name of ['/game', '/lobby', '/chat']) disconnectWhere(ioRef?.of(name), socket => socket.userId === userId);
+}
+
+export function disconnectBot(botId) {
+    disconnectWhere(botNamespace, socket => socket.botId === botId);
+}
+
 // Both bots of a match share `bot_<match>`; each seat also has its own room
 export function emitBotSeat(matchId, team, event, payload) {
     botNamespace?.to(`bot_${matchId}_${team}`).emit(event, payload);

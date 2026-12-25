@@ -3,7 +3,7 @@ import {
     MAX_BOTS_PER_USER, claimBot, createBot, deleteBot, findBotByToken, findOwnedBot,
     listOwnedBots, publicBot, rotateToken, updateBot
 } from '../services/botStore.js';
-import { createBotMatch, readBotToken } from '../services/botMatchService.js';
+import { createBotMatch, readBotToken, watchUrl } from '../services/botMatchService.js';
 import { isOnline, kickBot, matchOf, startHouse } from '../services/botLobby.js';
 import { requireUser } from '../services/sessions.js';
 
@@ -13,8 +13,6 @@ const STATUS = {
     not_found: 404, too_many_bots: 409, bot_owned: 409,
     bot_offline: 409, bot_busy: 409
 };
-
-const watchUrl = matchId => `/watch.html?matchId=${encodeURIComponent(matchId)}`;
 
 // Runs the handler and turns its errors into the API's JSON shape
 function reply(handler) {

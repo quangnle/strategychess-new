@@ -35,6 +35,9 @@ export class Evaluator {
 
     setWeights(w) { this.W = w; }
 
+    // Bit của các quân còn sống phe t, theo lần evaluate gần nhất
+    teamMask(t) { return this._teamMask[t]; }
+
     evaluate(state, fields) {
         this._prepare(state, fields);
         return this._sideScore(state, fields, 0) - this._sideScore(state, fields, 1);

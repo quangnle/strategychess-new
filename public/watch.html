@@ -49,6 +49,19 @@
             </div>
         </div>
     </header>
+    <div id="watch-ai" class="hidden flex-shrink-0 bg-yellow-900/90 text-yellow-100 text-xs text-center px-3 py-1.5" role="status"></div>
+    <div id="watch-armies" class="hidden flex-shrink-0 bg-gray-900/80 border-b border-gray-700 px-3 py-1.5">
+        <div class="max-w-6xl mx-auto grid grid-cols-2 gap-3">
+            <div data-army="red" class="flex items-center gap-2 min-w-0">
+                <img alt="" class="w-9 h-9 object-contain flex-shrink-0">
+                <div class="min-w-0"><b class="block text-xs text-red-300 truncate"></b><span class="block text-xs text-gray-200"></span></div>
+            </div>
+            <div data-army="blue" class="flex items-center gap-2 min-w-0">
+                <img alt="" class="w-9 h-9 object-contain flex-shrink-0">
+                <div class="min-w-0"><b class="block text-xs text-blue-300 truncate"></b><span class="block text-xs text-gray-200"></span></div>
+            </div>
+        </div>
+    </div>
     <div id="watch-result" class="hidden flex-shrink-0 bg-gray-900 border-b border-yellow-600 px-4 py-3">
         <div class="flex flex-wrap items-center justify-center gap-x-5 gap-y-2">
             <strong id="watch-winner" class="text-xl"></strong>

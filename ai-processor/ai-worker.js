@@ -9,6 +9,7 @@
 import { SearchState } from './search/search-state.js';
 import { Minimax } from './search/minimax.js';
 import { moveToPlan } from './search/index.js';
+import { planTurn } from './search/levels.js';
 import { describeMove } from './search/search-state.js';
 import { MATE } from './search/minimax.js';
 
@@ -20,6 +21,12 @@ self.onmessage = (event) => {
     if (msg.type === 'reset') {
         if (engine) engine.clear();
         self.postMessage({ type: 'ready', requestId: msg.requestId });
+        return;
+    }
+
+    // Trận bot: nước đi phải tính lại được từ log, xem levels.js
+    if (msg.type === 'plan') {
+        self.postMessage({ type: 'plan', requestId: msg.requestId, plan: planTurn(msg.snapshot, msg.level) });
         return;
     }
 

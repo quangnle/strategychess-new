@@ -19,10 +19,9 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // tạm. Nội dung logic giữ nguyên từng ký tự.
 function loadBrowserModule(relPath) {
     const src = fs.readFileSync(path.join(ROOT, relPath), 'utf8');
-    const rewritten = src.replace(
-        /(['"])\/ai-processor\//g,
-        (_, q) => q + pathToFileURL(path.join(ROOT, 'ai-processor')).href + '/'
-    );
+    const rewritten = src
+        .replace(/(['"])\/(ai-processor|core-logic)\//g, (_, q, dir) => `${q}${pathToFileURL(path.join(ROOT, dir)).href}/`)
+        .replace(/(['"])\.\/i18n\.js/g, (_, q) => q + pathToFileURL(path.join(ROOT, 'public', 'i18n.js')).href);
     const tmp = path.join(ROOT, 'tools', `.tmp-${path.basename(relPath)}`);
     fs.writeFileSync(tmp, rewritten);
     return { url: pathToFileURL(tmp).href, cleanup: () => fs.rmSync(tmp, { force: true }) };
@@ -37,6 +36,8 @@ globalThis.self = {
     set onmessage(fn) { bus.handler = fn; },
     postMessage(m) { if (bus.post) bus.post(m); }
 };
+
+globalThis.window = {}; // i18n.js hangs its functions on it
 
 let workerConstructed = 0;
 globalThis.Worker = class FakeWorker {
@@ -96,14 +97,14 @@ async function main() {
     const gl = createMatch();
 
     const traces = [];
-    const statusLines = [];
+    const infos = [];
     const driver = new AIDriver(gl, {
         mode: AI_MODE.BOTH,
         timeMs: 300,
         autoPlay: true,
         moveDelayMs: 0,
         onMoveApplied: (t) => traces.push(t),
-        onUpdate: (d) => { if (!d.thinking && d.lastInfo) statusLines.push(d.statusLine()); }
+        onUpdate: (d) => { if (!d.thinking && d.lastInfo) infos.push(d.lastInfo); }
     });
 
     check('driver tạo được worker (không rơi vào fallback)', workerConstructed === 1 && !!driver._worker);
@@ -141,12 +142,7 @@ async function main() {
     check('ván đấu kết thúc chứ không treo', result !== 0, `isGameEnd=${result}`);
     check('không còn lượt nào bị bỏ trống', traces.every(t => Array.isArray(t)));
 
-    const withInfo = statusLines.filter(s => /depth \d+/.test(s));
-    check('thanh trạng thái có depth/điểm/node', withInfo.length > 0);
-    console.log('');
-    console.log('  ví dụ dòng trạng thái hiển thị trên canvas:');
-    for (const s of withInfo.slice(0, 3)) console.log(`    "${s}"`);
-    for (const s of withInfo.slice(-2)) console.log(`    "${s}"`);
+    check('mỗi lượt có depth và số node', infos.length > 0 && infos.every(info => info.depth > 0 && info.nodes > 0), JSON.stringify(infos[0]));
 
     // Chế độ một phe: AI chỉ được cầm đúng phe của nó.
     console.log('');
@@ -164,7 +160,7 @@ async function main() {
 
     const d3 = new AIDriver(gl2, { mode: AI_MODE.OFF, timeMs: 100, autoPlay: true });
     check('chế độ tắt thì AI không giành lượt', d3.controlsCurrentTurn() === false);
-    check('chế độ tắt thì statusLine báo tắt', d3.statusLine() === 'AI: tắt');
+    check('chế độ tắt thì dòng trạng thái ghi lượt của đội nào', /Blue|Red/.test(d3.statusLine()), d3.statusLine());
 
     driver.destroy(); d2.destroy(); d3.destroy();
 

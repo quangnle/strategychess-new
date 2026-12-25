@@ -8,6 +8,13 @@ export const DEFAULT_ROSTERS = {
     red: { hero: 'Taki', units: ['Ranger', 'Ranger', 'Tanker', 'Tanker', 'Assassin'] }
 };
 
+// A new army for the House AI in each match
+export function randomRoster() {
+    const pick = names => names[Math.floor(Math.random() * names.length)];
+    const regulars = [...REGULARS];
+    return { hero: pick([...HEROES]), units: Array.from({ length: 5 }, () => pick(regulars)) };
+}
+
 function capitalize(name) {
     const raw = String(name || '').trim();
     if (!raw) return '';

@@ -1,0 +1,27 @@
+/* Admin page, on top of profile.css */
+.profile.admin { max-width: 72rem; }
+.admin-login { display: grid; gap: 0.4rem; width: min(24rem, 100%); margin-top: 1.25rem; padding: 1.25rem; border: 1px solid #4b5563; border-radius: 0.75rem; background: #1f2937; }
+.admin-login label { font-size: 0.875rem; color: #d1d5db; }
+.admin-login input, .admin-search { width: 100%; padding: 0.6rem 0.75rem; border: 1px solid #6b7280; border-radius: 0.5rem; color: #fff; background: #111827; }
+.admin-login input { margin-bottom: 0.5rem; }
+.admin-search { max-width: 24rem; margin: 0.4rem 0 0.9rem; }
+.admin-primary { padding: 0.65rem 1rem; border-radius: 0.5rem; font-weight: 700; background: #2563eb; }
+.admin-primary:hover { background: #1d4ed8; }
+.admin-error { font-size: 0.875rem; color: #fca5a5; }
+.admin-tabs { flex-wrap: wrap; margin-bottom: 0.75rem; }
+.admin-scroll { overflow-x: auto; }
+.admin .rank-table { min-width: 44rem; }
+.admin .rank-table td { vertical-align: middle; }
+.admin .rank-table tr.is-banned td { color: #9ca3af; }
+.admin-id { font-family: ui-monospace, monospace; font-size: 0.72rem; }
+.admin-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.5rem 0.9rem; }
+.admin-actions button { padding: 0.35rem 0.75rem; border-radius: 0.4rem; font-size: 0.85rem; font-weight: 700; white-space: nowrap; background: #4b5563; }
+.admin-actions button:hover { background: #6b7280; }
+.admin-actions button.is-danger { background: #b91c1c; }
+.admin-actions button.is-danger:hover { background: #991b1b; }
+.admin-tag { display: inline-block; margin-left: 0.5rem; padding: 0.05rem 0.45rem; border-radius: 0.3rem; font-size: 0.72rem; font-weight: 700; color: #fff; background: #15803d; }
+.admin-tag.is-banned { background: #b91c1c; }
+/* The buttons stay in view while the rest of the row scrolls on a phone */
+.admin .rank-table { overflow: visible; }
+.admin .rank-table td:last-child, .admin .rank-table th:last-child { position: sticky; right: 0; }
+.admin .rank-table td:last-child { background: #1f2937; }

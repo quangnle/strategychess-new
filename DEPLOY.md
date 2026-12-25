@@ -126,7 +126,19 @@ Không bao giờ đặt `OAUTH_MOCK_ORIGIN` trên VPS. Biến đó chỉ để t
    - Mở trang Bots và tạo một bot.
    - Chơi thử một trận PvP với một cửa sổ ẩn danh, tải lại trang giữa trận.
 
-## 4. Lỗi hay gặp
+## 4. Trang quản trị
+
+Trang `/admin.html` xem và huỷ trận đang đánh, xem trận đã xong, khoá người chơi, xoá bot. Tài khoản admin tách riêng với tài khoản người chơi và chỉ tạo được từ dòng lệnh, trên máy có `data/game.db`:
+
+```bash
+node --env-file-if-exists=.env tools/set-admin.js Legos
+```
+
+Lệnh hỏi mật khẩu và không hiện ra khi gõ. Mật khẩu cần ít nhất 8 ký tự, server chỉ lưu bản băm. Chạy lại lệnh để đổi mật khẩu; mọi phiên admin đang mở sẽ bị đăng xuất. Không cần khởi động lại game.
+
+Mọi thao tác huỷ, khoá, xoá đều được ghi vào log, dòng bắt đầu bằng `[admin]`.
+
+## 5. Lỗi hay gặp
 
 | Hiện tượng | Cách xử lý |
 | --- | --- |

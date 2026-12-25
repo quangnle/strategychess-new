@@ -275,6 +275,15 @@ function initializeGame(matchId) {
         stopGameTimer();
     });
     
+    // Stopped by an admin, with no result
+    gameSocket.on('game:cancelled', async () => {
+        hideOpponentAway();
+        stopGameTimer();
+        gameSocket.disconnect();
+        await showDialog({ title: t('play.cancelledTitle'), body: t('play.cancelledBody'), confirm: t('play.cancelledOk') });
+        window.location.href = '/';
+    });
+
     // Player joined/left
     gameSocket.on('game:player_joined', (data) => {
         hideOpponentAway();

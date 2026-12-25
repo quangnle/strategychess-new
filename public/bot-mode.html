@@ -117,10 +117,11 @@
                 <div data-only="ai">
                 <fieldset>
                     <legend data-i18n="bots.level">Mức AI</legend>
-                    <div class="choice-row choice-3">
-                        <label><input type="radio" name="level" value="easy" checked><span><b data-i18n="bots.easy">Dễ</b><small data-i18n="bots.easyHint">≤ 1 giây/lượt</small></span></label>
-                        <label><input type="radio" name="level" value="medium"><span><b data-i18n="bots.medium">Vừa</b><small data-i18n="bots.mediumHint">~3 giây/lượt</small></span></label>
+                    <div class="choice-row choice-2">
+                        <label><input type="radio" name="level" value="easy" checked><span><b data-i18n="bots.easy">Dễ</b><small data-i18n="bots.easyHint">Gần như tức thì</small></span></label>
+                        <label><input type="radio" name="level" value="medium"><span><b data-i18n="bots.medium">Vừa</b><small data-i18n="bots.mediumHint">Vài giây/lượt</small></span></label>
                         <label><input type="radio" name="level" value="hard"><span><b data-i18n="bots.hard">Khó</b><small data-i18n="bots.hardHint">~10 giây/lượt</small></span></label>
+                        <label><input type="radio" name="level" value="expert"><span><b data-i18n="bots.expert">Rất khó</b><small data-i18n="bots.expertHint">~15 giây/lượt</small></span></label>
                     </div>
                 </fieldset>
                 <fieldset>
@@ -130,6 +131,7 @@
                         <label class="side-red"><input type="radio" name="side" value="red"><span><b data-i18n="ai.red">Đỏ</b></span></label>
                     </div>
                 </fieldset>
+                <p class="bot-note" data-i18n="mode.aiArmy">AI chạy trong trình duyệt của bạn, nên hãy giữ trang xem trận mở. Máy chậm thì AI nghĩ lâu hơn. Đội hình của AI là ngẫu nhiên và hiện ở đầu trang đó.</p>
                 <button type="button" id="start-match-btn" class="btn btn-go" data-i18n="bots.start">Bắt đầu trận</button>
                 <p id="match-status" class="bot-status" role="status"></p>
                 </div>

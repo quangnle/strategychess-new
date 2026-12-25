@@ -44,7 +44,7 @@ function sumRecord(record) {
 }
 
 const scoreText = ({ wins, losses, draws }) => t('profile.score', { w: wins, l: losses, d: draws });
-const levelText = level => t(`ai.${level}`);
+const levelText = level => t(`bots.${level}`);
 
 function recordCard(row) {
     const played = row.wins + row.losses + row.draws;

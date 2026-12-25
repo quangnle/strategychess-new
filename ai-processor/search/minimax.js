@@ -8,7 +8,7 @@
 // Quy ước: hàm lượng giá luôn nhìn từ phe 0. Phe 0 là bên MAX, phe 1 là bên MIN,
 // bất kể ai đang tới lượt. Node là max hay min tra thẳng từ state.currentTeam.
 
-import { SearchState, ONGOING, TEAM1_WIN, TEAM2_WIN, DRAW, ACT_NONE, moveUnit, moveDest, moveAction, NO_DEST } from './search-state.js';
+import { SearchState, ONGOING, TEAM1_WIN, TEAM2_WIN, DRAW, ACT_NONE, ACT_ATTACK, moveUnit, moveDest, moveAction, moveTarget, NO_DEST } from './search-state.js';
 import { Fields } from './fields.js';
 import { MoveGen } from './move-gen.js';
 import { Evaluator } from './evaluate.js';
@@ -26,6 +26,10 @@ const TT_UPPER = 2;
 const TIME_CHECK_INTERVAL = 512;
 const NO_MOVE = -1;
 
+// Số nước hạ quân nối tiếp được tính thêm khi hết độ sâu, và số nước thử ở mỗi bước
+const KILL_PLIES = 3;
+const KILL_MOVES = 4;
+
 export class Minimax {
     constructor(options = {}) {
         const n = options.maxUnits || 16;
@@ -37,6 +41,9 @@ export class Minimax {
         // bảng chuyển vị
         this.useLmr = options.useLmr !== false;
         this.useTt = options.useTt !== false;
+
+        // Mức Rất khó: khoá băm có thời gian Lock/Dash, và tính tiếp các nước hạ quân
+        this.expert = options.expert === true;
 
         const bits = options.ttBits || 20;
         this.ttSize = 1 << bits;
@@ -85,9 +92,13 @@ export class Minimax {
 
     // Tìm nước đi tốt nhất cho phe đang tới lượt trong state.
     // Trả về { move, score, depth, nodes, elapsed, pv }.
+    //
+    // maxNodes giới hạn bằng số thế cờ thay vì thời gian: máy nhanh hay chậm đều ra
+    // cùng một nước, miễn là gọi clear() trước đó.
     search(state, options = {}) {
         const timeMs = options.timeMs ?? 5000;
         const maxDepth = options.maxDepth ?? 32;
+        this.maxNodes = options.maxNodes ?? Infinity;
 
         this.nodes = 0;
         this.stopped = false;
@@ -187,6 +198,7 @@ export class Minimax {
     _search(state, depth, alpha, beta, ply) {
         if (this.stopped) return 0;
 
+        if (this.nodes >= this.maxNodes) { this.stopped = true; return 0; }
         if ((++this.nodes & (TIME_CHECK_INTERVAL - 1)) === 0) {
             if (performance.now() > this.deadline) { this.stopped = true; return 0; }
         }
@@ -194,6 +206,7 @@ export class Minimax {
         const result = state.gameResult();
         if (result !== ONGOING) return terminalScore(result, ply);
         if (depth <= 0 || ply >= MAX_PLY - 1) {
+            if (this.expert) return this._searchKills(state, alpha, beta, ply, KILL_PLIES);
             this.fields.reset();
             this.fields.computeMasks(state);
             return this.evaluator.evaluate(state, this.fields);
@@ -203,7 +216,7 @@ export class Minimax {
         const alphaOrig = alpha, betaOrig = beta;
 
         // -------------------------------------------------- transposition table
-        hashState(state, this._hash);
+        hashState(state, this._hash, this.expert);
         const idx = this._hash[0] & this.ttMask;
         const key = this._hash[1];
         let ttMove = NO_MOVE;
@@ -320,11 +333,69 @@ export class Minimax {
         return best;
     }
 
+    // Hết độ sâu mà vẫn còn quân sắp bị hạ thì chấm điểm ngay là sai. Tính tiếp, nhưng
+    // CHỈ các nước hạ quân: mọi đòn đánh thì quá nhiều. Phe đang đi luôn được quyền
+    // không đánh, nên điểm đứng yên là mốc khởi đầu.
+    _searchKills(state, alpha, beta, ply, left) {
+        const result = state.gameResult();
+        if (result !== ONGOING) return terminalScore(result, ply);
+
+        this.fields.reset();
+        this.fields.computeMasks(state);
+        let best = this.evaluator.evaluate(state, this.fields);
+        if (left === 0 || ply >= MAX_PLY - 1 || !this._canKill(state)) return best;
+
+        const maximizing = state.currentTeam === 0;
+        if (maximizing) alpha = Math.max(alpha, best);
+        else beta = Math.min(beta, best);
+        if (alpha >= beta) return best;
+
+        const moves = this.moveBuf[ply];
+        const statics = this.scoreBuf[ply];
+        this.fields.computeTurnMasks(state);
+        this.moveGen.generate(state, this.fields, moves, statics);
+
+        const kills = this.orderBuf[ply];
+        kills.length = 0;
+        for (let i = 0; i < moves.length; i++) {
+            if (moveAction(moves[i]) === ACT_ATTACK && state.hp[moveTarget(moves[i])] === 1) kills.push(i);
+        }
+        kills.sort((a, b) => statics[b] - statics[a]);
+        // Tắt bucketing là chế độ kiểm tra đối xứng, lúc đó không được bỏ nước nào
+        const count = this.moveGen.maxBuckets === Infinity ? kills.length : Math.min(kills.length, KILL_MOVES);
+
+        for (let k = 0; k < count; k++) {
+            this.nodes++;
+            state.make(moves[kills[k]]);
+            const score = this._searchKills(state, alpha, beta, ply + 1, left - 1);
+            state.unmake();
+
+            if (maximizing) {
+                best = Math.max(best, score);
+                alpha = Math.max(alpha, best);
+            } else {
+                best = Math.min(best, score);
+                beta = Math.min(beta, best);
+            }
+            if (alpha >= beta) break;
+        }
+        return best;
+    }
+
+    // Lọc nhanh bằng bản đồ đe doạ, vốn rộng hơn thực tế nên không bỏ sót
+    _canKill(state) {
+        for (let j = 0; j < state.n; j++) {
+            if (state.hp[j] !== 1 || state.team[j] === state.currentTeam) continue;
+            if (this.fields.threatNow[state.idx(j)] & this.evaluator.teamMask(state.currentTeam)) return true;
+        }
+        return false;
+    }
+
     _extractPv(state, depth) {
         const pv = [];
         let pushed = 0;
         for (let d = 0; d < depth && d < 12; d++) {
-            hashState(state, this._hash);
+            hashState(state, this._hash, this.expert);
             const idx = this._hash[0] & this.ttMask;
             if (this.ttKey[idx] !== this._hash[1]) break;
             const move = this.ttMove[idx];

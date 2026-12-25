@@ -22,6 +22,7 @@ class GameInstance {
         this.kind = 'pvp';
         this.controllers = {};
         this.houseLevel = null;
+        this.aiKey = null; // lets the page of whoever started the match run the AI
         this.botJoined = false;
         this.seated = new Set(); // teams whose bot has joined
         this.starting = false;
@@ -657,6 +658,16 @@ class GameInstance {
         } catch (error) {
             console.error(`Match log failed for ${this.matchId}:`, error);
         }
+    }
+
+    // Over with no result, so it is not logged as a match
+    abandon(reason) {
+        this.status = 'finished';
+        this.endReason = reason;
+        if (!this.replay) return;
+        this.replay.endedAt = new Date().toISOString();
+        this.replay.endReason = reason;
+        this._writeReplay();
     }
 
     _writeReplay() {

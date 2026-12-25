@@ -150,7 +150,6 @@
 
 /* Level and side pickers */
 .choice-row { display: grid; gap: 0.5rem; }
-.choice-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .choice-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .choice-row label { position: relative; cursor: pointer; }
 .choice-row input { position: absolute; opacity: 0; inset: 0; }
