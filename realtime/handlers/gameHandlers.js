@@ -1,5 +1,6 @@
 import matchService from '../../services/matchService.js';
 import gameManager from '../../services/gameRuntime.js';
+import { broadcastViewers } from '../../services/gameBroadcast.js';
 
 // How long a player who lost the connection (or reloaded) has to come back before forfeiting
 const RECONNECT_GRACE_MS = Number(process.env.RECONNECT_GRACE_MS) || 60000;
@@ -322,6 +323,10 @@ class GameHandlers {
                 return;
             }
 
+            if (socket.spectatingMatchId && socket.spectatingMatchId !== matchId) {
+                socket.leave(`game_${socket.spectatingMatchId}`);
+                broadcastViewers(socket.spectatingMatchId);
+            }
             socket.join(`game_${matchId}`);
             socket.spectatingMatchId = matchId;
             socket.currentGameId = null;
@@ -342,6 +347,8 @@ class GameHandlers {
                 }))
             });
 
+            broadcastViewers(matchId);
+
             if (gameInstance.status === 'finished') {
                 socket.emit('game:ended', {
                     matchId,
@@ -360,6 +367,7 @@ class GameHandlers {
     // before it counts as a forfeit
     handleDisconnect(socket, io) {
         try {
+            if (socket.spectatingMatchId) broadcastViewers(socket.spectatingMatchId);
             const matchId = socket.currentGameId;
             if (!matchId) return;
             const { userId, username } = socket;

@@ -15,13 +15,21 @@ function escapeHtml(text) {
 
 // Initialize everything after DOM is loaded
 let lastWaitingMatches = [];
+let lastRooms = [];
+let lastLive = [];
 let onlineCountCache = 0;
+
+function updateOnlineCount(count) {
+    onlineCountCache = count;
+    document.getElementById('online-count').textContent = t('home.online', { n: count });
+}
 
 document.addEventListener('DOMContentLoaded', () => {
     initI18n();
     initAccount();
     window.addEventListener('sc:lang', () => {
         displayWaitingMatches(lastWaitingMatches);
+        displayLiveMatches(lastLive);
         if (onlineCountCache != null) updateOnlineCount(onlineCountCache);
     });
     // Initialize chat functionality
@@ -231,12 +239,6 @@ function initializeChat() {
         chatMessages.scrollTop = chatMessages.scrollHeight;
     }
     
-    function updateOnlineCount(count) {
-        if (onlineCount) {
-            onlineCountCache = count;
-            onlineCount.textContent = t('home.online', { n: count });
-        }
-    }
     
     function updateOnlineUsersList(users) {
         if (!onlineUsersList) return;
@@ -287,8 +289,10 @@ function initializeWaitingMatches() {
 // Load waiting matches from server
 async function loadWaitingMatches() {
     try {
-        const response = await fetch('/api/matches/waiting');
-        const data = await response.json();
+        const [data, rooms, live] = await Promise.all(['/api/matches/waiting', '/api/rooms', '/api/matches/live']
+            .map(url => fetch(url).then(response => response.json())));
+        lastRooms = rooms.rooms || [];
+        displayLiveMatches(live.matches || []);
         
         if (data.success) {
             displayWaitingMatches(data.matches);
@@ -307,7 +311,7 @@ function displayWaitingMatches(matches) {
     const waitingMatchesContainer = document.getElementById('waiting-matches');
     lastWaitingMatches = matches || [];
     
-    if (!matches || matches.length === 0) {
+    if (lastWaitingMatches.length === 0 && lastRooms.length === 0) {
         waitingMatchesContainer.innerHTML = `
             <div class="text-center text-gray-500 text-sm">
                 ${t('home.noMatches')}
@@ -318,7 +322,16 @@ function displayWaitingMatches(matches) {
     
     waitingMatchesContainer.innerHTML = '';
     
-    matches.forEach(match => {
+    lastRooms.forEach(room => {
+        waitingMatchesContainer.appendChild(lobbyRow({
+            title: `🔒 ${t('home.botRoom', { bot: room.host.bot?.name || '?' })}`,
+            detail: t(room.isMember ? 'home.yourRoom' : 'home.createdBy', { name: room.host.user.name }),
+            href: `room.html?id=${encodeURIComponent(room.id)}`,
+            button: t(room.isMember ? 'home.backToRoom' : 'home.joinBtn')
+        }));
+    });
+    
+    lastWaitingMatches.forEach(match => {
         const matchDiv = document.createElement('div');
         matchDiv.className = 'bg-gray-700 rounded-lg p-4 border border-gray-600 hover:border-blue-500 transition-colors';
         
@@ -349,6 +362,46 @@ function displayWaitingMatches(matches) {
         
         waitingMatchesContainer.appendChild(matchDiv);
     });
+}
+
+// A row that leads to another page
+function lobbyRow({ title, detail, href, button }) {
+    const row = document.createElement('div');
+    row.className = 'flex items-center justify-between gap-3 bg-gray-700 rounded-lg p-4 border border-gray-600';
+    row.innerHTML = `
+        <div class="min-w-0">
+            <div class="font-medium text-white break-words"></div>
+            <div class="text-sm text-gray-300"></div>
+        </div>
+        <a class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded whitespace-nowrap"></a>
+    `;
+    const [name, info] = row.firstElementChild.children;
+    name.textContent = title;
+    info.textContent = detail;
+    const link = row.querySelector('a');
+    link.href = href;
+    link.textContent = button;
+    return row;
+}
+
+// Bot matches being played. Watching needs no key and no account.
+function displayLiveMatches(matches) {
+    lastLive = matches;
+    const list = document.getElementById('live-matches');
+    if (!matches.length) {
+        list.innerHTML = `<div class="text-center text-gray-400 text-sm">${t('home.noLive')}</div>`;
+        return;
+    }
+    list.replaceChildren(...matches.map(match => lobbyRow({
+        title: `${match.blue.name} vs ${match.red.name}`,
+        detail: [
+            t('home.liveRound', { n: match.round }),
+            match.level && t(`bots.${match.level}`),
+            t('watch.viewers', { n: match.viewers })
+        ].filter(Boolean).join(' • '),
+        href: `watch.html?matchId=${encodeURIComponent(match.id)}`,
+        button: t('home.watch')
+    })));
 }
 
 // Display waiting matches error

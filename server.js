@@ -47,7 +47,7 @@ function sendPublicHtml(fileName, req, res) {
 app.use('/api', attachIdentity);
 
 // Every page visit gets an identity, so sockets and API calls never have to trust the browser
-app.get(['/', '/index.html', '/play-with-ai.html', '/lobby.html', '/play.html', '/replay.html', '/bots.html', '/watch.html', '/profile.html', '/leaderboard.html'], attachIdentity, (req, res) => {
+app.get(['/', '/index.html', '/play-with-ai.html', '/lobby.html', '/play.html', '/replay.html', '/bots.html', '/room.html', '/watch.html', '/profile.html', '/leaderboard.html'], attachIdentity, (req, res) => {
     const file = (req.path === '/' || req.path === '/index.html') ? 'index.html' : req.path.replace(/^\//, '');
     ensureIdentity(req, res);
     sendPublicHtml(file, req, res);
@@ -102,9 +102,10 @@ app.use('/ai-processor', express.static(path.join(__dirname, 'ai-processor'), {
 // Parse JSON bodies. Replays post the full action log.
 app.use(express.json({ limit: '1mb' }));
 
-// Bot tokens, session cookies and login codes work like passwords, so they must not reach the log
+// Bot tokens, room keys, session cookies and login codes work like passwords, so they must not reach the log
 const hideSecrets = text => String(text)
     .replace(/scb_\w+/gi, 'scb_***')
+    .replace(/("key":\s*")[^"]*/g, '$1***')
     .replace(/(sc_session|sc_oauth)=[^;"\s]+/g, '$1=***')
     .replace(/([?&](?:code|state)=)[^&"\s]+/g, '$1***');
 
@@ -131,12 +132,14 @@ app.use((req, res, next) => {
 import matchesRouter from './api/matches.js';
 import replaysRouter from './api/replays.js';
 import botsRouter from './api/bots.js';
+import roomsRouter from './api/rooms.js';
 import authRouter from './api/auth.js';
 import profilesRouter from './api/profiles.js';
 import leaderboardRouter from './api/leaderboard.js';
 app.use('/api/matches', matchesRouter);
 app.use('/api/replays', replaysRouter);
 app.use('/api/bots', botsRouter);
+app.use('/api/rooms', roomsRouter);
 app.use('/api/auth', authRouter);
 app.use('/api/profiles', profilesRouter);
 app.use('/api/leaderboard', leaderboardRouter);

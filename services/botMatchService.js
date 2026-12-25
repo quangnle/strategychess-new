@@ -4,7 +4,7 @@ import { findBotByToken } from './botStore.js';
 import { DEFAULT_ROSTERS, sanitizeRoster } from './roster.js';
 import { applyLoggedAction, toReplayEntry } from '../core-logic/replay-actions.js';
 import { checkBotAction } from './botActionCheck.js';
-import { isBotSeatConnected } from './gameBroadcast.js';
+import { isBotSeatConnected, viewerCount } from './gameBroadcast.js';
 
 const LEVELS = new Set(['easy', 'medium', 'hard']);
 const HOUSE_AI_ID = 'house_ai';
@@ -78,6 +78,28 @@ export function createBotMatch(bot, body = {}) {
 export function createVersusMatch(blue, red) {
     const side = bot => ({ id: bot.id, name: bot.name, type: 'user_bot', roster: bot.roster || DEFAULT_ROSTERS.blue });
     return seatMatch({ blue: side(blue), red: side(red) }).matchId;
+}
+
+// Bot matches being played now, newest first, for the lobby
+export function listLiveMatches() {
+    return gameManager.listGames()
+        .filter(game => game.kind === 'bot' && game.status === 'active' && (game.botJoined || game.starting))
+        .sort((a, b) => b.createdAt - a.createdAt)
+        .map(game => {
+            const players = matchService.store.getMatchPlayers(game.matchId);
+            const side = team => {
+                const player = players.find(({ team: seat }) => seat?.teamId === team);
+                return { name: player?.username || team, hero: player?.team?.hero?.type || null };
+            };
+            return {
+                id: game.matchId,
+                blue: side('blue'),
+                red: side('red'),
+                level: game.houseLevel,
+                round: game.gameLogic.roundNo,
+                viewers: viewerCount(game.matchId)
+            };
+        });
 }
 
 // Seats played by users' bots, as [{ team, playerId }]

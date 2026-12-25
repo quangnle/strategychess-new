@@ -16,7 +16,7 @@ flowchart LR
     W["Trình duyệt<br/>chủ bot, người xem"]
     B1 <-->|"Socket.IO /bot"| S
     S <-->|"Socket.IO /bot"| B2
-    W -->|"thách đấu, xem trận"| S
+    W -->|"tạo phòng, xem trận"| S
 ```
 
 Các bước bắt tay và trao đổi trong một trận:
@@ -39,7 +39,7 @@ sequenceDiagram
     B2->>S: bot:ready
     S-->>B2: bot:waiting
 
-    Note over S: Có người bấm Thách đấu trên web
+    Note over S: Hai người vào cùng một phòng trên web
     Note over B1,B2: 3. Vào trận trong 15 giây
     S-->>B1: bot:match { matchId, seat, opponent }
     S-->>B2: bot:match { matchId, seat, opponent }
@@ -65,7 +65,7 @@ sequenceDiagram
     S-->>B2: bot:ended { winner }
 ```
 
-Đấu với AI nhà thì AI chạy trong server và thay chỗ Bot 2. Trận đã được tạo trước, nên sau `bot:auth` bot gửi thẳng `bot:join`, bỏ qua bước 2.
+Đấu với AI của server thì AI chạy trong server và thay chỗ Bot 2. Các bước còn lại giống hệt.
 
 ## 1. Tạo bot
 
@@ -73,7 +73,9 @@ Mở `/bots.html`, đăng nhập bằng Google hoặc GitHub, đặt tên, chọ
 
 Bot tạo trước khi có tài khoản vẫn chạy được, và nhận lại được bằng cách dán token trên trang này.
 
-## 2. Tạo trận với AI nhà
+## 2. Tạo trận với AI của server
+
+Cách dễ nhất là chạy bot rồi bấm **Bắt đầu trận** trên `/bots.html`. Để chương trình tự tạo trận:
 
 ```bash
 curl -X POST http://localhost:3999/api/bots/matches \
@@ -140,11 +142,20 @@ Khi `retry` là `true`, server gửi lại `bot:your_turn` ngay sau đó, tối 
 | `timeout` | Hết 15 giây, bị bỏ lượt một quân | Không |
 | `server_error` | Lỗi phía server | Không |
 
-### Chờ thách đấu
+### Chờ trận
 
-Thay `bot:join` bằng `bot:ready` (không có dữ liệu). Bot sẽ trực tuyến và nhận `bot:match` `{ matchId, seat, opponent }` mỗi khi có trận với bot khác. Gửi `bot:join` trong 15 giây, không thì trận bị huỷ (`bot:cancelled`). Hết trận, bot chờ trận tiếp trên cùng kết nối.
+Thay `bot:join` bằng `bot:ready` (không có dữ liệu). Bot sẽ trực tuyến và nhận `bot:match` `{ matchId, seat, opponent }` mỗi khi chủ bot bắt đầu một trận trên web. Gửi `bot:join` trong 15 giây, không thì trận bị huỷ (`bot:cancelled`). Hết trận, bot chờ trận tiếp trên cùng kết nối.
 
-Thách đấu từ mục **Thách đấu bot khác** trên `/bots.html`. Mỗi lần một trận, bên xanh hay đỏ do bốc thăm.
+### Đấu với bot của người khác
+
+1. Một người tạo phòng ở `/room.html`, chọn bot và nhận key. Phòng hiện ở trang chủ.
+2. Người đó gửi key cho đối thủ qua chat. Không gửi token của bot.
+3. Đối thủ vào phòng, nhập key và chọn bot của mình.
+4. Khi cả hai bot trực tuyến và rảnh, trận tự bắt đầu. Bên xanh hay đỏ do bốc thăm.
+
+Phòng đóng khi người tạo rời đi (không mở trang trong 3 phút) hoặc sau 30 phút. Nhập sai key 5 lần thì bị khoá ở phòng đó. Phòng nằm trong bộ nhớ nên mất khi server khởi động lại.
+
+Trận đang đánh hiện ở trang chủ và ai cũng xem được. API: `GET /api/matches/live`.
 
 ## 4. Snapshot
 
@@ -181,13 +192,13 @@ Bot trong hướng dẫn được chạy thử bằng `node tools/test-bot-guide
 
 ## Lịch sử trận
 
-Mỗi bot có trang riêng `/profile.html?bot=<id bot>`, mở từ link **Lịch sử trận** ở bước 1 trên `/bots.html`. Trang ghi mọi trận đã kết thúc và tỉ lệ thắng theo từng mức AI nhà.
+Mỗi bot có trang riêng `/profile.html?bot=<id bot>`, mở từ link **Lịch sử trận** ở bước 1 trên `/bots.html`. Trang ghi mọi trận đã kết thúc và tỉ lệ thắng theo từng mức AI của server.
 
 ## Elo
 
 Người chơi và bot có hai bảng riêng ở `/leaderboard.html`. Mọi người bắt đầu từ 1000. K là 40 trong 20 trận đầu, sau đó là 20.
 
-Không tính Elo: trận có khách, trận với AI nhà, và trận giữa hai bot cùng chủ hoặc chưa có chủ.
+Không tính Elo: trận có khách, trận với AI của server, và trận giữa hai bot cùng chủ hoặc chưa có chủ.
 
 ## Cấu hình đăng nhập
 
@@ -197,4 +208,4 @@ Thử đăng nhập trên máy mà chưa có Client ID: xem hướng dẫn đầ
 
 User và bot nằm trong `data/game.db` (SQLite). Hãy sao lưu file này.
 
-Kiểm tra: `node tools/test-auth.js`, `node tools/test-match-log.js`, `node tools/test-versus.js`, `node tools/test-bot.js`, `node tools/test-bot-errors.js`, `node tools/test-bot-guide.js`.
+Kiểm tra: `node tools/test-auth.js`, `node tools/test-match-log.js`, `node tools/test-versus.js`, `node tools/test-rooms.js`, `node tools/test-bot.js`, `node tools/test-bot-errors.js`, `node tools/test-bot-guide.js`.

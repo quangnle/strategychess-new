@@ -1,5 +1,5 @@
-// Bot against bot on a throwaway server: the sample bots play challenges while
-// online, plus no-shows, reconnects, forfeits, double starts, and who gets rated.
+// Bot against bot on a throwaway server: the sample bots play matches started in
+// rooms, plus no-shows, reconnects, forfeits, double starts, and who gets rated.
 //
 //   node tools/test-versus.js
 
@@ -44,15 +44,35 @@ function owner(name) {
     const cookie = `u.${crypto.randomBytes(32).toString('base64url')}`;
     getDb().prepare('INSERT INTO sessions VALUES (?, ?, ?, ?)')
         .run(crypto.createHash('sha256').update(cookie).digest('hex'), id, new Date().toISOString(), Date.now() + 1e7);
-    return { id, cookie };
+    const who = { id, cookie };
+    owners.push(who);
+    return who;
+}
+function makeBot(who, name, roster) {
+    const created = createBot(who.id, name, roster);
+    created.bot.ownedBy = who.id;
+    return created;
 }
 const get = url => fetch(origin + url).then(res => res.json());
-const challenge = (who, bot, opponent) => fetch(`${origin}/api/bots/${bot.bot.id}/challenge`, {
-    method: 'POST',
+const call = (who, method, url, body) => fetch(origin + url, {
+    method,
     headers: { 'Content-Type': 'application/json', Cookie: `sc_session=${who.cookie}` },
-    body: JSON.stringify({ opponentId: opponent.bot.id })
+    body: body && JSON.stringify(body)
 }).then(res => res.json());
-const online = async () => (await get('/api/bots/online')).bots;
+const owners = [];
+const ownerOf = ({ bot }) => owners.find(({ id }) => bot.ownedBy === id);
+// Every bot that is running now
+const online = async () => (await Promise.all(owners.map(who => call(who, 'GET', '/api/bots'))))
+    .flatMap(({ bots }) => bots).filter(bot => bot.online);
+
+// Two owners meet in a room. Returns the match once the server has started it.
+async function challenge(host, guest) {
+    const { room } = await call(ownerOf(host), 'POST', '/api/rooms', { botId: host.bot.id });
+    const joined = await call(ownerOf(guest), 'POST', `/api/rooms/${room.id}/join`, { key: room.key, botId: guest.bot.id });
+    if (!joined.success) throw new Error(joined.error);
+    const matchId = await until(async () => (await get(`/api/rooms/${room.id}`)).room.matchId, 10000);
+    return { matchId, room };
+}
 const stateOf = async matchId => (await get(`/api/matches/${matchId}/public-state`)).state;
 const eloOf = async bot => (await get(`/api/profiles/bots/${bot.bot.id}`)).bot;
 
@@ -84,9 +104,9 @@ let server;
 try {
     const an = owner('An An');
     const binh = owner('Binh');
-    const random = createBot(an.id, 'Random');
-    const starter = createBot(binh.id, 'Starter', { hero: 'Nizza', units: ['Ranger', 'Ranger', 'Ranger', 'Assassin', 'Assassin'] });
-    const sibling = createBot(an.id, 'Sibling');
+    const random = makeBot(an, 'Random');
+    const starter = makeBot(binh, 'Starter', { hero: 'Nizza', units: ['Ranger', 'Ranger', 'Ranger', 'Assassin', 'Assassin'] });
+    const sibling = makeBot(an, 'Sibling');
 
     server = spawn('node', ['server.js'], {
         cwd: root, stdio: ['ignore', log, log],
@@ -97,19 +117,17 @@ try {
     fs.writeFileSync(path.join(dir, 'random-bot.mjs'), await (await fetch(`${origin}/random-bot.mjs`)).text());
     fs.writeFileSync(path.join(dir, 'my-bot.mjs'), starterBot(false));
 
-    check('a challenge needs the opponent online', (await challenge(an, random, starter)).code === 'opponent_offline');
     const randomRun = run('random-bot.mjs', random);
     const starterRun = run('my-bot.mjs', starter);
     const both = await until(async () => { const bots = await online(); return bots.length === 2 && bots; }, 8000);
-    check('waiting bots are listed with owner and Elo', both.some(bot => bot.owner.name === 'Binh' && bot.elo === 1000 && !bot.watchUrl), both);
-    check('nobody can challenge with another owner\'s bot', (await challenge(binh, random, starter)).code === 'not_found');
-    check('a bot cannot play itself', (await challenge(an, random, random)).code === 'same_bot');
+    check('owners see that their bots are online', both.every(bot => bot.elo === 1000 && !bot.watchUrl), both);
 
     // One match, then another on the same two running programs
     for (const round of [1, 2]) {
-        const { matchId } = await challenge(an, random, starter);
+        const { matchId } = await challenge(random, starter);
         if (round === 1) {
-            check('a playing bot is busy', ['bot_busy', 'opponent_busy'].includes((await challenge(binh, starter, random)).code));
+            const busy = await call(an, 'POST', '/api/bots/matches', { botId: random.bot.id });
+            check('a playing bot cannot start another match', busy.code === 'bot_busy', busy);
             check('a playing bot links to its match', (await online()).every(bot => bot.watchUrl?.includes(matchId)));
         }
         const state = await until(async () => { const s = await stateOf(matchId); return s.status === 'finished' && s; });
@@ -135,7 +153,7 @@ try {
     let one = puppet(random);
     let two = puppet(starter);
     await until(async () => (await online()).length === 2, 5000);
-    const missed = await challenge(an, random, starter);
+    const missed = await challenge(random, starter);
     const invite = await one.seen('bot:match');
     check('both bots are invited', invite.matchId === missed.matchId && invite.opponent === 'Starter' && ['blue', 'red'].includes(invite.seat), invite);
     one.socket.emit('bot:join', { matchId: missed.matchId });
@@ -144,7 +162,7 @@ try {
     check('a cancelled match is not rated', (await eloOf(random)).rated === 2);
 
     // Reconnect
-    const { matchId } = await challenge(an, random, starter);
+    const { matchId } = await challenge(random, starter);
     one.socket.emit('bot:join', { matchId });
     two.socket.emit('bot:join', { matchId });
     const turns = () => one.count('bot:your_turn') + two.count('bot:your_turn');
@@ -183,7 +201,7 @@ try {
     one = puppet(random);
     two = puppet(sibling);
     await until(async () => (await online()).length === 2, 5000);
-    const friendly = await challenge(an, random, sibling);
+    const friendly = await challenge(random, sibling);
     one.socket.emit('bot:join', { matchId: friendly.matchId });
     two.socket.emit('bot:join', { matchId: friendly.matchId });
     await two.seen('bot:joined');

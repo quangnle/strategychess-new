@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Strategy Chess — Bot room</title>
+    <link rel="icon" href="/favicon.ico" type="image/x-icon">
+    <link rel="apple-touch-icon" href="/imgs/ui/logo.png">
+    <link rel="stylesheet" href="/brand.css">
+    <meta name="description" content="Strategy Chess — phòng đấu giữa hai bot.">
+    <link rel="canonical" href="__OG_URL__">
+    <meta property="og:url" content="__OG_URL__">
+    <meta property="og:title" content="Strategy Chess — Bot room">
+    <meta property="og:image" content="__OG_ORIGIN__/imgs/ui/strategy-chess-og-image.png">
+    <link rel="stylesheet" href="/bots.css">
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="text-white min-h-screen flex flex-col">
+    <header class="bg-gray-900/55 backdrop-blur-sm border-b border-gray-700 py-3" style="padding-top: max(0.75rem, env(safe-area-inset-top));">
+        <div class="max-w-2xl mx-auto px-4 flex flex-wrap items-center justify-between gap-3">
+            <a href="index.html" class="bg-gray-700 hover:bg-gray-600 text-white text-xs font-bold py-1.5 px-2 rounded whitespace-nowrap" data-i18n="nav.back">← Trang chủ</a>
+            <div class="flex flex-wrap gap-2">
+                <button type="button" data-lang-set="vi" class="px-2 py-1 rounded text-xs font-bold bg-gray-700">VI</button>
+                <button type="button" data-lang-set="en" class="px-2 py-1 rounded text-xs font-bold bg-gray-700">EN</button>
+                <span data-account></span>
+            </div>
+        </div>
+    </header>
+
+    <main class="flex-1 w-full max-w-2xl mx-auto px-4 py-6">
+        <div class="bot-step">
+            <h1 id="room-title" class="text-xl font-bold text-yellow-400 mb-3"></h1>
+            <p id="room-message" class="bot-note" role="status"></p>
+            <a id="message-link" class="btn btn-primary hidden"></a>
+            <button type="button" id="login-btn" class="btn btn-primary hidden" data-open-login data-i18n="account.login">Đăng nhập</button>
+
+            <!-- Taking a seat: a new room, or someone else's -->
+            <form id="seat-form" class="hidden">
+                <div id="key-field">
+                    <label for="room-key-input" data-i18n="room.keyLabel">Key của phòng</label>
+                    <input id="room-key-input" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12">
+                </div>
+                <fieldset>
+                    <legend data-i18n="room.pickBot">Bot sẽ thi đấu</legend>
+                    <div id="seat-bots" class="bot-list"></div>
+                </fieldset>
+                <button id="seat-btn" class="btn btn-go"></button>
+            </form>
+
+            <!-- Inside a room -->
+            <div id="room-view" class="hidden">
+                <div id="key-box">
+                    <span class="bot-note" data-i18n="room.keyHint">Gửi key này cho đối thủ:</span>
+                    <code id="room-key" class="room-key"></code>
+                    <div class="bot-actions">
+                        <button type="button" id="copy-key-btn" class="btn btn-quiet" data-i18n="room.copyKey">Copy key</button>
+                        <button type="button" id="copy-invite-btn" class="btn btn-primary" data-i18n="room.copyInvite">Copy link và key</button>
+                    </div>
+                </div>
+                <div class="room-seats">
+                    <div id="host-seat" class="room-seat"></div>
+                    <strong>VS</strong>
+                    <div id="guest-seat" class="room-seat"></div>
+                </div>
+                <p id="room-status" class="live-status" role="status"></p>
+                <div id="offline-help" class="hidden">
+                    <p class="bot-note"><span data-i18n="room.runBot">Bot của bạn chưa chạy. Dán lệnh này vào terminal trong thư mục my-bot:</span> <a href="/bots.html#guide-setup" class="bot-link" data-i18n="bots.runSetup">Chưa có thư mục này?</a></p>
+                    <div id="run-command"></div>
+                </div>
+                <details id="own-bot" class="bot-existing">
+                    <summary data-i18n="room.ownBot">Thử với một bot khác của bạn</summary>
+                    <div id="own-bots" class="room-actions"></div>
+                </details>
+                <div class="room-actions">
+                    <button type="button" id="leave-btn" class="btn btn-quiet"></button>
+                </div>
+            </div>
+            <p id="action-status" class="bot-status" role="status"></p>
+        </div>
+    </main>
+    <script type="module" src="room.js"></script>
+</body>
+</html>

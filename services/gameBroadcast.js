@@ -32,6 +32,15 @@ export function broadcastGameEvent(matchId, event, payload) {
     gameNamespace?.to(`game_${matchId}`).emit(event, payload);
 }
 
+// People on the watch page. Bots connect to another namespace, so they do not count.
+export function viewerCount(matchId) {
+    return gameNamespace?.adapter?.rooms?.get(`game_${matchId}`)?.size || 0;
+}
+
+export function broadcastViewers(matchId) {
+    broadcastGameEvent(matchId, 'game:viewers', { matchId, count: viewerCount(matchId) });
+}
+
 // Both bots of a match share `bot_<match>`; each seat also has its own room
 export function emitBotSeat(matchId, team, event, payload) {
     botNamespace?.to(`bot_${matchId}_${team}`).emit(event, payload);

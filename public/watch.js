@@ -13,6 +13,7 @@ let names = { blue: '', red: '' };
 let queue = [];
 let stepTimer = null;
 let speed = 1;
+let viewers = 0;
 let result = null; // winner, once the server has announced the end
 let view = { key: 'watch.loading' }; // what the page says now, kept so it can be re-translated
 
@@ -31,6 +32,7 @@ function render() {
     $('watch-status').textContent = text;
     $('loading-text').textContent = text;
     $('loading-overlay').classList.toggle('hidden', !!graphics);
+    $('viewers').textContent = viewers ? t('watch.viewers', { n: viewers }) : '';
     $('watch-title').textContent = names.blue ? `${names.red} vs ${names.blue}` : t('watch.title');
     $('speed').setAttribute('aria-label', t('watch.speed'));
     document.querySelectorAll('[data-speed]').forEach(btn =>
@@ -126,6 +128,11 @@ function start() {
         if (!graphics) return;
         result = data;
         schedule(0);
+    });
+
+    socket.on('game:viewers', ({ count }) => {
+        viewers = count;
+        render();
     });
 
     // One of the two bots never showed up

@@ -71,13 +71,13 @@ export function connectionDiagrams(vi) {
     };
     const link = (x1, x2, y) => `<line x1="${x1}" y1="${y}" x2="${x2}" y2="${y}" class="dg-line"/>${head(x1, y, 180)}${head(x2, y, 0)}`;
 
-    const overview = svg(222, L('Bot 1 và Bot 2 cùng kết nối tới server. Trình duyệt dùng để thách đấu và xem trận.', 'Bot 1 and Bot 2 both connect to the server. The browser is used to challenge and to watch.'),
+    const overview = svg(222, L('Bot 1 và Bot 2 cùng kết nối tới server. Trình duyệt dùng để tạo phòng và xem trận.', 'Bot 1 and Bot 2 both connect to the server. The browser is used for rooms and to watch.'),
         box(75, 20, 140, 84, 'dg-blue', [names.a[0], names.a[1], L('chọn nước đi', 'picks the actions')]) +
         box(260, 8, 156, 108, 'dg-gold', ['Server', L('giữ bàn cờ và luật', 'keeps board and rules'), L('tính giờ', 'runs the clock'), L('lưu kết quả, Elo', 'saves results, Elo')]) +
         box(445, 20, 140, 84, 'dg-red', [names.b[0], names.b[1], L('chọn nước đi', 'picks the actions')]) +
         link(148, 179, 62) + link(341, 372, 62) +
         `<line x1="260" y1="164" x2="260" y2="119" class="dg-line"/>${head(260, 119, -90)}` +
-        text(330, 146, L('thách đấu, xem trận', 'challenge, watch'), 'dg-small') +
+        text(330, 146, L('tạo phòng, xem trận', 'rooms, watching'), 'dg-small') +
         box(260, 166, 200, 50, 'dg-gray', [L('Trình duyệt', 'Browser'), L('chủ bot, người xem', 'bot owner, spectators')]));
 
     const handshake = sequence(L('Các bước bắt tay giữa hai bot và server', 'Handshake steps between two bots and the server'), names, [
@@ -87,7 +87,7 @@ export function connectionDiagrams(vi) {
         { phase: L('2. Báo sẵn sàng', '2. Say you are ready') },
         { who: 'both', send: 'bot:ready' },
         { who: 'both', get: 'bot:waiting' },
-        { note: L('Có người bấm Thách đấu trên web', 'Someone clicks Challenge on the site') },
+        { note: L('Hai người vào cùng một phòng trên web', 'Both owners enter one room on the site') },
         { phase: L('3. Vào trận (trong 15 giây)', '3. Join the match (within 15 seconds)') },
         { who: 'both', get: 'bot:match', data: '{ matchId, seat, opponent }' },
         { who: 'both', send: 'bot:join', data: '{ matchId }' },

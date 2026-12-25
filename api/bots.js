@@ -4,15 +4,14 @@ import {
     listOwnedBots, publicBot, rotateToken, updateBot
 } from '../services/botStore.js';
 import { createBotMatch, readBotToken } from '../services/botMatchService.js';
-import { challenge, kickBot, listOnline } from '../services/botLobby.js';
-import { displayName, getUser } from '../services/users.js';
+import { isOnline, kickBot, matchOf, startHouse } from '../services/botLobby.js';
 import { requireUser } from '../services/sessions.js';
 
 const router = express.Router();
 
 const STATUS = {
     not_found: 404, too_many_bots: 409, bot_owned: 409,
-    bot_offline: 409, opponent_offline: 409, bot_busy: 409, opponent_busy: 409
+    bot_offline: 409, bot_busy: 409
 };
 
 const watchUrl = matchId => `/watch.html?matchId=${encodeURIComponent(matchId)}`;
@@ -31,7 +30,10 @@ function reply(handler) {
 // ---- Called by the owner, from the website
 
 router.get('/', requireUser, reply(req => ({
-    bots: listOwnedBots(req.identity.userId).map(publicBot),
+    bots: listOwnedBots(req.identity.userId).map(bot => {
+        const matchId = matchOf(bot.id);
+        return { ...publicBot(bot), online: isOnline(bot.id), watchUrl: matchId && watchUrl(matchId) };
+    }),
     max: MAX_BOTS_PER_USER
 })));
 
@@ -45,14 +47,6 @@ router.post('/:botId/token', requireUser, reply(req => {
     return { token };
 }));
 
-// No acceptance step: both bots just have to be online
-router.post('/:botId/challenge', requireUser, reply(req => {
-    const bot = findOwnedBot(req.identity.userId, req.params.botId);
-    if (!bot) throw Object.assign(new Error('Bot not found'), { code: 'not_found' });
-    const matchId = challenge(bot, req.body?.opponentId);
-    return { matchId, watchUrl: watchUrl(matchId) };
-}));
-
 router.patch('/:botId', requireUser, reply(req => ({ bot: updateBot(req.identity.userId, req.params.botId, req.body || {}) })));
 
 router.delete('/:botId', requireUser, reply(req => {
@@ -60,19 +54,6 @@ router.delete('/:botId', requireUser, reply(req => {
     kickBot(req.params.botId);
     return {};
 }));
-
-// ---- Public
-
-router.get('/online', reply(() => ({
-    bots: listOnline().map(({ bot, matchId }) => {
-        const owner = bot.ownerId && getUser(bot.ownerId);
-        return {
-            ...publicBot(bot),
-            owner: owner ? { id: owner.id, name: displayName(owner) } : null,
-            watchUrl: matchId && watchUrl(matchId)
-        };
-    })
-})));
 
 // ---- Called with a bot token, from anywhere
 
@@ -82,7 +63,8 @@ router.get('/me', (req, res) => {
     res.json({ success: true, bot: publicBot(bot) });
 });
 
-// The bot is named by its token, or by `botId` when its owner is logged in
+// With a token: the match waits for the bot to join by its id.
+// With `botId`, from the website: the bot must be online and is called into the match.
 router.post('/matches', (req, res) => {
     const token = readBotToken(req);
     const bot = token
@@ -90,7 +72,7 @@ router.post('/matches', (req, res) => {
         : req.identity && !req.identity.guest && findOwnedBot(req.identity.userId, req.body?.botId);
     if (!bot) return res.status(401).json({ success: false, error: 'Invalid bot token', code: 'bad_token' });
     try {
-        const created = createBotMatch(bot, req.body || {});
+        const created = (token ? createBotMatch : startHouse)(bot, req.body || {});
         res.json({
             success: true,
             matchId: created.matchId,
@@ -101,7 +83,7 @@ router.post('/matches', (req, res) => {
             state: created.publicState
         });
     } catch (error) {
-        res.status(400).json({ success: false, error: error.message });
+        res.status(STATUS[error.code] || 400).json({ success: false, error: error.message, code: error.code });
     }
 });
 

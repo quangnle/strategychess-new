@@ -3,7 +3,7 @@
 //   npm install socket.io-client
 //   SERVER_URL=http://localhost:3999 BOT_TOKEN=scb_... node random-bot.mjs
 //
-// It stays online and plays every challenge until you stop it with Ctrl+C.
+// It stays online and plays every match you start until you stop it with Ctrl+C.
 // With MATCH_ID=match_... it plays that one match and exits.
 //
 // To write your own bot, change pickAction().
@@ -45,10 +45,10 @@ socket.on('bot:authenticated', (data) => {
 });
 
 socket.on('bot:waiting', () => {
-    console.log('online, waiting for challenges');
+    console.log('online, waiting for matches');
 });
 
-// Someone started a match between your bot and theirs. Join within 15 seconds.
+// A match started for your bot. Join within 15 seconds.
 socket.on('bot:match', ({ matchId, opponent }) => {
     console.log('match against', opponent);
     socket.emit('bot:join', { matchId });

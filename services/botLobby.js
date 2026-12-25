@@ -1,19 +1,17 @@
-// Bots waiting to be challenged, and matches between two of them.
+// Bots waiting online, and the matches they are put in.
 //
 // A bot that sends `bot:ready` stays online and is sent `bot:match` for every
-// match it is put in. Being online is the consent: the owner does not have to
-// accept each challenge.
+// match its owner starts: against House AI, or in a room (botRooms.js).
 
 import gameManager from './gameRuntime.js';
 import matchService from './matchService.js';
-import { createVersusMatch, seatOf } from './botMatchService.js';
+import { createBotMatch, createVersusMatch, seatOf } from './botMatchService.js';
 import { broadcastGameEvent, emitBotRoom } from './gameBroadcast.js';
-import { findBot } from './botStore.js';
 
 const JOIN_MS = Number(process.env.BOT_JOIN_MS) || 15000;
 
 const ready = new Map(); // botId -> socket
-const playing = new Map(); // botId -> matchId of its last match against another bot
+const playing = new Map(); // botId -> matchId of the last match it was sent
 
 function fail(code, message) {
     throw Object.assign(new Error(message), { code });
@@ -56,30 +54,33 @@ export function kickBot(botId) {
     if (ready.has(botId)) dismiss(ready.get(botId), 'Invalid bot token');
 }
 
-// Fresh from the database: names, armies and ratings change while a bot is online
-export function listOnline() {
-    return [...ready.keys()]
-        .map(findBot)
-        .filter(Boolean)
-        .map(bot => ({ bot, matchId: currentMatch(bot.id) }));
-}
+export const isOnline = botId => ready.has(botId);
 
-export function challenge(bot, opponentId) {
-    const opponent = findBot(opponentId);
-    if (!opponent || !ready.has(opponent.id)) fail('opponent_offline', 'That bot is not online');
-    if (opponent.id === bot.id) fail('same_bot', 'A bot cannot play itself');
-    if (!ready.has(bot.id)) fail('bot_offline', 'Your bot is not online');
-    if (currentMatch(bot.id)) fail('bot_busy', 'Your bot is in a match');
-    if (currentMatch(opponent.id)) fail('opponent_busy', 'That bot is in a match');
+// The match a waiting bot is playing right now, or null
+export const matchOf = currentMatch;
 
-    const [blue, red] = Math.random() < 0.5 ? [bot, opponent] : [opponent, bot];
-    const matchId = createVersusMatch(blue, red);
-    for (const { id } of [blue, red]) {
+function seatOnline(matchId, botIds) {
+    for (const id of botIds) {
         playing.set(id, matchId);
         invite(id, matchId);
     }
     setTimeout(() => cancelIfNotStarted(matchId), JOIN_MS).unref();
     return matchId;
+}
+
+// Both bots must be online and free. The sides are drawn at random.
+export function startVersus(bot, opponent) {
+    const [blue, red] = Math.random() < 0.5 ? [bot, opponent] : [opponent, bot];
+    return seatOnline(createVersusMatch(blue, red), [blue.id, red.id]);
+}
+
+// A match against House AI, sent to a bot that is waiting online
+export function startHouse(bot, options) {
+    if (!ready.has(bot.id)) fail('bot_offline', 'Your bot is not online');
+    if (currentMatch(bot.id)) fail('bot_busy', 'Your bot is in a match');
+    const created = createBotMatch(bot, options);
+    seatOnline(created.matchId, [bot.id]);
+    return created;
 }
 
 // A bot that is online but never joins costs nobody a match

@@ -158,7 +158,7 @@ async function testBots({ an, binh }) {
     check('a bot keeps its roster', bot.roster.hero === 'Nizza' && bot.roster.units.length === 5, bot);
     check('a bad roster is refused', (await an.json('POST', '/api/bots', { name: 'B', roster: { hero: 'Nizza', units: [] } })).code === 'bad_roster');
 
-    const match = await an.json('POST', '/api/bots/matches', { botId: bot.id, botTeam: 'red' });
+    const match = await an.json('POST', '/api/bots/matches', { token, botTeam: 'red' });
     check('a match uses the roster', match.state?.teams.red.hero === 'Nizza' && match.state.teams.blue.hero === 'Trezdin', match);
     for (const [label, call] of Object.entries({
         'start a match with': ['POST', '/api/bots/matches', { botId: bot.id }],

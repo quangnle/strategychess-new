@@ -933,6 +933,10 @@ class ServerGameManager {
         return this.activeGames.get(matchId);
     }
     
+    listGames() {
+        return [...this.activeGames.values()];
+    }
+    
     // Xóa game instance
     removeGame(matchId) {
         const game = this.activeGames.get(matchId);

@@ -1,6 +1,7 @@
 import express from 'express';
 import matchService from '../services/matchService.js';
 import gameManager from '../services/gameRuntime.js';
+import { listLiveMatches } from '../services/botMatchService.js';
 import { requireIdentity } from '../services/sessions.js';
 
 const router = express.Router();
@@ -32,6 +33,11 @@ router.get('/waiting', (req, res) => {
             error: error.message
         });
     }
+});
+
+// Bot matches anyone can watch
+router.get('/live', (req, res) => {
+    res.json({ success: true, matches: listLiveMatches() });
 });
 
 // Create a new match
