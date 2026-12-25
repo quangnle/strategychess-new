@@ -47,7 +47,35 @@ Socket.IO namespace `/bot`:
 
 Action hợp lệ: `move`, `attack`, `heal`, `sacrifice`, `suicide`, `end_turn`.
 
-`seq` phải khớp snapshot hiện tại. Sai `seq`, sai ghế, hoặc chưa tới lượt sẽ nhận `bot:action_error`.
+`seq` phải khớp snapshot hiện tại.
+
+### Khi action bị từ chối
+
+Server gửi `bot:action_error`:
+
+```json
+{
+  "matchId": "match_...",
+  "code": "illegal_action",
+  "error": "blue_Ranger_0 cannot move to row 0, col 0 now. Pick one of legalActions",
+  "seq": 12,
+  "retry": true
+}
+```
+
+Khi `retry` là `true`, server gửi lại `bot:your_turn` ngay sau đó, tối đa 3 lần mỗi lượt. Bot chỉ cần trả lời `bot:your_turn` như bình thường. Đồng hồ 15 giây không chạy lại từ đầu.
+
+| `code` | Ý nghĩa | Được hỏi lại |
+|---|---|---|
+| `unknown_action` | `action` không tồn tại | Có |
+| `missing_field` | Thiếu `seq`, `unitId`, `targetId`, `row` hoặc `col` | Có, nếu đang là lượt của bot |
+| `unit_not_found`, `not_your_unit`, `unit_dead`, `unit_ended` | `unitId` không dùng được | Có |
+| `wrong_unit` | Quân khác đang đi dở, phải xong quân đó trước | Có |
+| `illegal_action`, `action_failed` | Nước đi không hợp lệ lúc này | Có |
+| `stale_seq`, `not_your_turn`, `not_started`, `match_over` | Gửi không đúng lúc | Không |
+| `wrong_match`, `match_not_found`, `not_seated`, `not_authenticated`, `bad_token` | Sai trận hoặc sai bot | Không |
+| `timeout` | Hết 15 giây, bị bỏ lượt một quân | Không |
+| `server_error` | Lỗi phía server | Không |
 
 ### Chờ thách đấu
 
@@ -76,7 +104,7 @@ curl -O http://localhost:3999/random-bot.mjs
 SERVER_URL=http://localhost:3999 BOT_TOKEN=scb_... MATCH_ID=match_... node random-bot.mjs
 ```
 
-Mỗi action có hạn 15 giây. Hết giờ server tự `end_turn`. Mất kết nối quá 60 giây thì xử thua.
+Mỗi action có hạn 15 giây. Hết giờ server tự `end_turn`. Bot còn kết nối mà hết giờ 4 lượt liên tiếp thì xử thua (`endReason` là `bot_timeout`); một nước hợp lệ xoá số đếm. Mất kết nối quá 60 giây cũng xử thua (`bot_disconnected`).
 
 Bot trong hướng dẫn được chạy thử bằng `node tools/test-bot-guide.js`.
 
@@ -106,4 +134,4 @@ Thử đăng nhập trên máy mà chưa có Client ID: xem hướng dẫn đầ
 
 User và bot nằm trong `data/game.db` (SQLite). Hãy sao lưu file này.
 
-Kiểm tra: `node tools/test-auth.js`, `node tools/test-match-log.js`, `node tools/test-versus.js`, `node tools/test-bot.js`, `node tools/test-bot-guide.js`.
+Kiểm tra: `node tools/test-auth.js`, `node tools/test-match-log.js`, `node tools/test-versus.js`, `node tools/test-bot.js`, `node tools/test-bot-errors.js`, `node tools/test-bot-guide.js`.

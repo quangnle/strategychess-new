@@ -3,9 +3,14 @@ import gameManager from './gameRuntime.js';
 import { findBotByToken } from './botStore.js';
 import { DEFAULT_ROSTERS, sanitizeRoster } from './roster.js';
 import { applyLoggedAction, toReplayEntry } from '../core-logic/replay-actions.js';
+import { checkBotAction } from './botActionCheck.js';
+import { isBotSeatConnected } from './gameBroadcast.js';
 
 const LEVELS = new Set(['easy', 'medium', 'hard']);
 const HOUSE_AI_ID = 'house_ai';
+// Turns in a row a connected bot may let run out before it loses. With 15 seconds
+// each this is as long as the time a disconnected bot gets to come back.
+const MAX_TIMEOUTS = Number(process.env.BOT_MAX_TIMEOUTS) || 4;
 
 function teamPayload(teamId, roster) {
     return {
@@ -90,29 +95,34 @@ export function controllerForTeam(game, teamId) {
     return game?.controllers?.[teamId] || null;
 }
 
+// `retry` marks mistakes in the action itself: it is still this bot's turn
+function reject(code, error, retry = false) {
+    return { success: false, code, error, retry };
+}
+
 export function applyBotAction({ token, matchId, seq, action, unitId, targetId, row, col }) {
     const bot = findBotByToken(token);
-    if (!bot) return { success: false, error: 'Invalid bot token' };
+    if (!bot) return reject('bad_token', 'Invalid bot token');
 
     const match = matchService.getMatch(matchId);
-    if (!match || match.kind !== 'bot') return { success: false, error: 'Match not found' };
+    if (!match || match.kind !== 'bot') return reject('match_not_found', 'Match not found');
 
     const game = gameManager.getGame(matchId);
-    if (!game) return { success: false, error: 'Game not found' };
-    if (game.status !== 'active') return { success: false, error: 'Game is not active' };
+    if (!game) return reject('match_not_found', 'Game not found');
+    if (game.status !== 'active') return reject('match_over', 'Game is not active');
 
     const botTeam = seatOf(game, bot.id);
-    if (!botTeam) return { success: false, error: 'This bot is not seated in the match' };
-    if (!Number.isInteger(seq) || seq !== game.seq) {
-        return { success: false, error: 'Stale seq' };
-    }
-    if (!game.botJoined) return { success: false, error: 'The match has not started' };
-    if (game.gameLogic.currentTurnTeamId !== botTeam) {
-        return { success: false, error: 'Not your turn' };
-    }
+    if (!botTeam) return reject('not_seated', 'This bot is not seated in the match');
+    const itsTurn = game.botJoined && game.gameLogic.currentTurnTeamId === botTeam;
+    if (!Number.isInteger(seq)) return reject('missing_field', 'Send seq from the latest snapshot, as a whole number', itsTurn);
+    if (seq !== game.seq) return reject('stale_seq', 'Stale seq');
+    if (!game.botJoined) return reject('not_started', 'The match has not started');
+    if (!itsTurn) return reject('not_your_turn', 'Not your turn');
+
+    const mistake = checkBotAction(game, botTeam, { action, unitId, targetId, row, col });
+    if (mistake) return reject(mistake.code, mistake.error, true);
 
     const replayEntry = toReplayEntry(action, { unitId, targetId, row, col });
-    if (!replayEntry.action) return { success: false, error: 'Unknown action' };
 
     const actionData = {};
     if (unitId) actionData.unit = { id: unitId };
@@ -121,7 +131,8 @@ export function applyBotAction({ token, matchId, seq, action, unitId, targetId, 
     if (col !== undefined) actionData.col = col;
 
     const result = gameManager.processAction(matchId, bot.id, replayEntry.action === 'move' ? 'move_unit' : replayEntry.action, actionData);
-    if (!result.success) return result;
+    if (!result.success) return reject('action_failed', result.error, true);
+    game.timeouts[botTeam] = 0;
 
     return {
         ...result,
@@ -136,6 +147,22 @@ export function applyHouseAction(matchId, action, actionData) {
     return gameManager.processAction(matchId, HOUSE_AI_ID, action, actionData);
 }
 
+// The other side wins. The result has the shape publishMatchUpdate expects.
+export function forfeitBot(game, botId, reason) {
+    const opponent = Object.values(game.controllers).find(({ playerId }) => playerId !== botId);
+    game.forfeitGame(opponent.playerId, reason);
+    return {
+        success: true,
+        result: true,
+        action: 'forfeit',
+        gameState: game.getGameState(),
+        gameEnded: true,
+        actionDetails: null
+    };
+}
+
+// Skips one unit, or ends the match when a connected bot keeps not answering.
+// A bot that lost its connection has its own, separate time limit.
 export function applyTimeoutEndTurn(matchId) {
     const game = gameManager.getGame(matchId);
     if (!game || game.status !== 'active') return { success: false, error: 'Game is not active' };
@@ -144,9 +171,18 @@ export function applyTimeoutEndTurn(matchId) {
     const controller = controllerForTeam(game, teamId);
     if (!controller) return { success: false, error: 'No controller for current team' };
 
+    let timeout = null;
+    if (controller.type === 'user_bot' && isBotSeatConnected(matchId, teamId)) {
+        game.timeouts[teamId] += 1;
+        timeout = { team: teamId, count: game.timeouts[teamId], limit: MAX_TIMEOUTS };
+        if (timeout.count >= MAX_TIMEOUTS) {
+            return { ...forfeitBot(game, controller.playerId, 'bot_timeout'), timeout };
+        }
+    }
+
     const unit = game.gameLogic.currentTurnUnit;
     const actionData = unit ? { unit: { id: unit.id } } : {};
-    return gameManager.processAction(matchId, controller.playerId, 'end_turn', actionData);
+    return { ...gameManager.processAction(matchId, controller.playerId, 'end_turn', actionData), timeout };
 }
 
 export { HOUSE_AI_ID, applyLoggedAction };

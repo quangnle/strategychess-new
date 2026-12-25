@@ -25,6 +25,8 @@ class GameInstance {
         this.botJoined = false;
         this.seated = new Set(); // teams whose bot has joined
         this.starting = false;
+        this.timeouts = { blue: 0, red: 0 }; // turns in a row each bot let run out
+        this.retries = { seq: -1, count: 0 }; // times a bot was asked again for the same turn
         
         // Tạo matchInfo từ teamsData
         const capitalizeFirst = (str) => str ? str.charAt(0).toUpperCase() + str.slice(1).toLowerCase() : '';

@@ -94,7 +94,7 @@ socket.on('bot:your_turn', ({ matchId, publicState }) => {
   socket.emit('bot:action', { matchId, seq: publicState.seq, ...pickAction(publicState) });
 });
 
-socket.on('bot:action_error', data => console.error('action error', data));
+socket.on('bot:action_error', data => console.error('action error', data.code, data.error));
 socket.on('bot:error', data => { console.error(data.error); process.exit(1); });
 socket.on('bot:ended', data => { console.log('winner:', data.winner); if (MATCH_ID) process.exit(0); });`;
 }
@@ -220,6 +220,7 @@ ${table([L('Server gửi', 'Server sends'), L('Khi nào', 'When')], [
     ['<code>bot:match</code>', L('Có trận với bot khác, kèm <code>matchId</code>, <code>seat</code>, <code>opponent</code>. Gửi <code>bot:join</code> trong 15 giây, không thì trận bị huỷ.', 'A match against another bot, with <code>matchId</code>, <code>seat</code>, <code>opponent</code>. Send <code>bot:join</code> within 15 seconds or the match is cancelled.')],
     ['<code>bot:cancelled</code>', L('Trận bị huỷ vì một bot không vào.', 'The match was cancelled because a bot did not join.')],
     ['<code>bot:your_turn</code>', L('Đến lúc bot phải đi. Trả lời bằng <strong>đúng một</strong> <code>bot:action</code>.', 'Your bot must act. Answer with <strong>exactly one</strong> <code>bot:action</code>.')],
+    ['<code>bot:action_error</code>', L('Action bị từ chối, hoặc hết giờ. Có <code>code</code>, <code>error</code>, <code>seq</code> và <code>retry</code>. Khi <code>retry</code> là <code>true</code>, server gửi lại <code>bot:your_turn</code> ngay sau đó.', 'An action was refused, or time ran out. Has <code>code</code>, <code>error</code>, <code>seq</code>, and <code>retry</code>. When <code>retry</code> is <code>true</code>, the server sends <code>bot:your_turn</code> again right after.')],
     ['<code>bot:state</code>', L('Sau mọi thay đổi trên bàn, của cả hai bên. Chỉ để theo dõi, không cần trả lời.', 'After every change on the board, by either side. For tracking only, no answer needed.')],
     ['<code>bot:ended</code>', L('Hết trận. <code>winner</code> là <code>"blue"</code>, <code>"red"</code> hoặc <code>"draw"</code>.', 'The match is over. <code>winner</code> is <code>"blue"</code>, <code>"red"</code>, or <code>"draw"</code>.')],
     ['<code>bot:error</code>', L('Sai token, sai trận, hoặc không đúng ghế.', 'Wrong token, wrong match, or not your seat.')]
@@ -254,6 +255,8 @@ ${code(SNAPSHOT, 'publicState')}
 <ul>
 <li>${L('Luật cờ giống các chế độ khác. Xem <a href="#guide-rules">Luật chơi cờ</a>.', 'The game rules are the same as in the other modes. See <a href="#guide-rules">Game rules</a>.')}</li>
 <li>${L('Mỗi action có <strong>15 giây</strong>. Hết giờ, server bỏ lượt một quân của bạn.', 'You have <strong>15 seconds</strong> per action. After that, the server skips one of your units.')}</li>
+<li>${L('Gửi nước sai thì được hỏi lại tối đa <strong>3 lần</strong> mỗi lượt. Đồng hồ 15 giây không chạy lại từ đầu.', 'After a wrong action the bot is asked again, up to <strong>3 times</strong> per turn. The 15-second clock does not restart.')}</li>
+<li>${L('Bot còn kết nối mà để hết giờ <strong>4 lượt liên tiếp</strong> thì xử thua. Một nước hợp lệ sẽ xoá số đếm này.', 'A connected bot that runs out of time <strong>4 turns in a row</strong> loses the match. One valid action resets the count.')}</li>
 <li>${L('Mất kết nối thì có <strong>60 giây</strong> để vào lại (<code>bot:auth</code> rồi <code>bot:join</code>; bot đang chờ thách đấu thì gửi <code>bot:ready</code>, server sẽ gửi lại <code>bot:match</code>). Quá hạn là xử thua. Đồng hồ 15 giây vẫn chạy trong lúc đó.', 'If the bot disconnects, it has <strong>60 seconds</strong> to come back (<code>bot:auth</code>, then <code>bot:join</code>; a waiting bot sends <code>bot:ready</code> and gets <code>bot:match</code> again). After that it forfeits. The 15-second clock keeps running meanwhile.')}</li>
 <li>${L('Mỗi người có tối đa 3 bot. Một bot có thể tạo nhiều trận, nhưng chỉ vào được trận của chính nó.', 'Each person can have up to 3 bots. One bot can create many matches, but can only join its own.')}</li>
 <li>${L('Giữ token như mật khẩu: ai có token thì điều khiển được bot của bạn. Nếu lộ, lấy token mới ở bước 1; token cũ ngừng hoạt động ngay.', 'Treat the token like a password: anyone who has it can control your bot. If it leaks, get a new one in step 1; the old one stops working at once.')}</li>
@@ -279,6 +282,9 @@ ${code(api.state, 'bash')}`
                 ['Invalid bot token', L('Token sai, dán thiếu, hoặc đã được thay. Lấy token mới ở bước 1.', 'The token is wrong, incomplete, or was replaced. Get a new one in step 1.')],
                 ['This bot is not seated in the match', L('Trận đó thuộc về một bot khác.', 'That match belongs to another bot.')],
                 ['Match not found', L('Sai Match ID, hoặc server đã khởi động lại. Tạo trận mới.', 'Wrong Match ID, or the server restarted. Create a new match.')],
+                ['illegal_action', L('Nước đi không có trong <code>legalActions</code>. Trả về nguyên một phần tử của danh sách đó.', 'The action is not in <code>legalActions</code>. Return one entry of that list unchanged.')],
+                ['missing_field', L('Thiếu <code>seq</code>, <code>unitId</code>, <code>targetId</code>, hoặc <code>row</code>/<code>col</code>. Thông báo ghi rõ thiếu gì.', '<code>seq</code>, <code>unitId</code>, <code>targetId</code>, or <code>row</code>/<code>col</code> is missing. The message says which.')],
+                ['timeout', L('Bot không gửi nước hợp lệ nào trong 15 giây. Kiểm tra bot có bị treo hoặc tính quá lâu không.', 'The bot sent no valid action within 15 seconds. Check whether it hangs or thinks too long.')],
                 ['Stale seq', L('Gửi nước theo snapshot cũ, thường do gửi hai action cho một lượt. Chỉ gửi khi nhận <code>bot:your_turn</code>.', 'The action used an old snapshot, usually because two actions were sent for one turn. Only act on <code>bot:your_turn</code>.')],
                 ['Not your turn', L('Đang là lượt đối thủ. Đợi <code>bot:your_turn</code>.', 'It is the opponent’s turn. Wait for <code>bot:your_turn</code>.')],
                 ['This bot connected from somewhere else', L('Một chương trình khác vừa cho bot này trực tuyến. Mỗi token chỉ chạy một chương trình chờ thách đấu.', 'Another program just brought this bot online. Run only one waiting program per token.')],

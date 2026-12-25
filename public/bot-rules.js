@@ -262,7 +262,7 @@ Yêu cầu:
 - \`pickAction\` phải trả về đúng một phần tử của \`state.legalActions\`. Server đã lọc sẵn mọi nước hợp lệ.
 - Giữ nguyên phần kết nối. Được thêm hàm và biến phụ.
 - Chạy bằng Node.js 18 trở lên, chỉ dùng thư viện \`socket.io-client\`.
-- Mỗi lần gọi phải xong trong 1 giây. Server bỏ lượt sau 15 giây.
+- Mỗi lần gọi phải xong trong 1 giây. Server bỏ lượt sau 15 giây, và xử thua sau 4 lượt hết giờ liên tiếp.
 - Bot có thể là Blue hoặc Red, với đội hình bất kỳ.
 - Trả về toàn bộ file \`my-bot.mjs\`, không lược bớt.
 
@@ -299,7 +299,7 @@ Requirements:
 - \`pickAction\` must return exactly one entry of \`state.legalActions\`. The server has already filtered every legal action.
 - Keep the connection code as it is. You may add helper functions and variables.
 - It runs on Node.js 18 or newer and uses only the \`socket.io-client\` library.
-- Each call must finish within 1 second. The server skips the turn after 15 seconds.
+- Each call must finish within 1 second. The server skips the turn after 15 seconds, and 4 timeouts in a row lose the match.
 - The bot can be Blue or Red, with any army.
 - Return the whole \`my-bot.mjs\` file, nothing left out.
 

@@ -2,9 +2,9 @@ import matchService from '../../services/matchService.js';
 import gameManager from '../../services/gameRuntime.js';
 import { findBotByToken } from '../../services/botStore.js';
 import { dropReady, setReady } from '../../services/botLobby.js';
-import { applyBotAction, seatOf } from '../../services/botMatchService.js';
+import { applyBotAction, forfeitBot, seatOf } from '../../services/botMatchService.js';
 import { publicWinner } from '../../core-logic/public-state.js';
-import { publishMatchUpdate, seatBot } from '../../services/botMatchLoop.js';
+import { publishMatchUpdate, rejectAction, seatBot } from '../../services/botMatchLoop.js';
 
 const RECONNECT_GRACE_MS = Number(process.env.RECONNECT_GRACE_MS) || 60000;
 
@@ -97,12 +97,17 @@ class BotHandlers {
     handleAction(socket, io, data) {
         try {
             if (!socket.botId || !socket.botToken) {
-                socket.emit('bot:action_error', { error: 'Not authenticated' });
+                socket.emit('bot:action_error', { code: 'not_authenticated', error: 'Not authenticated', retry: false });
                 return;
             }
             const matchId = data?.matchId;
             if (!socket.currentMatchId || socket.currentMatchId !== matchId) {
-                socket.emit('bot:action_error', { error: 'You are not in this match' });
+                socket.emit('bot:action_error', {
+                    matchId,
+                    code: 'wrong_match',
+                    error: matchId ? 'You are not in this match' : 'Send matchId with every action',
+                    retry: false
+                });
                 return;
             }
 
@@ -118,7 +123,7 @@ class BotHandlers {
             });
 
             if (!result.success) {
-                socket.emit('bot:action_error', { error: result.error, seq: gameManager.getGame(matchId)?.seq });
+                rejectAction(socket, matchId, result);
                 return;
             }
 
@@ -129,7 +134,8 @@ class BotHandlers {
                 col: data.col
             }, result);
         } catch (error) {
-            socket.emit('bot:action_error', { error: error.message });
+            console.error('Error handling bot action:', error);
+            socket.emit('bot:action_error', { matchId: data?.matchId, code: 'server_error', error: 'Server error', retry: false });
         }
     }
 
@@ -152,15 +158,7 @@ class BotHandlers {
             this.pendingForfeits.delete(`${matchId}:${botId}`);
             const latest = gameManager.getGame(matchId);
             if (!latest || latest.status !== 'active') return;
-            const opponent = Object.values(latest.controllers).find(({ playerId }) => playerId !== botId);
-            latest.forfeitGame(opponent.playerId, 'bot_disconnected');
-            publishMatchUpdate(matchId, botId, 'forfeit', {}, {
-                success: true,
-                result: true,
-                gameState: latest.getGameState(),
-                gameEnded: true,
-                actionDetails: null
-            });
+            publishMatchUpdate(matchId, botId, 'forfeit', {}, forfeitBot(latest, botId, 'bot_disconnected'));
         }, RECONNECT_GRACE_MS);
 
         this.pendingForfeits.set(`${matchId}:${botId}`, { timer });

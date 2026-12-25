@@ -13,7 +13,8 @@ const TEAMS = ['blue', 'red'];
 const FORFEITS = {
     opponent_left: 'left',
     opponent_disconnected: 'disconnected',
-    bot_disconnected: 'disconnected'
+    bot_disconnected: 'disconnected',
+    bot_timeout: 'timeout'
 };
 
 function endReasonOf(game, winner) {

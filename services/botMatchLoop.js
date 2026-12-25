@@ -3,10 +3,13 @@ import { broadcastGameAction, broadcastGameEnded, emitBotRoom, emitBotSeat } fro
 import { botSeats } from './botMatchService.js';
 import { publicWinner } from '../core-logic/public-state.js';
 import { maybeRunHouseAi, setHouseAiPublisher } from './houseAi.js';
-import { armTurnClock, clearTurnClock } from './turnClock.js';
+import { armTurnClock, clearTurnClock, getTurnClockMs } from './turnClock.js';
 
 // Fast bots finish within a second. This gives the watch page time to open first.
 const VERSUS_DELAY_MS = 3000;
+// Times a bot is asked again for one turn after a wrong action. A bot without
+// randomness would repeat the same mistake forever.
+const MAX_RETRIES = 3;
 
 function seatPayload(matchId, game, team, extra = {}) {
     return {
@@ -29,7 +32,19 @@ function tellSeats(matchId, game, extra) {
 
 function runNextTurn(matchId) {
     armTurnClock(matchId, (timeoutResult) => {
-        publishMatchUpdate(matchId, 'timeout', 'end_turn', {}, timeoutResult);
+        const { timeout, action } = timeoutResult;
+        if (timeout) {
+            const { team, count, limit } = timeout;
+            const outcome = count >= limit ? 'the match is lost' : 'one unit was skipped';
+            emitBotSeat(matchId, team, 'bot:action_error', {
+                matchId,
+                code: 'timeout',
+                error: `No valid action within ${getTurnClockMs() / 1000} seconds: ${outcome} (${count} of ${limit} in a row)`,
+                seq: gameManager.getGame(matchId)?.seq,
+                retry: false
+            });
+        }
+        publishMatchUpdate(matchId, 'timeout', action, {}, timeoutResult);
     });
     maybeRunHouseAi(matchId);
 }
@@ -63,6 +78,20 @@ export function publishMatchUpdate(matchId, playerId, action, actionData, result
         return;
     }
     runNextTurn(matchId);
+}
+
+// Tells a bot why its action was refused and, when it can still correct it, asks
+// again. The turn clock keeps running, so retrying buys no extra time.
+export function rejectAction(socket, matchId, { code, error, retry }) {
+    const game = gameManager.getGame(matchId);
+    let again = false;
+    if (game && retry) {
+        if (game.retries.seq !== game.seq) game.retries = { seq: game.seq, count: 0 };
+        again = game.retries.count < MAX_RETRIES;
+        if (again) game.retries.count += 1;
+    }
+    socket.emit('bot:action_error', { matchId, code, error, seq: game?.seq, retry: again });
+    if (again) socket.emit('bot:your_turn', seatPayload(matchId, game, socket.currentSeat));
 }
 
 // Starts the match once every bot has taken its seat

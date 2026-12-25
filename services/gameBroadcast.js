@@ -40,3 +40,7 @@ export function emitBotSeat(matchId, team, event, payload) {
 export function emitBotRoom(matchId, event, payload) {
     botNamespace?.to(`bot_${matchId}`).emit(event, payload);
 }
+
+export function isBotSeatConnected(matchId, team) {
+    return (botNamespace?.adapter?.rooms?.get(`bot_${matchId}_${team}`)?.size || 0) > 0;
+}

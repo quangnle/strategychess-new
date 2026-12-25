@@ -60,13 +60,14 @@ socket.on('bot:joined', (data) => {
 });
 
 // The server sends this once for every action it wants from you: answer with one bot:action.
+// After a wrong action it asks again, up to 3 times per turn.
 socket.on('bot:your_turn', ({ matchId, publicState }) => {
     const choice = pickAction(publicState);
     if (choice) socket.emit('bot:action', { matchId, seq: publicState.seq, ...choice });
 });
 
 socket.on('bot:action_error', (data) => {
-    console.error('action error', data);
+    console.error(`action error [${data.code}]:`, data.error);
 });
 
 // Wrong token or match, or the same bot started twice: retrying will not help.
@@ -77,6 +78,6 @@ socket.on('bot:error', (data) => {
 
 socket.on('bot:ended', (data) => {
     const result = data.winner === 'draw' ? 'draw' : data.winner === seat ? 'you won' : 'you lost';
-    console.log(`ended: ${result} (winner: ${data.winner}, round ${data.publicState.round})`);
+    console.log(`ended: ${result} (winner: ${data.winner}, round ${data.publicState.round}${data.publicState.endReason ? `, ${data.publicState.endReason}` : ''})`);
     if (onlyMatch) process.exit(0);
 });
