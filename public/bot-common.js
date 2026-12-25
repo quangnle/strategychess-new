@@ -2,6 +2,7 @@
 import { t } from './i18n.js';
 import { showDialog, showToast } from './battle-ui.js';
 import { onlineCommands } from './bots-guide.js';
+import { escapeHtml, medal, unitImage } from './ui.js';
 
 // Tokens are shown by the server once, so each browser keeps the ones it has seen
 const TOKENS_KEY = 'sc_bot_tokens'; // { botId: token }
@@ -51,31 +52,36 @@ export function saveToken(botId, token) {
     localStorage.setItem(TOKENS_KEY, JSON.stringify(tokens));
 }
 
-export const heroImage = (hero, team = 'blue') => `/imgs/heroes/${hero.toLowerCase()}_${team}.png`;
-
 export function countUnits(units) {
     return Object.fromEntries(UNITS.map(unit => [unit, units.filter(name => name === unit).length]));
 }
 
-export function rosterText({ hero, units }) {
-    const counts = countUnits(units);
-    return [hero, ...UNITS.filter(unit => counts[unit]).map(unit => `${counts[unit]} ${unit}`)].join(', ');
+// The five units as small pictures
+export function unitRow(units, team = 'blue') {
+    return `<span class="unit-row" role="img" aria-label="${escapeHtml(units.join(', '))}">${units.map(unit => `<img src="${unitImage(unit, team)}" alt="">`).join('')}</span>`;
 }
 
 // Radio buttons for choosing one of the user's bots
 export function botChoices(bots, selectedId, name) {
     return bots.map(bot => {
         const label = document.createElement('label');
-        label.innerHTML = '<input type="radio"><div class="bot-chip"><img alt=""><div class="min-w-0"><strong></strong><small></small></div></div>';
+        label.innerHTML = `<input type="radio"><span class="bot-chip">${medal(bot.roster.hero)}<span class="bot-chip-text"><strong>${escapeHtml(bot.name)}</strong>${unitRow(bot.roster.units)}</span><span class="tag" data-online="${escapeHtml(bot.id)}"></span></span>`;
         const input = label.querySelector('input');
         input.name = name;
         input.value = bot.id;
         input.checked = bot.id === selectedId;
-        label.querySelector('img').src = heroImage(bot.roster.hero);
-        label.querySelector('strong').textContent = bot.name;
-        label.querySelector('small').textContent = rosterText(bot.roster);
         return label;
     });
+}
+
+// Fill in which of the listed bots are running
+export function showOnline(root, bots) {
+    for (const bot of bots) {
+        const tag = root.querySelector(`[data-online="${CSS.escape(bot.id)}"]`);
+        if (!tag) continue;
+        tag.classList.toggle('green', !!bot.online);
+        tag.textContent = t(bot.online ? 'bots.tagOn' : 'bots.tagOff');
+    }
 }
 
 // Asks first: the old token stops working. Returns whether there is a new one.
@@ -95,12 +101,12 @@ export async function replaceToken(bot) {
 // The command that brings a bot online, with its OS tabs. `getBot` names the bot now.
 export function runCommand(root, getBot, onChange, onError) {
     root.innerHTML = `
-        <div class="os-tabs" role="group" aria-label="Terminal">
+        <div class="seg" role="group" aria-label="Terminal">
             <button type="button" data-os="unix">macOS / Linux</button>
             <button type="button" data-os="win">Windows</button>
         </div>
         <pre class="run-cmd"><code></code></pre>
-        <button type="button" class="btn btn-primary"></button>`;
+        <button type="button" class="btn wide"></button>`;
     const command = root.querySelector('code');
     const button = root.querySelector('.btn');
     const token = () => savedTokens()[getBot()?.id];

@@ -6,6 +6,8 @@
     <title>Strategy Chess - Multiplayer Game</title>
     <link rel="icon" href="/favicon.ico" type="image/x-icon">
     <link rel="apple-touch-icon" href="/imgs/ui/logo.png">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@500;700;800&family=Grenze:wght@700;800;900&display=swap">
     <link rel="stylesheet" href="/brand.css">
     <meta name="description" content="Strategy Chess — trận đấu online trên bàn 11×12.">
     <link rel="canonical" href="__OG_URL__">
@@ -26,278 +28,79 @@
     <meta name="twitter:title" content="Strategy Chess — Battle">
     <meta name="twitter:description" content="Strategy Chess — trận đấu online trên bàn 11×12.">
     <meta name="twitter:image" content="__OG_ORIGIN__/imgs/ui/strategy-chess-og-image.png">
-    <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.socket.io/4.7.4/socket.io.min.js"></script>
-    <style>
-        /* Custom styles for game UI */
-        .game-panel {
-            background: linear-gradient(135deg, #1f2937 0%, #374151 100%);
-        }
-        .player-panel {
-            transition: all 0.3s ease;
-        }
-        .active-turn {
-            box-shadow: 0 0 20px rgba(59, 130, 246, 0.5);
-            border: 2px solid #3b82f6;
-        }
-        .chat-panel {
-            backdrop-filter: blur(10px);
-            background: rgba(31, 41, 55, 0.9);
-        }
-        
-        /* The board is sized from this box, so the box must never grow with the board */
-        #game-canvas-container {
-            position: absolute;
-            inset: 0;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            overflow: hidden;
-            touch-action: none; /* Prevent default touch behaviors */
-            -webkit-touch-callout: none; /* Prevent callout on iOS */
-            -webkit-user-select: none; /* Prevent text selection */
-            user-select: none;
-        }
-        
-        /* Mobile-specific adjustments */
-        @media (max-width: 768px) {
-            aside.desktop-aside {
-                display: none !important;
-            }
-            main {
-                flex-direction: column;
-            }
-            .bg-gray-800.border-t {
-                padding: 8px;
-            }
-        }
-    </style>
+    <link rel="stylesheet" href="/battle.css">
 </head>
-<body class="text-white flex flex-col overflow-hidden" style="height: 100vh; height: 100dvh;">
-    <!-- Game Header -->
-    <header class="bg-gray-800 border-b border-gray-700 py-2 flex-shrink-0" style="padding-top: max(0.5rem, env(safe-area-inset-top));">
-        <div class="container mx-auto px-4">
-            <div class="flex items-center justify-between">
-                <!-- Game Info -->
-                <div class="flex items-center gap-2">
-                    <button type="button" id="header-back-home"
-                            class="bg-gray-700 hover:bg-gray-600 text-white text-xs font-bold py-1.5 px-2 rounded whitespace-nowrap" data-i18n="nav.back">← Home</button>
-                    <div>
-                        <img src="/imgs/ui/logo.png" alt="Strategy Chess" class="site-logo-sm hidden sm:block">
-                        <div class="flex gap-1 sm:mt-1">
-                            <button type="button" data-lang-set="vi" class="px-2 py-0.5 rounded text-[10px] font-bold bg-gray-700">VI</button>
-                            <button type="button" data-lang-set="en" class="px-2 py-0.5 rounded text-[10px] font-bold bg-gray-700">EN</button>
+<body class="war battle-page">
+    <header class="beam battle-beam">
+            <div class="beam-start"><button type="button" id="leave-game-btn" class="btn wood s back"><span data-i18n="play.leave">Rời trận</span></button></div>
+            <h1 class="beam-title"><span id="battle-round"></span><small id="battle-clock"></small></h1>
+            <div class="beam-end">
+                <button type="button" id="notes-open" class="btn blue s" aria-controls="notes" data-i18n="home.chat">Chat</button>
+                <button type="button" class="beam-nav" data-open-rules data-i18n="nav.rules">Luật chơi</button>
+                <div class="lang beam-nav"><button type="button" data-lang-set="vi">VI</button><button type="button" data-lang-set="en">EN</button></div>
+            </div>
+        </header>
+        <div class="battle">
+            <aside class="battle-side">
+                <section id="foe-team" class="team team-box red"></section>
+                <section id="own-team" class="team team-box"></section>
+            </aside>
+            <div class="battle-mid">
+                <div id="opponent-away" class="ribbon red hidden" role="status"></div>
+                <button type="button" id="turn-reason" class="ribbon"><span id="turn-reason-text"></span><span class="ribbon-help" aria-hidden="true">?</span></button>
+                <div class="board-slot"><div id="game-canvas-container" class="board-frame"></div>
+                <div id="loading-overlay" class="board-wait"><div class="spinner"></div><span data-i18n="play.loading">Đang tải trận...</span></div></div>
+            </div>
+            <aside class="battle-side">
+                <section class="sheet unit-sheet">
+                    <div id="unit-card" class="unit-card is-empty"></div>
+                    <p id="action-info" class="unit-hint" role="status"></p>
+                    <ul class="legend"><li data-i18n="battle.canMove">Đi được</li><li class="hit" data-i18n="battle.canHit">Đánh được</li><li class="help" data-i18n="battle.canHelp">Hồi máu được</li></ul>
+                    <button type="button" id="skip-turn-btn" class="btn wide" data-i18n="play.skip" disabled>Bỏ lượt</button>
+                </section>
+                <div id="notes" class="notes">
+                    <section class="sheet">
+                        <div class="sheet-head"><h3 data-i18n="play.gameLog">Nhật ký</h3></div>
+                        <div id="game-log" class="log scroll" role="log"></div>
+                    </section>
+                    <section class="sheet chat">
+                        <div class="sheet-head"><h3 data-i18n="play.gameChat">Chat trận</h3></div>
+                        <div id="chat-messages" class="chat-log"></div>
+                        <div class="field-row">
+                            <input type="text" id="chat-input" class="field" maxlength="500" data-i18n-placeholder="home.typeMessage" data-i18n-label="home.typeMessage" placeholder="Nhắn gì đó...">
+                            <button type="button" id="send-message" class="btn blue s" data-i18n="home.send">Gửi</button>
                         </div>
-                    </div>
+                    </section>
+                    <button type="button" id="notes-close" class="btn wood" data-i18n="nav.close">Đóng</button>
                 </div>
-                
-                <!-- Game Controls -->
-                <div class="flex items-center space-x-4">
-                    <!-- Action Buttons -->
-                    <div class="flex space-x-2">
-                        <button id="skip-turn-btn" 
-                                class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded transition-colors"
-                                style="display: none;">
-                            <span data-i18n="play.skip">Skip Turn</span>
-                        </button>
-                        <button id="leave-game-btn" 
-                                class="bg-gray-600 hover:bg-gray-700 text-white px-3 py-2 rounded transition-colors" data-i18n="play.leave">
-                            Leave
-                        </button>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </header>
-
-    <!-- Main Game Area -->
-    <main class="flex-1 min-h-0 flex overflow-hidden">
-        <!-- Left Sidebar - Player Info -->
-        <aside class="desktop-aside w-64 bg-gray-800 border-r border-gray-700 flex-shrink-0 overflow-y-auto hidden lg:block">
-            <div class="p-4 space-y-4">
-                <!-- Your Team -->
-                <div id="player-team-panel" class="player-panel bg-blue-900/30 border border-blue-500 rounded-lg p-3">
-                    <div class="text-center mb-3">
-                        <div class="text-blue-400 font-bold" data-i18n="play.you">YOU</div>
-                        <div id="player-username" class="text-sm text-blue-200">…</div>
-                    </div>
-                    <div id="player-team-units" class="space-y-1">
-                        <!-- Units will be populated here -->
-                    </div>
-                </div>
-
-                <!-- Opponent Team -->
-                <div id="opponent-team-panel" class="player-panel bg-red-900/30 border border-red-500 rounded-lg p-3">
-                    <div class="text-center mb-3">
-                        <div class="text-red-400 font-bold" data-i18n="play.opponent">OPPONENT</div>
-                        <div id="opponent-username" class="text-sm text-red-200">…</div>
-                    </div>
-                    <div id="opponent-team-units" class="space-y-1">
-                        <!-- Units will be populated here -->
-                    </div>
-                </div>
-
-                <!-- Game Stats -->
-                <div class="bg-gray-700 rounded-lg p-3">
-                    <div class="text-yellow-400 font-bold mb-2" data-i18n="play.gameInfo">Game Info</div>
-                    <div class="text-xs space-y-1">
-                        <div><span data-i18n="play.round">Round:</span> <span id="round-number">0</span></div>
-                        <div><span data-i18n="play.turn">Turn:</span> <span id="turn-number">0</span></div>
-                        <div><span data-i18n="play.time">Time:</span> <span id="game-time">00:00</span></div>
-                    </div>
-                </div>
-            </div>
-        </aside>
-
-        <!-- Game Board Area -->
-        <div class="flex-1 min-w-0 min-h-0 flex flex-col">
-            <div id="opponent-away" class="hidden flex-shrink-0 bg-amber-700 text-white text-center text-sm font-semibold px-3 py-1.5" role="status"></div>
-
-            <button type="button" id="turn-reason" class="flex-shrink-0 w-full bg-gray-800/70 hover:bg-gray-700 text-gray-200 text-xs py-1 px-2 text-center">
-                <span id="turn-reason-text"></span> <span class="inline-block border border-gray-400 rounded-full w-4 h-4 leading-[14px] text-[10px] font-bold">?</span>
-            </button>
-
-            <!-- Game Canvas Container -->
-            <div class="flex-1 min-h-0 p-1 md:p-3">
-                <div class="relative w-full h-full">
-                    <div id="game-canvas-container">
-                        <!-- P5.js canvas will be created here -->
-                        <div id="loading-overlay" class="absolute inset-0 bg-gray-900 bg-opacity-75 flex items-center justify-center">
-                            <div class="text-center">
-                                <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-yellow-400 mx-auto mb-4"></div>
-                                <div class="text-yellow-400 font-bold" data-i18n="play.loading">Loading Game...</div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <div class="bg-gray-800 border-t border-gray-700 p-2 min-h-[37px] flex-shrink-0 hidden md:block">
-                <div class="flex items-center justify-between">
-                    <div id="action-info" class="text-sm text-gray-400" data-i18n="play.selectHint">
-                        Select a unit to see available actions
-                    </div>
-                    <div class="flex space-x-2">
-                        <div id="selected-unit-info" class="text-sm"></div>
-                    </div>
-                </div>
-            </div>
-
-            <div id="battle-mobile-bar" class="md:hidden flex-shrink-0 bg-gray-800 border-t border-gray-700 px-2 py-2" style="padding-bottom: max(0.5rem, env(safe-area-inset-bottom));">
-                <div id="mobile-current-unit" class="flex items-center gap-2 mb-2 min-h-[36px] text-xs text-gray-400"></div>
-                <div id="mobile-roster" class="flex gap-1 overflow-x-auto pb-1"></div>
-            </div>
+            </aside>
         </div>
 
-        <!-- Right Sidebar - Chat and Game Log -->
-        <aside class="desktop-aside w-80 bg-gray-800 border-l border-gray-700 flex-shrink-0 hidden xl:flex flex-col">
-            <!-- Chat Section -->
-            <div class="flex-1 flex flex-col">
-                <div class="bg-gray-700 p-3 border-b border-gray-600">
-                    <h3 class="font-bold text-yellow-400" data-i18n="play.gameChat">Game Chat</h3>
-                </div>
-                <div id="chat-messages" class="flex-1 overflow-y-auto p-3 space-y-2 max-h-60">
-                    <div class="text-center text-gray-500 text-sm" data-i18n="play.chatConnected">Chat connected</div>
-                </div>
-                <div class="p-3 border-t border-gray-600">
-                    <div class="flex space-x-2">
-                        <input type="text" id="chat-input" 
-                                    data-i18n-placeholder="home.typeMessage"
-                                    placeholder="Type message..."
-                               class="flex-1 bg-gray-700 border border-gray-600 rounded px-3 py-2 text-white placeholder-gray-400 focus:outline-none focus:border-blue-500 text-sm">
-                        <button id="send-message" 
-                                class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded text-sm transition-colors">
-                            <span data-i18n="home.send">Send</span>
-                        </button>
-                    </div>
+    <div id="end-screen" class="scrim end hidden" role="dialog" aria-modal="true" aria-labelledby="end-title">
+        <div class="end-card">
+            <h2 id="end-title" class="end-title"></h2>
+            <div id="end-army" class="end-army"></div>
+            <div class="sheet">
+                <h3 id="end-reason"></h3>
+                <div id="end-sides" class="end-sides"></div>
+                <div class="end-actions">
+                    <button type="button" id="play-again-btn" class="btn big" data-i18n="play.playAgain">Chơi lại</button>
+                    <button type="button" id="watch-replay-btn" class="btn blue" data-i18n="end.watchReplay">Xem lại trận</button>
+                    <button type="button" id="back-to-main-btn" class="btn wood" data-i18n="play.backMenu">Về trang chủ</button>
                 </div>
             </div>
-
-            <!-- Game Log Section -->
-            <div class="flex-1 flex flex-col border-t border-gray-700">
-                <div class="bg-gray-700 p-3 border-b border-gray-600">
-                    <h3 class="font-bold text-yellow-400" data-i18n="play.gameLog">Game Log</h3>
-                </div>
-                <div id="game-log" class="flex-1 overflow-y-auto p-3 space-y-1 text-xs">
-                    <div class="text-center text-gray-500" data-i18n="play.logEmpty">Game log will appear here</div>
-                </div>
-            </div>
-        </aside>
-    </main>
-
-    <!-- Mobile Chat Panel (Floating) -->
-    <div id="mobile-chat-panel" class="xl:hidden fixed bottom-4 right-4 w-80 chat-panel rounded-lg shadow-lg border border-gray-600 hidden">
-        <div class="flex items-center justify-between p-3 border-b border-gray-600">
-            <h3 class="font-bold text-yellow-400" data-i18n="home.chat">Chat</h3>
-            <button id="close-mobile-chat" class="text-gray-400 hover:text-white">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
-                </svg>
-            </button>
-        </div>
-        <div id="mobile-chat-messages" class="h-48 overflow-y-auto p-3 space-y-2">
-            <!-- Chat messages -->
-        </div>
-        <div class="p-3 border-t border-gray-600">
-            <div class="flex space-x-2">
-                <input type="text" id="mobile-chat-input" 
-                                    data-i18n-placeholder="home.typeMessage"
-                                    placeholder="Type message..."
-                       class="flex-1 bg-gray-700 border border-gray-600 rounded px-3 py-2 text-white placeholder-gray-400 focus:outline-none focus:border-blue-500 text-sm">
-                <button id="mobile-send-message" 
-                        class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded text-sm">
-                    <span data-i18n="home.send">Send</span>
-                </button>
-            </div>
+            <button type="button" id="end-board" class="btn wood s end-board" data-i18n="end.showBoard">Xem bàn cờ</button>
         </div>
     </div>
 
-    <!-- Mobile Chat Toggle Button -->
-    <button id="mobile-chat-toggle" class="xl:hidden fixed bottom-28 left-4 bg-blue-600 hover:bg-blue-700 text-white p-3 rounded-full shadow-lg z-40">
-        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"></path>
-        </svg>
-    </button>
-
-    <!-- Game Over Modal -->
-    <div id="game-over-modal" class="hidden fixed inset-0 bg-black bg-opacity-75 z-50 flex items-center justify-center">
-        <div class="bg-gray-800 rounded-lg p-8 max-w-md w-full mx-4 border border-gray-600">
-            <div class="text-center">
-                <h2 class="text-3xl font-bold text-yellow-400 mb-4" data-i18n="play.gameOver">Game Over!</h2>
-                <div id="game-result" class="text-lg mb-6">
-                    <!-- Game result will be populated here -->
-                </div>
-                <div class="space-y-3">
-                    <button id="play-again-btn" 
-                            class="w-full bg-green-600 hover:bg-green-700 text-white font-bold py-3 px-6 rounded-lg transition-colors">
-                        <span data-i18n="play.playAgain">Play Again</span>
-                    </button>
-                    <button id="watch-replay-btn" type="button"
-                            class="w-full bg-gray-600 hover:bg-gray-700 text-white font-bold py-3 px-6 rounded-lg transition-colors" data-i18n="end.watchReplay">
-                        Watch replay
-                    </button>
-                    <button id="back-to-main-btn" 
-                            class="w-full bg-gray-600 hover:bg-gray-700 text-white font-bold py-3 px-6 rounded-lg transition-colors" data-i18n="play.backMenu">
-                        Back to Main Menu
-                    </button>
-                </div>
-            </div>
+    <div id="connection-lost-modal" class="scrim hidden" role="alertdialog" aria-labelledby="conn-lost-title">
+        <div class="sheet note-dialog">
+            <h2 id="conn-lost-title" data-i18n="play.connLost">Mất kết nối</h2>
+            <p data-i18n="play.connLostBody">Mất kết nối máy chủ. Đang thử kết nối lại...</p>
+            <div class="spinner"></div>
         </div>
     </div>
-
-    <!-- Connection Lost Modal -->
-    <div id="connection-lost-modal" class="hidden fixed inset-0 bg-black bg-opacity-75 z-50 flex items-center justify-center">
-        <div class="bg-gray-800 rounded-lg p-8 max-w-md w-full mx-4 border border-red-600">
-            <div class="text-center">
-                <h2 class="text-2xl font-bold text-red-400 mb-4" data-i18n="play.connLost">Connection Lost</h2>
-                <p class="text-gray-300 mb-6" data-i18n="play.connLostBody">
-                    Connection to the game server was lost. Attempting to reconnect...
-                </p>
-                <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-red-400 mx-auto"></div>
-            </div>
-        </div>
-    </div>
-
     <script type="module" src="play.js"></script>
 </body>
 </html>

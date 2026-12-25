@@ -1,5 +1,6 @@
-// Unit stats and skill descriptions, shared by the AI setup screen and the PvP lobby
+// Skill names and descriptions, shared by the team screens and the rules
 import { t } from './i18n.js';
+import { statsHtml } from './ui.js';
 
 const ABILITY_KEYS = {
     berserk: 'berserk',
@@ -30,8 +31,6 @@ export function unitSkillNames(unit) {
     return unitAbilityKeys(unit).map(key => t(`ai.skillName.${key}`)).join(' · ');
 }
 
-export function unitStatsLine(unit) {
-    let line = `❤ ${unit.hp}  🦵 ${unit.speed}  ⚔ ${unit.range}`;
-    if (unit.magicRange > 0) line += `  🔮 ${unit.magicRange}`;
-    return line;
+export function unitStats(unit) {
+    return statsHtml(unit, { hp: t('stat.hp'), speed: t('stat.speed'), range: t('stat.range'), magic: t('stat.magic') });
 }

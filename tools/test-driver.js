@@ -11,6 +11,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createMatch } from './selfplay.js';
+import { SearchState } from '../ai-processor/search/search-state.js';
+import { Minimax } from '../ai-processor/search/minimax.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -40,6 +42,7 @@ globalThis.self = {
 globalThis.window = {}; // i18n.js hangs its functions on it
 
 let workerConstructed = 0;
+let sentSnapshots = new Map(); // requestId -> thế cờ đã gửi cho AI
 globalThis.Worker = class FakeWorker {
     constructor(url, opts) {
         workerConstructed++;
@@ -52,7 +55,10 @@ globalThis.Worker = class FakeWorker {
     }
     // postMessage thật là bất đồng bộ; giữ nguyên tính chất đó để cờ thinking
     // của driver được kiểm đúng như lúc chạy thật.
-    postMessage(m) { queueMicrotask(() => bus.handler({ data: m })); }
+    postMessage(m) {
+        sentSnapshots.set(m.requestId, m.snapshot);
+        queueMicrotask(() => bus.handler({ data: m }));
+    }
     terminate() { }
 };
 
@@ -64,6 +70,18 @@ async function waitIdle(driver, timeoutMs = 60000) {
         if (Date.now() > deadline) throw new Error('driver treo, không bao giờ nghĩ xong');
         await sleep(2);
     }
+}
+
+// Đếm nước đi hợp lệ của một thế cờ bằng chính bộ sinh nước của engine
+const counter = new Minimax({ ttBits: 10 });
+function countMoves(snapshot) {
+    const state = new SearchState(snapshot);
+    const moves = [];
+    counter.fields.reset();
+    counter.fields.computeMasks(state);
+    counter.fields.computeTurnMasks(state);
+    counter.moveGen.generate(state, counter.fields, moves, []);
+    return moves.length;
 }
 
 function snapshotPositions(gl) {
@@ -142,7 +160,28 @@ async function main() {
     check('ván đấu kết thúc chứ không treo', result !== 0, `isGameEnd=${result}`);
     check('không còn lượt nào bị bỏ trống', traces.every(t => Array.isArray(t)));
 
-    check('mỗi lượt có depth và số node', infos.length > 0 && infos.every(info => info.depth > 0 && info.nodes > 0), JSON.stringify(infos[0]));
+    // Chỉ có một nước đi thì engine trả về ngay, không tìm kiếm, nên depth và số node là 0.
+    const notSearched = infos.filter(info => !(info.depth > 0 && info.nodes > 0));
+    const unexpected = notSearched.filter(info => countMoves(sentSnapshots.get(info.requestId)) !== 1);
+    check('mỗi lượt có depth và số node, trừ lượt chỉ có một nước đi', infos.length > notSearched.length && unexpected.length === 0,
+        unexpected.length ? JSON.stringify(unexpected[0]) : `${infos.length} lượt, ${notSearched.length} lượt chỉ có một nước đi`);
+
+    // Dựng sẵn tình huống đó: còn một Ranger bị khoá, không địch nào trong tầm.
+    sentSnapshots = new Map();
+    const gl1 = createMatch();
+    const { team1, team2 } = gl1.matchInfo;
+    const team = team1.teamId === gl1.currentTurnTeamId ? team1 : team2;
+    const last = team.units.find(u => u.name === 'Ranger');
+    for (const u of team.units) if (u !== last && u.name !== 'Base') u.hp = 0;
+    last.effects = [{ name: 'lock', duration: 2 }];
+    let applied = 0;
+    const d1 = new AIDriver(gl1, { mode: AI_MODE.BOTH, timeMs: 100, autoPlay: false, onMoveApplied: () => applied++ });
+    d1.think();
+    const only = countMoves(sentSnapshots.get(1));
+    await waitIdle(d1);
+    check('chỉ có một nước đi thì AI đi nước đó ngay', only === 1 && d1.lastInfo?.depth === 0 && d1.lastInfo.plan?.unitId === last.id && applied === 1,
+        `${only} nước, depth ${d1.lastInfo?.depth}, ${d1.lastInfo?.text}`);
+    d1.destroy();
 
     // Chế độ một phe: AI chỉ được cầm đúng phe của nó.
     console.log('');

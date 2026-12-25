@@ -1,6 +1,7 @@
 // Login button and account dialog, shared by every page with a [data-account] slot.
 import { t } from './i18n.js';
 import { showToast } from './battle-ui.js';
+import { faceUrl } from './ui.js';
 
 const PROVIDERS = ['google', 'github'];
 
@@ -50,10 +51,10 @@ function isInAppBrowser() {
 // `build` returns the content; it runs again when the language changes
 function openDialog(titleKey, build, { closable = true } = {}) {
     document.getElementById('account-dialog')?.remove();
-    const dialog = el('dialog', { id: 'account-dialog', className: 'account-dialog' });
+    const dialog = el('dialog', { id: 'account-dialog', className: 'account-dialog sheet' });
     const title = el('h2', { id: 'account-dialog-title', textContent: t(titleKey) });
     dialog.setAttribute('aria-labelledby', title.id);
-    const close = closable && el('button', { type: 'button', className: 'account-close', textContent: '×', onclick: () => dialog.close() });
+    const close = closable && el('button', { type: 'button', className: 'account-close btn red s', textContent: '×', onclick: () => dialog.close() });
     if (close) close.setAttribute('aria-label', t('nav.close'));
     dialog.append(el('header', {}, title, close), ...build());
     dialog.addEventListener('close', () => dialog.remove());
@@ -71,7 +72,7 @@ export function openLogin() {
             el('p', { textContent: t('account.why') }),
             isInAppBrowser() && el('p', { className: 'account-warning', textContent: t('account.inApp') }),
             ...providers.map(name =>
-                el('a', { href: loginUrl(name), className: `account-btn account-${name}`, textContent: t(`account.${name}`) }))
+                el('a', { href: loginUrl(name), className: `btn wide account-${name}`, textContent: t(`account.${name}`) }))
         ].filter(Boolean);
     });
 }
@@ -83,7 +84,7 @@ function nameForm(onSaved) {
     });
     const hint = el('p', { className: 'account-hint', textContent: t('account.nameHint') });
     hint.setAttribute('role', 'status');
-    const button = el('button', { className: 'account-btn', textContent: t('account.saveName') });
+    const button = el('button', { className: 'btn wide', textContent: t('account.saveName') });
     const form = el('form', {}, el('label', { htmlFor: input.id, textContent: t('account.name') }), input, hint, button);
     form.addEventListener('submit', async (e) => {
         e.preventDefault();
@@ -111,14 +112,14 @@ export function openNamePrompt() {
 
 function logoutButton() {
     return el('button', {
-        type: 'button', className: 'account-quiet', textContent: t('account.logout'),
+        type: 'button', className: 'btn wood wide', textContent: t('account.logout'),
         onclick: () => post('/api/auth/logout').then(reload, () => showToast(t('bots.failed')))
     });
 }
 
 function openMenu() {
     openDialog('account.menu', () => [
-        el('a', { href: `/profile.html?user=${account.user.id}`, className: 'account-btn account-profile', textContent: t('profile.mine') }),
+        el('a', { href: `/profile.html?user=${account.user.id}`, className: 'btn blue wide', textContent: t('profile.mine') }),
         nameForm(reload),
         el('div', { className: 'account-links' },
             ...PROVIDERS.filter(name => account.user.linked.includes(name) || account.providers.includes(name)).map(name => {
@@ -127,7 +128,7 @@ function openMenu() {
                     el('span', { textContent: name === 'google' ? 'Google' : 'GitHub' }),
                     linked
                         ? el('span', { className: 'account-linked', textContent: `✓ ${t('account.linked')}` })
-                        : el('a', { href: loginUrl(name, true), textContent: t('account.link') }));
+                        : el('a', { href: loginUrl(name, true), className: 'link', textContent: t('account.link') }));
             }),
             el('p', { className: 'account-hint', textContent: t('account.linkNote') })),
         logoutButton()
@@ -138,12 +139,17 @@ function renderSlots() {
     if (!account?.user) return;
     const { user } = account;
     document.querySelectorAll('[data-account]').forEach(slot => {
+        // The home page shows a bigger card: data-account="card"
+        const card = slot.dataset.account === 'card';
+        const asButton = user.guest && !card;
         slot.replaceChildren(el('button', {
             type: 'button',
-            className: 'account-slot',
-            textContent: user.guest ? t('account.login') : user.name,
+            className: `account-slot${asButton ? ' btn s' : ''}`,
             onclick: user.guest ? openLogin : openMenu
-        }));
+        },
+            asButton ? null : el('img', { className: 'face', src: faceUrl(user.name), alt: '' }),
+            el('span', { textContent: asButton ? t('account.login') : user.name },
+                card && el('small', { textContent: t(user.guest ? 'account.login' : 'account.menu') }))));
     });
 }
 

@@ -1,27 +1,48 @@
-/* Admin page, on top of profile.css */
-.profile.admin { max-width: 72rem; }
-.admin-login { display: grid; gap: 0.4rem; width: min(24rem, 100%); margin-top: 1.25rem; padding: 1.25rem; border: 1px solid #4b5563; border-radius: 0.75rem; background: #1f2937; }
-.admin-login label { font-size: 0.875rem; color: #d1d5db; }
-.admin-login input, .admin-search { width: 100%; padding: 0.6rem 0.75rem; border: 1px solid #6b7280; border-radius: 0.5rem; color: #fff; background: #111827; }
-.admin-login input { margin-bottom: 0.5rem; }
-.admin-search { max-width: 24rem; margin: 0.4rem 0 0.9rem; }
-.admin-primary { padding: 0.65rem 1rem; border-radius: 0.5rem; font-weight: 700; background: #2563eb; }
-.admin-primary:hover { background: #1d4ed8; }
-.admin-error { font-size: 0.875rem; color: #fca5a5; }
-.admin-tabs { flex-wrap: wrap; margin-bottom: 0.75rem; }
-.admin-scroll { overflow-x: auto; }
-.admin .rank-table { min-width: 44rem; }
-.admin .rank-table td { vertical-align: middle; }
-.admin .rank-table tr.is-banned td { color: #9ca3af; }
-.admin-id { font-family: ui-monospace, monospace; font-size: 0.72rem; }
-.admin-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.5rem 0.9rem; }
-.admin-actions button { padding: 0.35rem 0.75rem; border-radius: 0.4rem; font-size: 0.85rem; font-weight: 700; white-space: nowrap; background: #4b5563; }
-.admin-actions button:hover { background: #6b7280; }
-.admin-actions button.is-danger { background: #b91c1c; }
-.admin-actions button.is-danger:hover { background: #991b1b; }
-.admin-tag { display: inline-block; margin-left: 0.5rem; padding: 0.05rem 0.45rem; border-radius: 0.3rem; font-size: 0.72rem; font-weight: 700; color: #fff; background: #15803d; }
-.admin-tag.is-banned { background: #b91c1c; }
-/* The buttons stay in view while the rest of the row scrolls on a phone */
-.admin .rank-table { overflow: visible; }
-.admin .rank-table td:last-child, .admin .rank-table th:last-child { position: sticky; right: 0; }
-.admin .rank-table td:last-child { background: #1f2937; }
+/* Admin page, on top of the table in profile.css */
+.admin { width: min(84rem, 100%); margin: 0 auto; padding: 1.8rem 1.6rem 3rem; }
+.admin-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 4.4rem; margin-bottom: 1.7rem; }
+.admin-counts { display: flex; gap: 1rem; }
+.admin-counts li { display: flex; align-items: center; gap: 0.7rem; padding: 0.4rem 1.1rem 0.5rem 0.8rem; border: 4px solid var(--ink); border-radius: 14px; background: var(--brown); }
+.admin-counts img { width: 3rem; }
+.admin-counts b { display: block; font: 900 1.8rem/1 var(--head); color: var(--gold-light); }
+.admin-counts span { font-weight: 700; white-space: nowrap; }
+.admin-login { display: grid; width: min(26rem, 100%); margin: 0 auto; }
+.admin-login input { margin-bottom: 0.9rem; }
+.admin-login label { margin-bottom: 0.3rem; font-weight: 800; }
+.admin-login .is-error:not(:empty) { margin-bottom: 0.8rem; font-weight: 700; }
+.admin-tools { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1rem; margin-bottom: 0.7rem; }
+#admin-status:not(:empty) { padding: 1rem 0; font-weight: 700; text-align: center; }
+.admin-table td:first-child { font: 800 1.25rem/1.2 var(--head); overflow-wrap: anywhere; }
+.admin-table td:first-child small { display: block; font: 600 0.92rem var(--body); }
+.admin-table td small { display: block; }
+.admin-table .admin-id { font: 500 0.78rem ui-monospace, Menlo, monospace !important; }
+.admin-table a:not(.btn) { text-decoration: none; }
+.admin-table a:not(.btn):hover { text-decoration: underline; }
+.admin-table .tag { margin-left: 0.5rem; }
+.admin-table .is-banned td:not(:last-child) { opacity: 0.75; }
+.admin-actions { display: flex; justify-content: flex-end; gap: 0.6rem; }
+
+@media (max-width: 900px) {
+    .admin { padding: 1.1rem 0.9rem 2rem; }
+    .admin-head { display: block; min-height: 0; margin-bottom: 1.4rem; }
+    .admin-head h1 { display: none; }
+    .admin-counts { gap: 0.6rem; }
+    .admin-counts li { flex: 1; justify-content: center; padding: 0.4rem 0.2rem 0.5rem; text-align: center; line-height: 1.15; }
+    .admin-counts img { display: none; }
+    .admin-counts b { font-size: 1.5rem; }
+    .admin-counts span { white-space: normal; }
+    .admin-tools { grid-template-columns: minmax(0, 1fr); gap: 0.7rem; }
+    .admin-tools .seg button { padding-inline: 0.1rem; font-size: 0.98rem; }
+    /* One row: the name, its numbers on one line, and the buttons on the right */
+    .admin-table, .admin-table tbody { display: block; }
+    .admin-table thead { display: none; }
+    .admin-table tr { position: relative; display: block !important; min-height: 4.4rem; padding: 0.6rem 7.6rem 0.6rem 0; border-top: 2px solid var(--rule); }
+    .admin-table td { display: inline !important; padding: 0; border: 0; font-size: 0.95rem; text-align: left; }
+    .admin-table td:first-child { display: block !important; font-size: 1.2rem; }
+    .admin-table td:not(:first-child):not(:last-child)::before { content: attr(data-label) ' '; font-weight: 500; color: var(--brown-soft); }
+    .admin-table td:not(:first-child):not(:last-child)::after { content: ' · '; }
+    .admin-table td:nth-last-child(2)::after { content: none !important; }
+    .admin-table td:not(:first-child) small { display: inline; }
+    .admin-table td:not(:first-child) small::before { content: ' '; }
+    .admin-actions { position: absolute; right: 0; top: 0.7rem; flex-direction: column; min-width: 6.4rem; }
+}

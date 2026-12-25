@@ -2,8 +2,9 @@
 import { BOARD_COLS, BOARD_ROWS, UNIT_TYPES } from '/core-logic/definitions.js';
 import { t } from './i18n.js';
 import GameLogic from '/core-logic/game-logic.js';
-import { mountCanvas, loadImages, drawImage, rgba, fillTriangle, drawHpHearts, drawActedMarker, drawBarrier, unitHasActed, actionArrowOpacity } from './canvas-2d.js';
+import { mountCanvas, loadImages, drawImage, rgba, fillTriangle, drawHpHearts, drawActedMarker, drawBarrier, drawSquare, drawTile, drawBadges, drawBurst, drawSkull, unitHasActed, actionArrowOpacity } from './canvas-2d.js';
 import { canSuicide, confirmSuicide, explainBarrier } from './battle-ui.js';
+import { unitImage } from './ui.js';
 import { UnitAnimator, animationImagePaths, snapshotUnit, isMeleeAttacker } from './unit-anim.js';
 
 class BattleGraphicsMultiplayer {
@@ -14,9 +15,7 @@ class BattleGraphicsMultiplayer {
         this.currentUserId = currentUserId;
         this.playerTeam = playerTeam; // 'blue' or 'red'
         this.spectator = !!options.spectator;
-        this.teamNames = options.teamNames || null; // { blue, red }, shown to spectators
         this.spectatedUnitId = null; // unit that acted last, shown to spectators
-        this.matchOver = false; // spectators only: nobody is to move any more
         this.gameLogic = null; // Will be updated from server
         
         // Perspective settings - always show player team at bottom
@@ -40,17 +39,14 @@ class BattleGraphicsMultiplayer {
         this.initCanvas();
     }
 
-    // Fit the info panel and the whole board inside the container
+    // Fit the whole board inside the container
     layoutBoard() {
         const container = document.getElementById('game-canvas-container');
         const availW = container?.clientWidth || 550;
         const availH = container?.clientHeight || 700;
-        const gap = 5;
-
-        this.topPanelHeight = availH < 640 ? 86 : 100;
         const fitW = availW / BOARD_COLS;
-        const fitH = (availH - this.topPanelHeight - gap) / BOARD_ROWS;
-        this.cellWidth = Math.max(16, Math.min(fitW, fitH, 72));
+        const fitH = availH / BOARD_ROWS;
+        this.cellWidth = Math.max(16, Math.min(fitW, fitH, 96));
         // Narrow screens have height to spare: slightly taller cells are easier to tap
         const stretch = window.innerWidth < 768 ? 1.1 : 1;
         this.cellHeight = Math.max(this.cellWidth, Math.min(this.cellWidth * stretch, fitH));
@@ -59,9 +55,9 @@ class BattleGraphicsMultiplayer {
         this.boardWidth = BOARD_COLS * this.cellWidth;
         this.boardHeight = BOARD_ROWS * this.cellHeight;
         this.offsetX = 0;
-        this.offsetY = this.topPanelHeight + gap;
+        this.offsetY = 0;
         this.canvasWidth = this.boardWidth;
-        this.canvasHeight = this.offsetY + this.boardHeight;
+        this.canvasHeight = this.boardHeight;
     }
 
     handleResize() {
@@ -73,13 +69,7 @@ class BattleGraphicsMultiplayer {
     loadImages() {
         this.imagePaths = {};
         Object.keys(UNIT_TYPES).forEach(unitType => {
-            const unitData = UNIT_TYPES[unitType];
-            if (unitData.image_blue) {
-                this.imagePaths[`${unitType}_blue`] = unitData.image_blue;
-            }
-            if (unitData.image_red) {
-                this.imagePaths[`${unitType}_red`] = unitData.image_red;
-            }
+            for (const color of ['blue', 'red']) this.imagePaths[`${unitType}_${color}`] = unitImage(unitType, color);
         });
     }
 
@@ -125,8 +115,6 @@ class BattleGraphicsMultiplayer {
     // Update game state from server
     updateGameState(gameState) {
         
-        // Store server game state for movement points
-        this.serverGameState = gameState;
         
         if (gameState && gameState.gameBoard) {
             // Server sends gameLogic as plain object - need to recreate GameLogic instance
@@ -277,7 +265,7 @@ class BattleGraphicsMultiplayer {
             case 'move':
                 return { 
                     ...baseArrow, 
-                    color: [0, 100, 255, 120], 
+                    color: [36, 104, 196, 120], 
                     style: 'solid', 
                     width: 8 
                 };
@@ -285,7 +273,7 @@ class BattleGraphicsMultiplayer {
             case 'damage':
                 return { 
                     ...baseArrow, 
-                    color: [255, 99, 71, 120], 
+                    color: [224, 52, 43, 120], 
                     style: 'solid', 
                     width: 8 
                 };
@@ -293,7 +281,7 @@ class BattleGraphicsMultiplayer {
             case 'kill':
                 return { 
                     ...baseArrow, 
-                    color: [255, 0, 0, 150], 
+                    color: [190, 28, 22, 150], 
                     style: 'solid', 
                     width: 11 
                 };
@@ -301,7 +289,7 @@ class BattleGraphicsMultiplayer {
             case 'suicide_kill':
                 return { 
                     ...baseArrow, 
-                    color: [255, 0, 0, 150], 
+                    color: [190, 28, 22, 150], 
                     style: 'solid', 
                     width: 11 
                 };
@@ -309,7 +297,7 @@ class BattleGraphicsMultiplayer {
             case 'suicide_damage':
                 return { 
                     ...baseArrow, 
-                    color: [255, 165, 0, 120], 
+                    color: [230, 120, 20, 120], 
                     style: 'solid', 
                     width: 8 
                 };
@@ -317,7 +305,7 @@ class BattleGraphicsMultiplayer {
             case 'sacrifice':
                 return { 
                     ...baseArrow, 
-                    color: [148, 0, 211, 120], 
+                    color: [214, 150, 20, 120], 
                     style: 'solid', 
                     width: 8 
                 };
@@ -325,7 +313,7 @@ class BattleGraphicsMultiplayer {
             case 'sacrifice_death':
                 return { 
                     ...baseArrow, 
-                    color: [75, 0, 130, 150], 
+                    color: [150, 95, 10, 150], 
                     style: 'dashed', 
                     width: 10 
                 };
@@ -333,7 +321,7 @@ class BattleGraphicsMultiplayer {
             case 'heal':
                 return { 
                     ...baseArrow, 
-                    color: [0, 255, 0, 120], 
+                    color: [63, 150, 58, 120], 
                     style: 'solid', 
                     width: 7 
                 };
@@ -356,7 +344,7 @@ class BattleGraphicsMultiplayer {
                 return {
                     from: details.fromPosition,
                     to: details.toPosition,
-                    color: [0, 100, 255, 120],
+                    color: [36, 104, 196, 120],
                     style: 'solid',
                     width: 8,
                     metadata: { actionType: 'move', style: 'move' }
@@ -371,7 +359,7 @@ class BattleGraphicsMultiplayer {
                 return {
                     from: { row: details.attacker.row, col: details.attacker.col },
                     to: { row: details.target.row, col: details.target.col },
-                    color: [255, 0, 0, 120],
+                    color: [190, 28, 22, 120],
                     style: 'solid',
                     width: 8,
                     metadata: { actionType: 'attack', style: 'damage' }
@@ -381,7 +369,7 @@ class BattleGraphicsMultiplayer {
                 return {
                     from: { row: details.healer.row, col: details.healer.col },
                     to: { row: details.target.row, col: details.target.col },
-                    color: [0, 255, 0, 120],
+                    color: [63, 150, 58, 120],
                     style: 'solid',
                     width: 7,
                     metadata: { actionType: 'heal', style: 'heal' }
@@ -391,7 +379,7 @@ class BattleGraphicsMultiplayer {
                 return {
                     from: { row: details.sacrificer.row, col: details.sacrificer.col },
                     to: { row: details.target.row, col: details.target.col },
-                    color: [148, 0, 211, 120],
+                    color: [214, 150, 20, 120],
                     style: 'solid',
                     width: 8,
                     metadata: { actionType: 'sacrifice', style: 'sacrifice' }
@@ -405,7 +393,7 @@ class BattleGraphicsMultiplayer {
                 return details.affectedTargets.map(target => ({
                     from: details.suicidePosition,
                     to: { row: target.row, col: target.col },
-                    color: [139, 0, 0, 120],
+                    color: [190, 28, 22, 120],
                     style: 'dashed',
                     width: 10,
                     metadata: { actionType: 'suicide', style: 'suicide_kill' }
@@ -424,7 +412,7 @@ class BattleGraphicsMultiplayer {
     // Main draw function
     draw() {
         const ctx = this.ctx;
-        ctx.fillStyle = rgba(40, 40, 50);
+        ctx.fillStyle = '#d8a862';
         ctx.fillRect(0, 0, this.canvasWidth, this.canvasHeight);
 
         if (!this.gameLogic || !this.matchInfo) {
@@ -435,14 +423,6 @@ class BattleGraphicsMultiplayer {
         this._syncAnimLayout();
         this.animator.update();
 
-        const gameEndResult = this.gameLogic.isGameEnd ? this.gameLogic.isGameEnd() : 0;
-        // Spectators keep the final board: the watch page announces the winner itself
-        if (gameEndResult !== 0 && !this.spectator && !this.animator.isBusy()) {
-            this.drawGameEndScreen(gameEndResult);
-            return;
-        }
-
-        this.drawTopPanel();
         this.drawBoard();
         if (!this.animator.isBusy()) {
             this.drawBarriers();
@@ -529,180 +509,11 @@ class BattleGraphicsMultiplayer {
 
     drawLoadingScreen() {
         const ctx = this.ctx;
-        ctx.fillStyle = rgba(255);
+        ctx.fillStyle = '#3a1d0d';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.font = '24px sans-serif';
+        ctx.font = '800 24px Grenze, serif';
         ctx.fillText(t('play.loading'), this.canvasWidth / 2, this.canvasHeight / 2);
-    }
-
-    drawGameEndScreen(result) {
-        const ctx = this.ctx;
-        ctx.fillStyle = rgba(0, 0, 0, 180);
-        ctx.fillRect(0, 0, this.canvasWidth, this.canvasHeight);
-
-        ctx.fillStyle = rgba(255);
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.font = '36px sans-serif';
-
-        let resultText = '';
-        let resultColor = [255, 255, 255];
-
-        if (result === 1) {
-            resultText = this.isPlayerBlue ? t('end.victory') : t('end.defeat');
-            resultColor = this.isPlayerBlue ? [0, 255, 0] : [255, 0, 0];
-        } else if (result === 2) {
-            resultText = this.isPlayerBlue ? t('end.defeat') : t('end.victory');
-            resultColor = this.isPlayerBlue ? [255, 0, 0] : [0, 255, 0];
-        } else {
-            resultText = t('end.drawCaps');
-            resultColor = [255, 255, 0];
-        }
-
-        // The player's own side is always drawn blue, whichever team they are
-        const playerWon = result === (this.isPlayerBlue ? 1 : 2);
-        const winImg = result === 3 ? null : this.images[playerWon ? 'Base_blue' : 'Base_red'];
-        if (winImg) {
-            const size = Math.min(this.canvasWidth, this.canvasHeight) * 0.22;
-            drawImage(ctx, winImg, this.canvasWidth / 2 - size / 2, this.canvasHeight / 2 - size - 20, size, size);
-        }
-        ctx.fillStyle = rgba(resultColor[0], resultColor[1], resultColor[2]);
-        ctx.fillText(resultText, this.canvasWidth / 2, this.canvasHeight / 2);
-    }
-
-    drawTopPanel() {
-        const ctx = this.ctx;
-        ctx.fillStyle = rgba(60, 60, 70);
-        ctx.fillRect(this.offsetX, 0, this.boardWidth, this.topPanelHeight);
-        ctx.strokeStyle = rgba(100, 100, 120);
-        ctx.lineWidth = 2;
-        ctx.strokeRect(this.offsetX, 0, this.boardWidth, this.topPanelHeight);
-        
-        // Team info
-        const teamPanelWidth = this.boardWidth / 3;
-        
-        // Use gameLogic.matchInfo for updated data
-        const matchInfo = this.gameLogic?.matchInfo || this.matchInfo;
-        
-        // Opponent team (always at top of panel)
-        const opponentTeam = this.isPlayerBlue ? matchInfo.team2 : matchInfo.team1;
-        this.drawTeamPanel(opponentTeam, this.offsetX, 0, teamPanelWidth, this.topPanelHeight, false);
-        
-        // Current unit panel (middle)
-        this.drawCurrentUnitPanel(this.offsetX + teamPanelWidth, 0, teamPanelWidth, this.topPanelHeight);
-        
-        // Player team (always at bottom of panel)
-        const playerTeam = this.isPlayerBlue ? matchInfo.team1 : matchInfo.team2;
-        this.drawTeamPanel(playerTeam, this.offsetX + teamPanelWidth * 2, 0, teamPanelWidth, this.topPanelHeight, true);
-    }
-
-    drawTeamPanel(team, x, y, width, height, isPlayerTeam) {
-        // Determine if this team has current turn
-        const isCurrentTeam = this.gameLogic && !this.matchOver && team.teamId === this.gameLogic.currentTurnTeamId;
-        const isMyTurn = isCurrentTeam && isPlayerTeam;
-        
-        const ctx = this.ctx;
-        ctx.fillStyle = isCurrentTeam ? rgba(60, 120, 60) : rgba(50, 50, 60);
-        ctx.fillRect(x, y, width, height);
-        ctx.strokeStyle = rgba(isCurrentTeam ? 120 : 80);
-        ctx.lineWidth = 2;
-        ctx.strokeRect(x, y, width, height);
-
-        ctx.fillStyle = rgba(255);
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.font = 'bold 12px sans-serif';
-
-        const teamLabel = this.teamNames?.[team.teamId] || (isPlayerTeam ? t('play.you') : t('play.opponent'));
-        ctx.fillText(teamLabel, x + width / 2, y + 15, width - 12);
-        
-        // Movement points - prefer server-calculated values, fallback to client calculation
-        let movementPoints = 0;
-        
-        // Try to get from server first
-        if (this.serverGameState) {
-            if (team.teamId === this.gameLogic?.matchInfo?.team1?.teamId) {
-                movementPoints = this.serverGameState.team1MovementPoints || 0;
-            } else if (team.teamId === this.gameLogic?.matchInfo?.team2?.teamId) {
-                movementPoints = this.serverGameState.team2MovementPoints || 0;
-            }
-        }
-        
-        // Fallback: calculate directly if server data not available
-        if (movementPoints === 0 && this.gameLogic && team) {
-            const aliveUnits = team.units.filter(u => u.hp > 0 && u.name !== "Base");
-            const notYetEndedTurnUnits = aliveUnits.filter(u => {
-                // Use ID comparison instead of object reference
-                return !this.gameLogic.alreadyEndedTurnUnits.some(endedUnit => endedUnit.id === u.id);
-            });
-            movementPoints = notYetEndedTurnUnits.reduce((total, unit) => {
-                // Get current speed - use same logic as core-logic
-                const currentSpeed = this.gameLogic._getCurrentSpeed ? 
-                    this.gameLogic._getCurrentSpeed(unit) : unit.speed;
-                return total + currentSpeed;
-            }, 0);
-        }
-        
-        ctx.font = '10px sans-serif';
-        ctx.fillText(t('play.mp', { n: movementPoints }), x + width / 2, y + 30);
-
-        if (isCurrentTeam && this.spectator) {
-            ctx.fillStyle = rgba(255, 255, 0);
-            ctx.font = '10px sans-serif';
-            ctx.fillText(t('watch.turn'), x + width / 2, y + 45);
-        } else if (isMyTurn) {
-            ctx.fillStyle = rgba(255, 255, 0);
-            ctx.font = '10px sans-serif';
-            ctx.fillText(t('play.yourTurn'), x + width / 2, y + 45);
-        } else if (isCurrentTeam) {
-            ctx.fillStyle = rgba(255, 100, 100);
-            ctx.font = '10px sans-serif';
-            ctx.fillText(t('play.oppTurn'), x + width / 2, y + 45);
-        }
-
-        if (this.gameLogic && team.teamId === this.gameLogic.priorityTeamId) {
-            ctx.fillStyle = rgba(255, 255, 0);
-            ctx.font = '8px sans-serif';
-            ctx.fillText(t('play.priority'), x + width / 2, y + height - 10);
-        }
-    }
-
-    drawCurrentUnitPanel(x, y, width, height) {
-        const ctx = this.ctx;
-        ctx.fillStyle = rgba(50, 50, 60);
-        ctx.fillRect(x, y, width, height);
-        ctx.strokeStyle = rgba(80);
-        ctx.lineWidth = 2;
-        ctx.strokeRect(x, y, width, height);
-
-        ctx.fillStyle = rgba(255);
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.font = 'bold 11px sans-serif';
-        ctx.fillText(t(this.spectator ? 'watch.unit' : 'play.selectedUnit'), x + width / 2, y + 12);
-
-        const { team1, team2 } = this.gameLogic.matchInfo;
-        const shownUnit = this.spectator
-            ? [...team1.units, ...team2.units].find(unit => unit.id === this.spectatedUnitId)
-            : this.selectedUnit;
-        if (shownUnit) {
-            const unitSize = 40;
-            const unitX = x + width / 2 - unitSize / 2;
-            const unitY = y + 20;
-            const imageKey = this.getUnitImageKey(shownUnit);
-            if (this.images[imageKey]) {
-                drawImage(ctx, this.images[imageKey], unitX, unitY, unitSize, unitSize);
-            }
-            ctx.font = '9px sans-serif';
-            ctx.fillText(shownUnit.name, x + width / 2, y + 65);
-            ctx.font = '8px sans-serif';
-            const statsText = `❤️ ${shownUnit.hp}  🦵 ${shownUnit.speed}`;
-            ctx.fillText(statsText, x + width / 2, y + 78);
-        } else {
-            ctx.font = '9px sans-serif';
-            ctx.fillText(t(this.spectator ? 'watch.noUnit' : 'play.clickUnit'), x + width / 2, y + 50);
-        }
     }
 
     drawBoard() {
@@ -710,12 +521,7 @@ class BattleGraphicsMultiplayer {
         for (let row = 0; row < BOARD_ROWS; row++) {
             for (let col = 0; col < BOARD_COLS; col++) {
                 const { x, y } = this.getBoardPosition(row, col);
-                const isLight = (row + col) % 2 === 0;
-                ctx.fillStyle = isLight ? rgba(240) : rgba(220);
-                ctx.fillRect(x, y, this.cellWidth, this.cellHeight);
-                ctx.strokeStyle = rgba(200);
-                ctx.lineWidth = 1;
-                ctx.strokeRect(x + 0.5, y + 0.5, this.cellWidth - 1, this.cellHeight - 1);
+                drawSquare(ctx, x, y, this.cellWidth, this.cellHeight, (row + col) % 2 === 0);
             }
         }
     }
@@ -736,11 +542,7 @@ class BattleGraphicsMultiplayer {
         const ctx = this.ctx;
         this.highlightedCells.forEach((cell) => {
             const { x, y } = this.getBoardPosition(cell.row, cell.col);
-            ctx.fillStyle = rgba(cell.color[0], cell.color[1], cell.color[2], cell.color[3] || 255);
-            ctx.fillRect(x, y, this.cellWidth, this.cellHeight);
-            ctx.strokeStyle = rgba(cell.borderColor[0], cell.borderColor[1], cell.borderColor[2]);
-            ctx.lineWidth = 3;
-            ctx.strokeRect(x, y, this.cellWidth, this.cellHeight);
+            drawTile(ctx, x, y, this.cellWidth, this.cellHeight, cell.type);
         });
     }
 
@@ -778,12 +580,7 @@ class BattleGraphicsMultiplayer {
         const centerX = x + this.cellWidth / 2;
         const centerY = y + this.cellHeight / 2;
         
-        const ctx = this.ctx;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.font = '24px sans-serif';
-        ctx.fillStyle = rgba(255, 150, 0, 240);
-        ctx.fillText('💥', centerX, centerY);
+        drawBurst(this.ctx, centerX, centerY, this.cellWidth);
     }
 
     // Determine if arrow style represents a death
@@ -798,12 +595,7 @@ class BattleGraphicsMultiplayer {
         const centerX = x + this.cellWidth / 2;
         const centerY = y + this.cellHeight / 2;
         
-        const ctx = this.ctx;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.font = '20px sans-serif';
-        ctx.fillStyle = rgba(255, 255, 255, 220);
-        ctx.fillText('☠️', centerX, centerY + 5);
+        drawSkull(this.ctx, centerX, centerY, this.cellWidth * 0.5);
     }
 
     drawArrow(from, to, color, style = 'solid', width = 8, opacity = 1) {
@@ -817,6 +609,7 @@ class BattleGraphicsMultiplayer {
             return;
         }
         
+        width *= this.cellWidth / 55;
         // Get screen positions
         const fromPos = this.getBoardPosition(from.row, from.col);
         const toPos = this.getBoardPosition(to.row, to.col);
@@ -873,7 +666,7 @@ class BattleGraphicsMultiplayer {
 
     drawArrowHead(x1, y1, x2, y2, color, width, opacity = 1) {
         const angle = Math.atan2(y2 - y1, x2 - x1);
-        const arrowSize = Math.max(18, width * 2.6);
+        const arrowSize = Math.max(11, width * 2.8);
         
         // Calculate arrowhead points
         const x3 = x2 - arrowSize * Math.cos(angle - Math.PI / 6);
@@ -921,20 +714,13 @@ class BattleGraphicsMultiplayer {
         const unitColor = isPlayerUnit ? 'blue' : 'red';
         
         const ctx = this.ctx;
-        if (this.selectedUnit && this.selectedUnit.id === unit.id && !this.animator.isBusy()) {
-            ctx.strokeStyle = rgba(255, 255, 0);
-            ctx.lineWidth = 3;
-            ctx.strokeRect(x - 2, y - 2, this.cellWidth + 4, this.cellHeight + 4);
-        }
-
-        if (this.canSelectUnit(unit) && !this.animator.isBusy()) {
-            ctx.strokeStyle = rgba(0, 255, 0);
-            ctx.lineWidth = 2;
-            ctx.strokeRect(x, y, this.cellWidth, this.cellHeight);
+        if (!this.animator.isBusy()) {
+            const picked = this.selectedUnit?.id === unit.id;
+            if (picked || this.canSelectUnit(unit)) drawTile(ctx, x, y, this.cellWidth, this.cellHeight, picked ? 'selected' : 'ready');
         }
 
         const imageKey = `${unit.armyType || unit.name}_${unitColor}`;
-        const imgSize = Math.min(this.cellWidth, this.cellHeight) * 0.8;
+        const imgSize = Math.min(this.cellWidth, this.cellHeight) * 0.86;
         const imgX = x + (this.cellWidth - imgSize) / 2;
         const imgY = y + (this.cellHeight - imgSize) / 2;
         const focused = this.selectedUnit && this.selectedUnit.id === unit.id;
@@ -949,42 +735,9 @@ class BattleGraphicsMultiplayer {
         const unitType = UNIT_TYPES[unit.name] || UNIT_TYPES[unit.armyType || unit.name];
         const maxHp = unitType ? unitType.hp : (unit.hp || 1);
         drawHpHearts(ctx, x, y, this.cellWidth, this.cellHeight, this.animator.visualHp(unit), maxHp, isPlayerUnit ? 'blue' : 'red');
-        this.drawEffectIndicators(unit, x, y);
+        drawBadges(ctx, unit, x, y, this.cellWidth, this.cellHeight);
     }
     
-    drawEffectIndicators(unit, x, y) {
-        if (!unit.effects || unit.effects.length === 0) return;
-        
-        const ctx = this.ctx;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.font = '10px sans-serif';
-        ctx.fillStyle = rgba(255, 255, 255, 200);
-
-        unit.effects.forEach((effect, index) => {
-            const iconX = x + 8 + (index * 12);
-            const iconY = y + this.cellHeight - 12;
-            switch (effect.name) {
-                case 'lock':
-                    ctx.fillText('🔒', iconX, iconY);
-                    break;
-                case 'adjacent penalty':
-                    ctx.fillText('⛔', iconX, iconY);
-                    break;
-                case 'dash':
-                    ctx.fillText('💨', iconX, iconY);
-                    break;
-                case 'SUICIDE':
-                case 'suicide':
-                    ctx.fillText('💣', iconX, iconY);
-                    break;
-                default:
-                    ctx.fillText('●', iconX, iconY);
-                    break;
-            }
-        });
-    }
-
     drawActionIndicators() {
         // Draw any additional action indicators here
         // For example, arrows showing recent moves
@@ -1100,12 +853,6 @@ class BattleGraphicsMultiplayer {
         return unit;
     }
 
-    getUnitImageKey(unit) {
-        const isPlayerUnit = (unit.teamId === this.playerTeam);
-        const unitColor = isPlayerUnit ? 'blue' : 'red';
-        return `${unit.armyType || unit.name}_${unitColor}`;
-    }
-
     canSelectUnit(unit) {
         if (!this.gameLogic || !unit) return false;
         
@@ -1214,9 +961,7 @@ class BattleGraphicsMultiplayer {
             this.highlightedCells.push({
                 row: cell.row,
                 col: cell.col,
-                type: 'move',
-                color: [144, 238, 144, 120], // Light green with more opacity
-                borderColor: [34, 139, 34]
+                type: 'move'
             });
         });
         
@@ -1225,9 +970,7 @@ class BattleGraphicsMultiplayer {
             this.highlightedCells.push({
                 row: target.row,
                 col: target.col,
-                type: 'attack',
-                color: [255, 99, 71, 150], // Red with more opacity
-                borderColor: [220, 20, 60]
+                type: 'attack'
             });
         });
         
@@ -1236,9 +979,7 @@ class BattleGraphicsMultiplayer {
             this.highlightedCells.push({
                 row: target.row,
                 col: target.col,
-                type: 'heal',
-                color: [173, 216, 230, 150], // Light blue with more opacity
-                borderColor: [65, 105, 225]
+                type: 'heal'
             });
         });
         
@@ -1247,9 +988,7 @@ class BattleGraphicsMultiplayer {
             this.highlightedCells.push({
                 row: target.row,
                 col: target.col,
-                type: 'sacrifice',
-                color: [255, 255, 224, 150], // Light yellow with more opacity
-                borderColor: [218, 165, 32]
+                type: 'sacrifice'
             });
         });
     }

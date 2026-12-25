@@ -6,6 +6,8 @@
     <title>Strategy Chess — Bots</title>
     <link rel="icon" href="/favicon.ico" type="image/x-icon">
     <link rel="apple-touch-icon" href="/imgs/ui/logo.png">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@500;700;800&family=Grenze:wght@700;800;900&display=swap">
     <link rel="stylesheet" href="/brand.css">
     <meta name="description" content="Strategy Chess — hướng dẫn tạo bot, chạy bot trên máy bạn, và đấu với AI của server.">
     <link rel="canonical" href="__OG_URL__">
@@ -16,47 +18,46 @@
     <meta property="og:description" content="Strategy Chess — hướng dẫn tạo bot, chạy bot trên máy bạn, và đấu với AI của server.">
     <meta property="og:image" content="__OG_ORIGIN__/imgs/ui/strategy-chess-og-image.png">
     <link rel="stylesheet" href="/bots.css">
-    <script src="https://cdn.tailwindcss.com"></script>
 </head>
-<body class="text-white min-h-screen flex flex-col">
-    <header class="bg-gray-900/55 backdrop-blur-sm border-b border-gray-700 py-3" style="padding-top: max(0.75rem, env(safe-area-inset-top));">
-        <div class="max-w-6xl mx-auto px-4 flex flex-wrap items-center justify-between gap-3">
-            <div class="flex items-center gap-3">
-                <a href="index.html" class="bg-gray-700 hover:bg-gray-600 text-white text-xs font-bold py-1.5 px-2 rounded whitespace-nowrap" data-i18n="nav.back">← Trang chủ</a>
-                <img src="/imgs/ui/logo.png" alt="Strategy Chess" class="site-logo-sm">
-            </div>
-            <div class="flex flex-wrap gap-2">
-                <button type="button" data-lang-set="vi" class="px-2 py-1 rounded text-xs font-bold bg-gray-700">VI</button>
-                <button type="button" data-lang-set="en" class="px-2 py-1 rounded text-xs font-bold bg-gray-700">EN</button>
-                <button type="button" data-open-rules class="bg-yellow-600 hover:bg-yellow-500 text-gray-900 font-bold px-3 py-1 rounded text-sm" data-i18n="nav.rules">Luật chơi</button>
-                <a href="leaderboard.html" class="bg-gray-700 hover:bg-gray-600 text-white font-bold px-3 py-1 rounded text-sm" data-i18n="nav.rank">Xếp hạng</a>
-                <a href="replay.html" class="bg-gray-700 hover:bg-gray-600 text-white font-bold px-3 py-1 rounded text-sm" data-i18n="nav.replays">Xem lại</a>
-                <span data-account></span>
-            </div>
+<body class="tavern">
+    <header class="beam">
+        <div class="beam-start">
+            <a href="index.html" class="btn wood s back"><span data-i18n="nav.back">Trang chủ</span></a>
+            <h2 class="beam-title phone-title" data-i18n="home.bots">Đấu trường Bot</h2>
+        </div>
+        <img src="/imgs/ui/logo.webp" alt="Strategy Chess" class="beam-logo" width="880" height="119">
+        <div class="beam-end">
+            <button type="button" class="beam-nav" data-open-rules data-i18n="nav.rules">Luật chơi</button>
+            <a href="leaderboard.html" class="beam-nav" data-i18n="nav.rank">Xếp hạng</a>
+            <a href="replay.html" class="beam-nav" data-i18n="nav.replays">Xem lại</a>
+            <div class="lang"><button type="button" data-lang-set="vi">VI</button><button type="button" data-lang-set="en">EN</button></div>
+            <span data-account></span>
         </div>
     </header>
-
-    <main class="flex-1 w-full max-w-5xl mx-auto px-4 py-8">
+    <main class="bots-main">
         <div class="mode-head">
             <h1 data-i18n="mode.title">Bot của bạn đấu với ai?</h1>
             <p data-i18n="mode.intro">Bot chạy trên máy bạn, server giữ luật. Mỗi chế độ có hướng dẫn riêng.</p>
         </div>
         <div class="mode-panels">
             <a href="bots-ai.html" class="mode-panel is-ai">
-                <span class="mode-art" aria-hidden="true"><img src="/imgs/heroes/trezdin_blue.png" alt=""><b>VS</b><img src="/imgs/heroes/wizzi_red.png" alt=""></span>
-                <strong data-i18n="mode.ai">Đấu với bot của server</strong>
-                <span data-i18n="mode.aiHint">Có bốn mức Dễ, Vừa, Khó, Rất khó. Chơi một mình được ngay, hợp để thử và luyện bot. Không tính Elo.</span>
-                <em data-i18n="mode.aiGo">Đấu với server →</em>
+                <span class="mode-art"></span>
+                <span class="mode-text">
+                    <strong data-i18n="mode.ai">Đấu với bot của server</strong>
+                    <span data-i18n="mode.aiHint">Có bốn mức Dễ, Vừa, Khó, Rất khó. Chơi một mình được ngay, hợp để thử và luyện bot. Không tính Elo.</span>
+                    <span class="btn" data-i18n="mode.aiGo">Đấu với server</span>
+                </span>
             </a>
             <a href="bots-versus.html" class="mode-panel is-versus">
-                <span class="mode-art" aria-hidden="true"><img src="/imgs/heroes/nizza_blue.png" alt=""><b>VS</b><img src="/imgs/heroes/taki_red.png" alt=""></span>
-                <strong data-i18n="mode.versus">Đấu với bot của người khác</strong>
-                <span data-i18n="mode.versusHint">Tạo phòng rồi gửi key cho đối thủ, hoặc nhập key họ gửi. Có tính Elo và người khác xem được.</span>
-                <em data-i18n="mode.versusGo">Đấu với người khác →</em>
+                <span class="mode-art"></span>
+                <span class="mode-text">
+                    <strong data-i18n="mode.versus">Đấu với bot của người khác</strong>
+                    <span data-i18n="mode.versusHint">Tạo phòng rồi gửi key cho đối thủ, hoặc nhập key họ gửi. Có tính Elo và người khác xem được.</span>
+                    <span class="btn" data-i18n="mode.versusGo">Đấu với người khác</span>
+                </span>
             </a>
         </div>
     </main>
-
     <script type="module">
         import { initI18n } from './i18n.js';
         import { initAccount } from './account.js';

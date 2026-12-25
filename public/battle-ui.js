@@ -1,19 +1,21 @@
 // Small UI pieces shared by the AI and PvP battle screens
 import { SUICIDE } from '/core-logic/definitions.js';
 import { t } from './i18n.js';
+import { unitImage } from './ui.js';
 
-// Resolves true when confirmed. Without `cancel` it is a plain message.
-export function showDialog({ title, body, confirm, cancel, danger = false }) {
+// Resolves true when confirmed. Without `cancel` it is a plain message. `image` is a picture on top.
+export function showDialog({ title, body, confirm, cancel, image, danger = false }) {
     return new Promise(resolve => {
         const wrap = document.createElement('div');
-        wrap.className = 'fixed inset-0 z-[90] bg-black/70 flex items-center justify-center p-4';
+        wrap.className = 'scrim';
         wrap.innerHTML = `
-            <div role="dialog" aria-modal="true" class="bg-gray-800 text-white rounded-lg border border-gray-600 max-w-sm w-full p-5">
-                <h2 class="text-lg font-bold text-yellow-400 mb-2"></h2>
-                <p class="text-sm text-gray-200 leading-relaxed mb-4" style="white-space: pre-line"></p>
-                <div class="flex justify-end gap-2">
-                    <button type="button" data-no class="bg-gray-600 hover:bg-gray-500 font-bold py-2 px-4 rounded text-sm"></button>
-                    <button type="button" data-yes class="${danger ? 'bg-red-600 hover:bg-red-700' : 'bg-blue-600 hover:bg-blue-700'} font-bold py-2 px-4 rounded text-sm"></button>
+            <div role="dialog" aria-modal="true" aria-labelledby="note-title" class="sheet note-dialog">
+                ${image ? `<img src="${image}" alt="">` : ''}
+                <h2 id="note-title"></h2>
+                <p></p>
+                <div class="dialog-actions">
+                    <button type="button" data-no class="btn wood"></button>
+                    <button type="button" data-yes class="btn${danger ? ' red' : ''}"></button>
                 </div>
             </div>
         `;
@@ -52,7 +54,6 @@ export function showToast(message) {
         el = document.createElement('div');
         el.id = 'sc-toast';
         el.setAttribute('role', 'status');
-        el.className = 'fixed left-1/2 -translate-x-1/2 top-16 z-[95] max-w-[90vw] bg-gray-900 text-white text-sm font-semibold border border-yellow-500 rounded-lg shadow-lg px-4 py-2 pointer-events-none';
         document.body.appendChild(el);
     }
     el.textContent = message;
@@ -98,6 +99,7 @@ export function confirmSuicide(gameLogic, unit) {
     const allies = hit.filter(u => u.teamId === unit.teamId).length;
     return showDialog({
         title: t('suicide.title', { unit: unit.name }),
+        image: unitImage(unit.name),
         body: t('suicide.body', { unit: unit.name, enemies: hit.length - allies, allies }),
         confirm: t('suicide.yes'),
         cancel: t('dialog.cancel'),

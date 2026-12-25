@@ -6,76 +6,59 @@
     <title>Strategy Chess — Watch</title>
     <link rel="icon" href="/favicon.ico" type="image/x-icon">
     <link rel="apple-touch-icon" href="/imgs/ui/logo.png">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@500;700;800&family=Grenze:wght@700;800;900&display=swap">
     <link rel="stylesheet" href="/brand.css">
     <meta name="description" content="Strategy Chess — xem trận bot trực tiếp.">
     <link rel="canonical" href="__OG_URL__">
     <meta property="og:url" content="__OG_URL__">
     <meta property="og:title" content="Strategy Chess — Watch">
     <meta property="og:image" content="__OG_ORIGIN__/imgs/ui/strategy-chess-og-image.png">
-    <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.socket.io/4.7.4/socket.io.min.js"></script>
-    <style>
-        #game-canvas-container {
-            position: absolute;
-            inset: 0;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            overflow: hidden;
-        }
-    </style>
+    <link rel="stylesheet" href="/battle.css">
 </head>
-<body class="text-white flex flex-col overflow-hidden" style="height: 100vh; height: 100dvh;">
-    <header class="bg-gray-900/90 border-b border-gray-700 py-2 flex-shrink-0" style="padding-top: max(0.5rem, env(safe-area-inset-top));">
-        <div class="max-w-6xl mx-auto px-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-            <div class="flex items-center gap-3 min-w-0">
-                <a href="index.html" class="bg-gray-700 hover:bg-gray-600 text-white text-xs font-bold py-1.5 px-2 rounded whitespace-nowrap" data-i18n="nav.back">← Trang chủ</a>
-                <div class="min-w-0">
-                    <h1 id="watch-title" class="text-sm font-bold text-yellow-400 truncate" data-i18n="watch.title">Trận bot</h1>
-                    <div id="watch-status" class="text-xs text-gray-200" role="status"></div>
-                </div>
-            </div>
-            <div class="flex items-center gap-3">
-                <span id="viewers" class="text-xs text-gray-200"></span>
-                <div id="speed" role="group" class="flex rounded overflow-hidden">
-                    <button type="button" data-speed="1" class="px-2.5 py-1 text-xs font-bold bg-gray-700 aria-pressed:bg-blue-600">1×</button>
-                    <button type="button" data-speed="2" class="px-2.5 py-1 text-xs font-bold bg-gray-700 aria-pressed:bg-blue-600">2×</button>
-                    <button type="button" data-speed="4" class="px-2.5 py-1 text-xs font-bold bg-gray-700 aria-pressed:bg-blue-600">4×</button>
-                </div>
-                <div class="flex gap-1">
-                    <button type="button" data-lang-set="vi" class="px-2 py-1 rounded text-xs font-bold bg-gray-700">VI</button>
-                    <button type="button" data-lang-set="en" class="px-2 py-1 rounded text-xs font-bold bg-gray-700">EN</button>
-                </div>
-            </div>
+<body class="war battle-page">
+    <header class="beam battle-beam watch-beam">
+        <div class="beam-start">
+            <a href="index.html" class="btn wood s back"><span data-i18n="nav.back">Trang chủ</span></a>
+            <span class="tag red live-tag"><span data-i18n="watch.liveTag">Trực tiếp</span></span>
+            <span id="viewers" class="viewers"></span>
+        </div>
+        <h1 class="beam-title"><span id="watch-title" data-i18n="watch.title">Trận bot</span></h1>
+        <div class="beam-end">
+            <div class="live-speed beam-nav" role="group" data-i18n-label="watch.speed"><span data-i18n="watch.speed">Tốc độ xem</span><div class="seg"><button type="button" data-speed="1">1×</button><button type="button" data-speed="2">2×</button><button type="button" data-speed="4">4×</button></div></div>
+            <div class="lang beam-nav"><button type="button" data-lang-set="vi">VI</button><button type="button" data-lang-set="en">EN</button></div>
         </div>
     </header>
-    <div id="watch-ai" class="hidden flex-shrink-0 bg-yellow-900/90 text-yellow-100 text-xs text-center px-3 py-1.5" role="status"></div>
-    <div id="watch-armies" class="hidden flex-shrink-0 bg-gray-900/80 border-b border-gray-700 px-3 py-1.5">
-        <div class="max-w-6xl mx-auto grid grid-cols-2 gap-3">
-            <div data-army="red" class="flex items-center gap-2 min-w-0">
-                <img alt="" class="w-9 h-9 object-contain flex-shrink-0">
-                <div class="min-w-0"><b class="block text-xs text-red-300 truncate"></b><span class="block text-xs text-gray-200"></span></div>
-            </div>
-            <div data-army="blue" class="flex items-center gap-2 min-w-0">
-                <img alt="" class="w-9 h-9 object-contain flex-shrink-0">
-                <div class="min-w-0"><b class="block text-xs text-blue-300 truncate"></b><span class="block text-xs text-gray-200"></span></div>
+    <main class="battle is-watch">
+        <aside class="battle-side"><section id="foe-team" class="team team-box red is-roster"></section></aside>
+        <div class="battle-mid">
+            <div id="watch-ai" class="ribbon blue hidden" role="status"></div>
+            <button type="button" id="watch-status" class="ribbon"></button>
+            <div class="board-slot">
+                <div id="game-canvas-container" class="board-frame"></div>
+                <div id="loading-overlay" class="board-wait"><div class="spinner"></div><span id="loading-text" role="status"></span></div>
             </div>
         </div>
-    </div>
-    <div id="watch-result" class="hidden flex-shrink-0 bg-gray-900 border-b border-yellow-600 px-4 py-3">
-        <div class="flex flex-wrap items-center justify-center gap-x-5 gap-y-2">
-            <strong id="watch-winner" class="text-xl"></strong>
-            <a id="watch-replay" href="#" class="bg-blue-600 hover:bg-blue-700 font-bold text-sm px-4 py-1.5 rounded" data-i18n="watch.replay">Xem lại từ đầu</a>
-        </div>
-    </div>
-    <main class="flex-1 min-h-0 p-1 md:p-3">
-        <div class="relative w-full h-full">
-            <div id="game-canvas-container"></div>
-            <div id="loading-overlay" class="absolute inset-0 flex items-center justify-center p-4">
-                <div id="loading-text" class="bg-gray-900/90 rounded-lg px-5 py-3 text-yellow-400 font-bold"></div>
-            </div>
-        </div>
+        <aside class="battle-side"><section id="own-team" class="team team-box is-roster"></section></aside>
+        <div class="watch-bar"><div class="live-speed " role="group" data-i18n-label="watch.speed"><span data-i18n="watch.speed">Tốc độ xem</span><div class="seg"><button type="button" data-speed="1">1×</button><button type="button" data-speed="2">2×</button><button type="button" data-speed="4">4×</button></div></div></div>
     </main>
+
+    <div id="end-screen" class="scrim end hidden" role="dialog" aria-modal="true" aria-labelledby="end-title">
+        <div class="end-card">
+            <h2 id="end-title" class="end-title"></h2>
+            <div id="end-army" class="end-army"></div>
+            <div class="sheet">
+                <h3 id="end-reason"></h3>
+                <div id="end-sides" class="end-sides"></div>
+                <div class="end-actions">
+                    <a id="watch-replay" href="#" class="btn big" data-i18n="watch.replay">Xem lại từ đầu</a>
+                    <a href="index.html" class="btn wood watch-home" data-i18n="play.backMenu">Về trang chủ</a>
+                </div>
+            </div>
+            <button type="button" id="end-board" class="btn wood s end-board" data-i18n="end.showBoard">Xem bàn cờ</button>
+        </div>
+    </div>
     <script type="module" src="watch.js"></script>
 </body>
 </html>

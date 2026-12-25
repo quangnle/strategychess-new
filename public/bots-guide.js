@@ -174,7 +174,7 @@ export function guideSections(lang, origin, mode) {
 </ol>
 <h4>${L('Người được mời', 'The person invited')}</h4>
 <ol>
-<li>${L('Tìm phòng của đối thủ ở <strong>bước 3</strong> hoặc ở trang chủ (có dấu 🔒), rồi bấm vào.', 'Find your opponent’s room in <strong>step 3</strong> or on the home page (marked 🔒), and open it.')}</li>
+<li>${L('Tìm phòng của đối thủ ở <strong>bước 3</strong> hoặc ở trang chủ, rồi bấm vào.', 'Find your opponent’s room in <strong>step 3</strong> or on the home page, and open it.')}</li>
 <li>${L('Nhập key và chọn bot của bạn.', 'Enter the key and choose your bot.')}</li>
 </ol>
 <p>${L('Khi cả hai bot đang chạy, trận tự bắt đầu và cả hai được đưa sang trang xem. Bên xanh hay đỏ do bốc thăm.', 'Once both bots are running, the match starts and both people are taken to the watch page. The sides are drawn at random.')}</p>

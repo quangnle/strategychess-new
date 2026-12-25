@@ -6,6 +6,8 @@
     <title>Strategy Chess</title>
     <link rel="icon" href="/favicon.ico" type="image/x-icon">
     <link rel="apple-touch-icon" href="/imgs/ui/logo.png">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@500;700;800&family=Grenze:wght@700;800;900&display=swap">
     <link rel="stylesheet" href="/brand.css">
     <meta name="description" content="Strategy Chess — chọn hero và 5 quân, chiến trên bàn 11×12.">
     <link rel="canonical" href="__OG_URL__">
@@ -26,177 +28,94 @@
     <meta name="twitter:title" content="Strategy Chess">
     <meta name="twitter:description" content="Strategy Chess — chọn hero và 5 quân, chiến trên bàn 11×12.">
     <meta name="twitter:image" content="__OG_ORIGIN__/imgs/ui/strategy-chess-og-image.png">
-    <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.socket.io/4.7.4/socket.io.min.js"></script>
-         <script>
-         tailwind.config = {
-             theme: {
-                 extend: {
-                     colors: {
-                         'blue-team': '#3B82F6',
-                         'red-team': '#EF4444',
-                     }
-                 }
-             }
-         }
-     </script>
-     <style>
-         /* Custom scrollbar styling */
-         #chat-messages::-webkit-scrollbar {
-             width: 8px;
-         }
-         
-         #chat-messages::-webkit-scrollbar-track {
-             background: #374151;
-             border-radius: 4px;
-         }
-         
-         #chat-messages::-webkit-scrollbar-thumb {
-             background: #6B7280;
-             border-radius: 4px;
-         }
-         
-         #chat-messages::-webkit-scrollbar-thumb:hover {
-             background: #9CA3AF;
-         }
-         
-         /* For Firefox */
-         #chat-messages {
-             scrollbar-width: thin;
-             scrollbar-color: #6B7280 #374151;
-         }
-     </style>
+    <link rel="stylesheet" href="/home.css">
 </head>
-<body class="text-white min-h-screen flex flex-col">
-    <header class="bg-gray-900/55 backdrop-blur-sm border-b border-gray-700 py-4" style="padding-top: max(1rem, env(safe-area-inset-top));">
-        <div class="container mx-auto px-4">
-            <div class="flex items-center justify-center">
-                <img src="/imgs/ui/logo.png" alt="Strategy Chess" class="site-logo">
-            </div>
-            <div class="flex flex-wrap items-center justify-center gap-2 mt-3">
-                <button type="button" data-lang-set="vi" class="px-2 py-1 rounded text-xs font-bold bg-gray-700">VI</button>
-                <button type="button" data-lang-set="en" class="px-2 py-1 rounded text-xs font-bold bg-gray-700">EN</button>
-                <button type="button" data-open-rules class="bg-yellow-600 hover:bg-yellow-500 text-gray-900 font-bold px-3 py-1 rounded text-sm" data-i18n="nav.rules">Rules</button>
-                <a href="leaderboard.html" class="bg-gray-700 hover:bg-gray-600 text-white font-bold px-3 py-1 rounded text-sm" data-i18n="nav.rank">Xếp hạng</a>
-                <a href="replay.html" class="bg-gray-700 hover:bg-gray-600 text-white font-bold px-3 py-1 rounded text-sm" data-i18n="nav.replays">Replays</a>
+<body class="home">
+    <main class="arena">
+        <div class="arena-top">
+            <nav class="arena-nav">
+                <button type="button" data-open-rules data-i18n="nav.rules">Luật chơi</button>
+                <a href="leaderboard.html" data-i18n="nav.rank">Xếp hạng</a>
+                <a href="replay.html" data-i18n="nav.replays">Xem lại</a>
+                <button type="button" data-open-about data-i18n="about.footer">Legos 2026</button>
+            </nav>
+            <div class="phone-top">
                 <span data-account></span>
+                <div class="lang"><button type="button" data-lang-set="vi">VI</button><button type="button" data-lang-set="en">EN</button></div>
             </div>
-            <div class="flex justify-center gap-2 mt-3 pointer-events-none select-none" aria-hidden="true">
-                <img src="./imgs/heroes/trezdin_blue.png" alt="" class="w-10 h-10 sm:w-12 sm:h-12 opacity-50">
-                <img src="./imgs/heroes/trarex_blue.png" alt="" class="w-10 h-10 sm:w-12 sm:h-12 opacity-50">
-                <img src="./imgs/heroes/taki_blue.png" alt="" class="w-10 h-10 sm:w-12 sm:h-12 opacity-50">
-                <img src="./imgs/heroes/ara_blue.png" alt="" class="w-10 h-10 sm:w-12 sm:h-12 opacity-50">
-                <img src="./imgs/heroes/nizza_blue.png" alt="" class="w-10 h-10 sm:w-12 sm:h-12 opacity-50">
-                <img src="./imgs/heroes/wizzi_blue.png" alt="" class="w-10 h-10 sm:w-12 sm:h-12 opacity-50">
+            <h1 class="arena-logo"><img src="/imgs/ui/logo.webp" alt="Strategy Chess" width="880" height="119"></h1>
+        </div>
+        <div class="cards">
+            <section class="card card-ai">
+                <h2 data-i18n="home.playAi">Chơi với AI</h2>
+                <p data-i18n="home.playAiHint">Luyện tập một mình: chọn 1 hero, 5 quân lính rồi ra trận.</p>
+                <a id="play-ai-btn" href="play-with-ai.html" class="btn big card-link" data-i18n="home.enter">Vào trận</a>
+            </section>
+            <section class="card card-friend">
+                <div class="plate">
+                    <h2><button type="button" id="friend-tab" class="card-link" data-i18n="home.challengeFriends">Thách đấu bạn bè</button><span data-i18n="home.challengeFriends">Thách đấu bạn bè</span></h2>
+                    <div id="create-slot-card">
+                        <form id="create-form" class="field-row">
+                            <input type="text" id="match-name" class="field" maxlength="60" data-i18n-placeholder="home.matchName" data-i18n-label="home.matchName" placeholder="Tên trận...">
+                            <button id="create-match-btn" class="btn" data-i18n="home.create">Tạo trận</button>
+                        </form>
+                    </div>
+                </div>
+            </section>
+            <section class="card card-bot">
+                <div class="plate">
+                    <h2 data-i18n="home.bots">Đấu trường Bot</h2>
+                    <div class="card-foot">
+                        <p data-i18n="home.botsTitle">Viết bot và cho bot thi đấu</p>
+                        <a id="play-bot-btn" href="bots.html" class="btn card-link" data-i18n="home.open">Mở</a>
+                    </div>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <aside id="lobby" class="board">
+        <div class="board-me">
+            <span data-account="card"></span>
+            <div class="lang"><button type="button" data-lang-set="vi">VI</button><button type="button" data-lang-set="en">EN</button></div>
+        </div>
+        <h2 class="board-title in-rooms" data-i18n="home.rooms">Phòng</h2>
+        <section class="sheet in-rooms phone-only">
+            <h3 class="sheet-head" data-i18n="home.newMatch">Tạo trận mới</h3>
+            <div id="create-slot-rooms"></div>
+        </section>
+        <section class="sheet in-rooms">
+            <div class="sheet-head"><h3 data-i18n="home.join">Phòng đang chờ</h3><button type="button" id="refresh-matches-btn" class="btn blue s" data-i18n="home.refresh">Làm mới</button></div>
+            <div id="waiting-matches" class="board-list scroll"><p class="empty" data-i18n="home.loadingMatches">Đang tải trận...</p></div>
+        </section>
+        <section class="sheet in-rooms">
+            <h3 class="sheet-head" data-i18n="home.live">Trận bot đang đánh</h3>
+            <div id="live-matches" class="board-list scroll"></div>
+            <a href="room.html" class="btn s wide" data-i18n="home.createRoom">Tạo phòng bot</a>
+        </section>
+        <h2 class="board-title in-chat" data-i18n="home.chat">Chat</h2>
+        <section class="sheet chat in-chat">
+            <div class="sheet-head">
+                <h3 data-i18n="home.chat">Chat</h3>
+                <details class="online-box">
+                    <summary id="online-count" class="online"></summary>
+                    <ul id="online-users-list" class="scroll"></ul>
+                </details>
             </div>
-        </div>
-    </header>
+            <div id="chat-messages" class="chat-log"><p class="msg-note" data-i18n="chat.loading">Đang tải tin nhắn...</p></div>
+            <div class="field-row">
+                <input type="text" id="chat-input" class="field" maxlength="500" data-i18n-placeholder="home.typeMessage" data-i18n-label="home.typeMessage" placeholder="Nhắn gì đó...">
+                <button type="button" id="send-message" class="btn blue s" data-i18n="home.send">Gửi</button>
+            </div>
+        </section>
+    </aside>
 
-     <main class="flex-1 container mx-auto px-4 py-6">
-         <div class="flex flex-col space-y-6">
-              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <button id="play-ai-btn" type="button"
-                          class="bg-gray-800/85 hover:bg-gray-750 border border-green-500 rounded-lg p-4 text-left shadow-lg flex items-center gap-4">
-                      <img src="./imgs/heroes/trezdin_blue.png" alt="" class="w-16 h-16 flex-shrink-0">
-                      <div>
-                          <div class="text-green-400 font-bold text-lg" data-i18n="home.play">Play</div>
-                          <div class="text-white font-semibold" data-i18n="home.playAi">Play with AI</div>
-                          <div class="text-xs text-gray-400 mt-1" data-i18n="home.playAiHint">Solo practice</div>
-                      </div>
-                  </button>
-                  <div class="bg-gray-800/85 rounded-lg p-4 border border-red-500/60 shadow-lg">
-                      <div class="flex items-center gap-3 mb-3">
-                          <img src="./imgs/heroes/trezdin_red.png" alt="" class="w-12 h-12">
-                          <div>
-                              <div class="text-red-300 font-bold" data-i18n="home.challenge">Challenge</div>
-                              <div class="text-sm text-gray-300" data-i18n="home.challengeFriends">Challenge With Friends</div>
-                          </div>
-                      </div>
-                      <div class="flex flex-col sm:flex-row sm:items-center gap-2">
-                          <input type="text" id="match-name"
-                                 data-i18n-placeholder="home.matchName"
-                                 placeholder="Match name..."
-                                 class="flex-1 bg-gray-700 border border-gray-600 rounded px-3 py-2 text-white placeholder-gray-400 focus:outline-none focus:border-blue-500">
-                          <button id="create-match-btn"
-                                  class="bg-blue-600 hover:bg-blue-700 text-white font-medium px-4 py-2 rounded whitespace-nowrap" data-i18n="home.create">
-                              Create
-                          </button>
-                      </div>
-                  </div>
-                  <button id="play-bot-btn" type="button"
-                          class="bg-gray-800/85 hover:bg-gray-750 border border-yellow-500 rounded-lg p-4 text-left shadow-lg flex items-center gap-4 md:col-span-2">
-                      <img src="./imgs/heroes/nizza_blue.png" alt="" class="w-16 h-16 flex-shrink-0">
-                      <div>
-                          <div class="text-yellow-400 font-bold text-lg" data-i18n="home.bots">Bots</div>
-                          <div class="text-white font-semibold" data-i18n="home.botsTitle">Viết bot và cho bot thi đấu</div>
-                          <div class="text-xs text-gray-400 mt-1" data-i18n="home.botsHint">Tạo token, chạy bot trên máy bạn</div>
-                      </div>
-                  </button>
-              </div>
-
-              <div id="lobby" class="bg-gray-800/90 rounded-lg p-4 border border-gray-600 shadow-lg">
-                  <h3 class="text-lg font-bold text-yellow-400 text-center mb-4" data-i18n="home.join">Join Existing Matches</h3>
-                  <div id="waiting-matches" class="space-y-3">
-                      <div class="text-center text-gray-500 text-sm" data-i18n="home.loadingMatches">Loading matches...</div>
-                  </div>
-                  <div class="text-center mt-4">
-                      <button id="refresh-matches-btn"
-                              class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded" data-i18n="home.refresh">
-                          Refresh
-                      </button>
-                      <a href="room.html" class="inline-block bg-yellow-600 hover:bg-yellow-500 text-gray-900 font-bold px-4 py-2 rounded" data-i18n="home.createRoom">Tạo phòng bot</a>
-                  </div>
-              </div>
-
-              <div class="bg-gray-800/90 rounded-lg p-4 border border-gray-600 shadow-lg">
-                  <h3 class="text-lg font-bold text-yellow-400 text-center mb-4" data-i18n="home.live">Trận bot đang đánh</h3>
-                  <div id="live-matches" class="space-y-3"></div>
-              </div>
-
-             <div class="bg-gray-800/90 rounded-lg p-4">
-                 <div class="flex items-center justify-between mb-2">
-                     <h3 class="text-lg font-bold text-yellow-400" data-i18n="home.chat">Chat</h3>
-                     <div class="flex items-center gap-3">
-                         <span id="online-count" class="text-sm text-gray-300">Online: 0</span>
-                         <button id="toggle-chat" class="bg-blue-600 hover:bg-blue-700 text-white px-3 py-1 rounded text-sm" data-i18n="home.chat">Chat</button>
-                     </div>
-                 </div>
-                 <div id="chat-container" class="hidden">
-                 <div class="flex flex-col md:flex-row gap-4 md:h-80">
-                     <div class="md:w-48 bg-gray-900 rounded p-3 border border-gray-600">
-                         <h4 class="text-sm font-semibold text-yellow-400 mb-3" data-i18n="home.onlineUsers">Online Users</h4>
-                         <div id="online-users-list" class="space-y-2">
-                             <div class="text-center text-gray-500 text-xs" data-i18n="home.noUsers">No users online</div>
-                         </div>
-                     </div>
-                     <div class="flex-1 flex flex-col min-h-[12rem]">
-                         <div id="chat-messages" class="flex-1 bg-gray-900 rounded p-4 overflow-y-auto mb-3 border border-gray-600 h-40 md:h-auto">
-                             <div class="text-center text-gray-500 text-sm" data-i18n="home.welcomeChat">Welcome to Strategy Chess! Start chatting...</div>
-                         </div>
-                         <div class="flex space-x-2">
-                             <input type="text" id="chat-input"
-                                    data-i18n-placeholder="home.typeMessage"
-                                    placeholder="Type your message..."
-                                    class="flex-1 bg-gray-700 border border-gray-600 rounded px-3 py-2 text-white placeholder-gray-400 focus:outline-none focus:border-blue-500">
-                             <button id="send-message"
-                                     class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded" data-i18n="home.send">
-                                 Send
-                             </button>
-                         </div>
-                     </div>
-                 </div>
-                 </div>
-             </div>
-         </div>
-     </main>
-
-    <!-- Footer -->
-    <footer class="bg-gray-900/70 backdrop-blur-sm border-t border-gray-700 py-4">
-        <div class="container mx-auto px-4 text-center">
-            <button type="button" data-open-about class="text-yellow-400 hover:text-yellow-300 font-semibold tracking-wide" data-i18n="about.footer">Legos 2026</button>
-        </div>
-    </footer>
-
+    <nav class="tabs" data-i18n-label="home.sections">
+        <button type="button" data-tab="play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4l13 13M18 4L5 17M3 15l6 6M21 15l-6 6"/></svg><span data-i18n="home.play">Chơi</span></button>
+        <button type="button" data-tab="rooms"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V5a2 2 0 012-2h10a2 2 0 012 2v16M2 21h20M15 12v1"/></svg><span data-i18n="home.rooms">Phòng</span><em id="rooms-badge" hidden></em></button>
+        <button type="button" data-tab="chat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v13H11l-5 4v-4H3z"/></svg><span data-i18n="home.chat">Chat</span></button>
+    </nav>
     <script type="module" src="index.js"></script>
 </body>
 </html>

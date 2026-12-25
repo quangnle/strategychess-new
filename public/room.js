@@ -2,7 +2,8 @@
 // wait for both bots, then move on to the match.
 import { t, initI18n } from './i18n.js';
 import { getAccount, initAccount, onAccount } from './account.js';
-import { $, SELECTED_KEY, api, botChoices, copyText, heroImage, runCommand, setStatus } from './bot-common.js';
+import { $, SELECTED_KEY, api, botChoices, copyText, runCommand, setStatus, showOnline, unitRow } from './bot-common.js';
+import { escapeHtml, unitImage } from './ui.js';
 
 const POLL_MS = 2000;
 const AFTER_LOGIN_KEY = 'sc_room_after_login'; // logging in drops the ?id= of the page
@@ -73,22 +74,20 @@ function render() {
     $('seat-btn').textContent = t(roomId ? 'room.join' : 'room.create');
 
     $('room-view').classList.toggle('hidden', !inside);
+    $('room-entry').classList.toggle('hidden', inside);
     if (inside) renderRoom();
+    showOnline($('seat-bots'), bots || []);
 }
 
 function renderSeat(el, seat, team) {
-    el.classList.toggle('is-empty', !seat);
-    if (!seat) {
-        el.textContent = t('room.emptySeat');
-        return;
-    }
-    el.innerHTML = '<div><img alt=""><b></b><small></small><small data-state></small></div>';
-    if (seat.bot) el.querySelector('img').src = heroImage(seat.bot.roster.hero, team);
-    el.querySelector('b').textContent = seat.bot?.name || '?';
-    const [owner, state] = el.querySelectorAll('small');
-    owner.textContent = seat.bot ? `${seat.user.name} · ${seat.bot.elo} Elo` : seat.user.name;
-    state.dataset.state = seat.state;
-    state.textContent = t(`room.state.${seat.state}`);
+    const owner = seat && t('room.botOf', { name: seat.user.name });
+    const html = !seat
+        ? `<span class="seat-empty">?</span><div><h2>${escapeHtml(t('room.emptySeat'))}</h2><small>${escapeHtml(t('room.emptyHint'))}</small></div>`
+        : `${seat.bot ? `<img class="seat-hero" src="${unitImage(seat.bot.roster.hero, team)}" alt="${seat.bot.roster.hero}">` : '<span class="seat-empty">?</span>'}
+            <div><h2>${escapeHtml(seat.bot?.name || '?')}</h2><small>${escapeHtml(seat.bot ? `${owner} · ${seat.bot.elo} Elo` : owner)}</small>
+            ${seat.bot ? unitRow(seat.bot.roster.units, team) : ''}
+            <span class="tag ${seat.state === 'online' ? 'green' : ''}">${escapeHtml(t(`room.state.${seat.state}`))}</span></div>`;
+    if (el.dataset.html !== html) el.innerHTML = el.dataset.html = html;
 }
 
 const mySeats = () => [room.host, room.guest].filter(seat => seat && seat.user.id === getAccount().user.id);
@@ -96,7 +95,9 @@ const myOfflineBot = () => mySeats().find(seat => seat.state === 'offline')?.bot
 
 function renderRoom() {
     $('key-box').classList.toggle('hidden', !room.isHost || !!room.guest);
-    $('room-key').textContent = room.key;
+    if ($('room-key').textContent !== room.key) {
+        $('room-key').innerHTML = [...(room.key || '')].map(char => `<span>${escapeHtml(char)}</span>`).join('');
+    }
     renderSeat($('host-seat'), room.host, 'blue');
     renderSeat($('guest-seat'), room.guest, 'red');
 
@@ -116,7 +117,7 @@ function renderRoom() {
         $('own-bots').replaceChildren(...others.map(bot => {
             const button = document.createElement('button');
             button.type = 'button';
-            button.className = 'btn btn-quiet';
+            button.className = 'btn blue s';
             button.value = bot.id;
             button.textContent = bot.name;
             return button;

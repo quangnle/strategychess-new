@@ -50,7 +50,7 @@ export function animationImagePaths() {
             for (const action of ACTIONS) {
                 for (let i = 1; i <= FRAME_COUNT; i++) {
                     const nn = String(i).padStart(2, '0');
-                    paths[`${key}_${color}_${action}_${nn}`] = `./imgs/anim/${key}_${color}/${action}_${nn}.png`;
+                    paths[`${key}_${color}_${action}_${nn}`] = `/imgs/hd/anim/${key}_${color}/${action}_${nn}.webp`;
                 }
             }
         }

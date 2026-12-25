@@ -1,5 +1,7 @@
 /** Canvas 2D host: HiDPI sizing, pointer coords in CSS pixels, image load, rAF loop. */
 
+import { BADGES, unitBadges } from './ui.js';
+
 const ACTION_ARROW_FADE_MS = 3000;
 const ACTION_ARROW_END_OPACITY = 0.1;
 
@@ -79,18 +81,8 @@ function traceHeart(ctx, cx, cy, size) {
 }
 
 const HEART_COLORS = {
-    blue: {
-        fill: '#2563eb',
-        stroke: '#1e3a8a',
-        emptyFill: 'rgba(15, 23, 42, 0.72)',
-        emptyStroke: '#bfdbfe'
-    },
-    red: {
-        fill: '#e11d48',
-        stroke: '#881337',
-        emptyFill: 'rgba(15, 10, 12, 0.72)',
-        emptyStroke: '#fecdd3'
-    }
+    blue: { fill: '#2f7be0', stroke: '#0b0a10', emptyFill: '#fff1d0', emptyStroke: '#5b4630' },
+    red: { fill: '#e0342b', stroke: '#0b0a10', emptyFill: '#fff1d0', emptyStroke: '#5b4630' }
 };
 
 /** One heart per max-HP point. Filled hearts are remaining HP; outlined hearts are missing.
@@ -138,56 +130,83 @@ export function drawHpHearts(ctx, x, y, cellW, cellH, hp, maxHp, side = 'red') {
     }
 }
 
-/** Dim overlay plus an amber check, for units that already finished their turn. */
-/** Barrier between two Tankers: a chained beam along the line that joins them. */
-export function drawBarrier(ctx, x, y, w, h, horizontal, side = 'red') {
-    const [fill, edge] = side === 'blue' ? ['rgba(37,99,235,0.22)', '#1d4ed8'] : ['rgba(220,38,38,0.20)', '#b91c1c'];
-    ctx.save();
-    ctx.fillStyle = fill;
-    ctx.fillRect(x, y, w, h);
-    ctx.translate(x + w / 2, y + h / 2);
-    if (!horizontal) ctx.rotate(Math.PI / 2);
-    const len = horizontal ? w : h;
-    const thick = (horizontal ? h : w) * 0.3;
-    ctx.fillStyle = '#64748b';
-    ctx.fillRect(-len / 2, -thick / 2, len, thick);
-    ctx.strokeStyle = edge;
-    ctx.lineWidth = 2;
-    ctx.strokeRect(-len / 2 + 1, -thick / 2, len - 2, thick);
-    // spikes on both edges read as "cannot pass"
-    ctx.fillStyle = edge;
-    const step = len / 4;
-    for (let k = 0; k < 4; k++) {
-        const cx = -len / 2 + step * (k + 0.5);
-        for (const s of [-1, 1]) {
-            ctx.beginPath();
-            ctx.moveTo(cx - step * 0.28, s * thick / 2);
-            ctx.lineTo(cx + step * 0.28, s * thick / 2);
-            ctx.lineTo(cx, s * thick * 1.1);
-            ctx.closePath();
-            ctx.fill();
-        }
+// ---- Board squares and the tiles laid on them
+
+const INK = '#0b0a10';
+const TILES = { // [fill, border]
+    move: ['rgba(79,174,74,0.62)', '#2c7a2b'],
+    attack: ['rgba(232,56,47,0.62)', '#a01410'],
+    heal: ['rgba(74,142,232,0.55)', '#174f9e'],
+    sacrifice: ['rgba(255,232,120,0.8)', '#9a6a05'],
+    selected: ['#ffd34d', INK],
+    ready: [null, '#2c8a2b'] // may still act this round
+};
+
+export function drawSquare(ctx, x, y, w, h, light) {
+    ctx.fillStyle = light ? '#efd29c' : '#d8a862';
+    // Whole pixels, so no thin lines show between squares
+    const left = Math.floor(x);
+    const top = Math.floor(y);
+    ctx.fillRect(left, top, Math.ceil(x + w) - left, Math.ceil(y + h) - top);
+}
+
+export function drawTile(ctx, x, y, w, h, kind) {
+    const [fill, border] = TILES[kind];
+    const line = Math.max(2, w * 0.045);
+    ctx.beginPath();
+    ctx.roundRect(x + line, y + line, w - 2 * line, h - 2 * line, w * 0.13);
+    if (fill) {
+        ctx.fillStyle = fill;
+        ctx.fill();
     }
+    ctx.lineWidth = line;
+    ctx.strokeStyle = border;
+    ctx.stroke();
+}
+
+/** The square closed by two Tankers: a striped gate in their colour. */
+export function drawBarrier(ctx, x, y, w, h, horizontal, side = 'red') {
+    const [dark, light] = side === 'blue' ? ['#2468c4', '#8fc0f2'] : ['#c92a24', '#f3a08f'];
+    const line = Math.max(2, w * 0.055);
+    ctx.save();
+    const tile = new Path2D();
+    tile.roundRect(x + line, y + line, w - 2 * line, h - 2 * line, w * 0.13);
+    ctx.fillStyle = light;
+    ctx.fill(tile);
+    ctx.lineWidth = line;
+    ctx.strokeStyle = INK;
+    ctx.save();
+    ctx.clip(tile);
+    ctx.strokeStyle = dark;
+    ctx.lineWidth = w * 0.15;
+    ctx.beginPath();
+    for (let k = -4; k <= 4; k++) {
+        ctx.moveTo(x + w * (k * 0.3), y + h);
+        ctx.lineTo(x + w * (k * 0.3) + h, y);
+    }
+    ctx.stroke();
+    ctx.restore();
+    ctx.stroke(tile);
     ctx.restore();
 }
 
+/** Units that already finished their turn fade into the board and get a check. */
 export function drawActedMarker(ctx, x, y, cellW, cellH) {
-    const top = Math.min(cellH * 0.28, 14);
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.42)';
+    const top = cellH * 0.24;
+    ctx.fillStyle = 'rgba(214, 176, 116, 0.5)';
     ctx.fillRect(x, y + top, cellW, cellH - top);
 
-    const r = Math.max(5, Math.min(9, cellW * 0.16));
-    const cx = x + cellW - r - 1;
-    const cy = y + cellH - r - 1;
+    const r = Math.max(5, Math.min(10, cellW * 0.15));
+    const cx = x + cellW - r - 2;
+    const cy = y + cellH - r - 2;
     ctx.beginPath();
     ctx.arc(cx, cy, r, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(250, 204, 21, 0.96)';
+    ctx.fillStyle = '#f6b91f';
     ctx.fill();
-    ctx.lineWidth = 1;
-    ctx.strokeStyle = 'rgba(120, 53, 15, 0.95)';
+    ctx.lineWidth = Math.max(1.2, r * 0.22);
+    ctx.strokeStyle = INK;
     ctx.stroke();
 
-    ctx.strokeStyle = '#1c1917';
     ctx.lineWidth = Math.max(1.4, r * 0.28);
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
@@ -196,6 +215,73 @@ export function drawActedMarker(ctx, x, y, cellW, cellH) {
     ctx.lineTo(cx - r * 0.08, cy + r * 0.36);
     ctx.lineTo(cx + r * 0.46, cy - r * 0.36);
     ctx.stroke();
+}
+
+const badgePaths = Object.fromEntries(Object.entries(BADGES).map(([name, { d }]) => [name, new Path2D(d)]));
+
+/** Locked, cannot attack, dashing: small round badges at the bottom left of the square. */
+export function drawBadges(ctx, unit, x, y, cellW, cellH) {
+    const size = Math.max(11, cellW * 0.3);
+    unitBadges(unit).forEach(([name], i) => {
+        ctx.save();
+        ctx.translate(x + 1 + i * size * 0.95, y + cellH - size - 1);
+        ctx.scale(size / 24, size / 24);
+        ctx.beginPath();
+        ctx.arc(12, 12, 11, 0, Math.PI * 2);
+        ctx.fillStyle = BADGES[name].back;
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = INK;
+        ctx.stroke();
+        ctx.translate(2.4, 2.4);
+        ctx.scale(0.8, 0.8);
+        ctx.fillStyle = '#fff';
+        ctx.fill(badgePaths[name]);
+        ctx.restore();
+    });
+}
+
+function starPath(points, inner) {
+    const path = new Path2D();
+    for (let i = 0; i < points * 2; i++) {
+        const r = i % 2 ? inner : 1;
+        const a = Math.PI * i / points - Math.PI / 2;
+        path.lineTo(r * Math.cos(a), r * Math.sin(a));
+    }
+    path.closePath();
+    return path;
+}
+const BURST = starPath(9, 0.58);
+const SKULL = new Path2D('M12 2C6.5 2 3 5.8 3 10.5c0 3 1.5 5 3.5 6.2V20c0 .8.7 1.5 1.5 1.5h8c.8 0 1.5-.7 1.5-1.5v-3.3c2-1.2 3.5-3.2 3.5-6.2C21 5.8 17.5 2 12 2z');
+const SOCKETS = new Path2D('M5.8 11a2.5 2.8 0 105 0 2.5 2.8 0 10-5 0zM13.2 11a2.5 2.8 0 105 0 2.5 2.8 0 10-5 0zM12 14.5l1.2 2.2h-2.4z');
+
+/** Where a unit blew itself up. */
+export function drawBurst(ctx, cx, cy, size) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    for (const [scale, color] of [[0.62, '#e8483a'], [0.42, '#f6b91f'], [0.22, '#fff1d0']]) {
+        ctx.save();
+        ctx.scale(size * scale, size * scale);
+        ctx.fillStyle = color;
+        ctx.fill(BURST);
+        ctx.restore();
+    }
+    ctx.restore();
+}
+
+/** Where a unit died. */
+export function drawSkull(ctx, cx, cy, size) {
+    ctx.save();
+    ctx.translate(cx - size / 2, cy - size / 2);
+    ctx.scale(size / 24, size / 24);
+    ctx.fillStyle = '#fff1d0';
+    ctx.fill(SKULL);
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = INK;
+    ctx.stroke(SKULL);
+    ctx.fillStyle = INK;
+    ctx.fill(SOCKETS);
+    ctx.restore();
 }
 
 export function unitHasActed(gameLogic, unit) {

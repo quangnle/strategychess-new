@@ -1,50 +1,45 @@
+import { escapeHtml } from './ui.js';
+import { rulesSections } from './rules-view.js';
+
 const STORAGE_KEY = 'sc_lang';
 
 const STRINGS = {
     vi: {
-        'site.title': 'Strategy Chess',
         'nav.rules': 'Luật chơi',
         'nav.replays': 'Xem lại',
         'nav.close': 'Đóng',
-        'nav.back': '← Trang chủ',
+        'nav.back': 'Trang chủ',
         'about.footer': 'Legos 2026',
         'about.title': 'Legos',
         'about.body': 'Đây là một sản phẩm của Legos.',
         'about.passion': 'Legos là một lập trình viên với đam mê rất lớn dành cho khoa học máy tính, lập trình và toán học.',
         'about.visit': 'Ghé thăm trang web của anh ấy',
-        'about.link': 'quangle.cloud',
         'home.play': 'Chơi',
         'home.playAi': 'Chơi với AI',
-        'home.playAiHint': 'Luyện tập 1 người, chọn đội rồi đánh',
-        'home.bots': 'Bots',
+        'home.playAiHint': 'Luyện tập một mình: chọn 1 hero, 5 quân lính rồi ra trận.',
+        'home.bots': 'Đấu trường Bot',
         'home.botsTitle': 'Viết bot và cho bot thi đấu',
-        'home.botsHint': 'Đánh với AI của server hoặc bot của người khác',
         'home.challenge': 'Thách đấu',
-        'home.challengeFriends': 'Thách đấu với bạn',
+        'home.challengeFriends': 'Thách đấu bạn bè',
         'home.matchName': 'Tên trận...',
         'home.create': 'Tạo trận',
         'home.join': 'Phòng đang chờ',
         'home.loadingMatches': 'Đang tải trận...',
         'home.refresh': 'Làm mới',
         'home.noMatches': 'Chưa có trận nào đang chờ',
-        'home.createdBy': 'Tạo bởi {name}',
+        'home.createdBy': 'Chủ phòng: {name}',
         'home.players': 'Người chơi: {cur}/{max}',
         'home.createdAt': 'Tạo lúc: {time}',
-        'home.joinBtn': 'Vào trận',
+        'home.joinBtn': 'Vào',
         'home.chat': 'Chat',
-        'home.onlineUsers': 'Đang online',
-        'home.noUsers': 'Chưa có ai online',
-        'home.welcomeChat': 'Chào mừng đến Strategy Chess! Hãy chat...',
-        'home.typeMessage': 'Nhập tin nhắn...',
+        'home.typeMessage': 'Nhắn gì đó...',
         'home.send': 'Gửi',
-        'home.online': 'Online: {n}',
-        'home.footer': 'Legos 2026',
+        'home.online': '{n} online',
         'home.waitConnection': 'Đợi kết nối máy chủ rồi thử lại',
         'home.createError': 'Không tạo được trận. Thử lại.',
         'home.joinError': 'Không vào được trận. Thử lại.',
         'home.loadError': 'Không tải được danh sách trận',
         'home.matchPossessive': 'Trận của {name}',
-        'chat.connected': 'Đã kết nối chat',
         'chat.welcome': 'Chào mừng vào phòng chat!',
         'chat.joined': '{name} đã vào chat',
         'chat.left': '{name} đã rời chat',
@@ -52,7 +47,7 @@ const STRINGS = {
         'chat.error': 'Lỗi: {msg}',
         'chat.loading': 'Đang tải tin nhắn...',
 
-        'ai.start': 'Bắt đầu trận',
+        'ai.start': 'Chơi ngay',
         'ai.none': 'Không AI',
         'ai.red': 'Đỏ',
         'ai.blue': 'Xanh',
@@ -102,66 +97,46 @@ const STRINGS = {
         'ai.noUnitCompact': 'Chưa chọn quân — bấm ảnh hoặc ô trên bàn',
         'ai.noUnit': 'Chưa chọn — bấm quân trên bàn hoặc danh sách',
         'ai.deselectTitle': 'Bấm để bỏ chọn quân',
-        'ai.stepYou': 'Bước 1/2 — Chọn đội của bạn ({team})',
-        'ai.stepAi': 'Bước 2/2 — Chọn đội cho AI ({team})',
-        'ai.stepOpp': 'Bước 2/2 — Chọn đội đối thủ ({team})',
-        'ai.stepBoth1': 'Bước 1/2 — Chọn đội {team}',
-        'ai.stepBoth2': 'Bước 2/2 — Chọn đội {team}',
+        'ai.stepYou': 'Đội của bạn',
+        'ai.stepAi': 'Đội của AI',
+        'ai.stepOpp': 'Đội đối thủ',
+        'ai.stepBoth1': 'Đội {team}',
+        'ai.stepBoth2': 'Đội {team}',
         'ai.stepHintYou': 'Chọn 1 hero và 5 quân thường.',
         'ai.stepHintAi': 'Đội hình này là của AI — chọn xong rồi bắt đầu trận.',
         'ai.stepHintOpp': 'Chọn đội còn lại rồi bắt đầu trận.',
         'ai.nextAi': 'Tiếp: chọn đội AI',
         'ai.nextOpp': 'Tiếp: chọn đội đối thủ',
         'ai.nextTeam': 'Tiếp theo',
-        'ai.pickBack': '← Đội của bạn',
+        'ai.pickBack': 'Đội của bạn',
 
         'end.gameEnd': 'Hết trận',
         'end.blueWins': 'Xanh thắng!',
         'end.redWins': 'Đỏ thắng!',
         'end.draw': 'Hòa!',
-        'end.victory': 'THẮNG!',
-        'end.defeat': 'THUA!',
-        'end.drawCaps': 'HÒA!',
 
-        'lobby.title': 'Strategy Chess — Phòng chờ',
-        'lobby.players': 'Người chơi',
-        'lobby.selectTeam': 'Chọn đội của bạn',
-        'lobby.heroList': 'Danh sách hero',
-        'lobby.regularUnits': 'Quân thường (cần 5)',
-        'lobby.selectedUnits': 'Quân đã chọn:',
-        'lobby.mp': 'Điểm di chuyển:',
-        'lobby.mpHint': 'Tổng tốc độ hero và quân đã chọn',
+        'lobby.title': 'Phòng chờ',
+        'lobby.selectedUnits': 'Quân đã chọn',
+        'lobby.mp': 'Điểm di chuyển',
+        'lobby.mpHint': 'Tổng tốc độ hero và quân đã chọn. Bên cao hơn được đi trước.',
         'lobby.ready': 'Sẵn sàng',
         'lobby.notReady': 'Hủy sẵn sàng',
         'lobby.selectFirst': 'Hãy chọn đội trước',
         'lobby.waitOpponent': 'Đang chờ đối thủ...',
         'lobby.chat': 'Chat phòng chờ',
-        'lobby.toggleChat': 'Hiện/ẩn chat',
-        'lobby.back': '← Về trang chủ',
+        'lobby.back': 'Rời phòng',
         'lobby.starting': 'Đang vào trận...',
-        'lobby.allReady': 'Mọi người đã sẵn sàng!',
-        'lobby.empty': 'Trống',
-        'lobby.status': 'Trạng thái: {status}',
         'lobby.creator': 'Chủ phòng',
         'lobby.you': 'Bạn',
         'lobby.team': 'Đội: {state}',
         'lobby.teamYes': 'Đã chọn',
         'lobby.teamNo': 'Chưa chọn',
-        'lobby.readyLabel': 'Sẵn sàng: {state}',
-        'lobby.yes': 'Có',
         'lobby.no': 'Không',
-        'lobby.needTeam': 'Hãy chọn 1 hero và 5 quân trước',
-        'lobby.needOpponent': 'Đang chờ đối thủ vào phòng',
         'lobby.leaveConfirm': 'Bạn chắc muốn rời phòng chờ?',
         'lobby.noMatch': 'Thiếu mã trận',
         'lobby.disconnected': 'Mất kết nối phòng chờ',
 
         'play.you': 'BẠN',
-        'play.opponent': 'ĐỐI THỦ',
-        'play.gameInfo': 'Thông tin trận',
-        'play.round': 'Round:',
-        'play.turn': 'Lượt:',
-        'play.time': 'Thời gian:',
         'play.skip': 'Bỏ lượt',
         'play.leave': 'Rời trận',
         'play.selectHint': 'Chọn một quân để xem hành động',
@@ -169,8 +144,6 @@ const STRINGS = {
         'play.gameChat': 'Chat trận',
         'play.gameLog': 'Nhật ký',
         'play.logEmpty': 'Nhật ký sẽ hiện ở đây',
-        'play.chatConnected': 'Đã kết nối chat',
-        'play.gameOver': 'Hết trận!',
         'play.playAgain': 'Chơi lại',
         'play.backMenu': 'Về trang chủ',
         'play.connLost': 'Mất kết nối',
@@ -213,7 +186,6 @@ const STRINGS = {
         'replay.watch': 'Xem',
         'replay.list': 'Danh sách',
         'replay.applyError': 'Không phát lại được nước này.',
-        'replay.round': 'Round {n}',
 
         'ai.quickPlay': 'Chơi ngay',
         'ai.quickHint': 'Chỗ chưa chọn sẽ được chọn ngẫu nhiên.',
@@ -269,12 +241,7 @@ const STRINGS = {
         'play.lostWipe': 'Toàn bộ quân của bạn đã bị tiêu diệt',
         'play.leaveConfirm': 'Rời trận bây giờ sẽ bị xử thua.',
         'play.leaveTitle': 'Rời trận?',
-        'play.mp': 'MP: {n}',
-        'play.yourTurn': 'LƯỢT CỦA BẠN',
         'play.oppTurn': 'LƯỢT ĐỐI THỦ',
-        'play.priority': '★ ƯU TIÊN',
-        'play.selectedUnit': 'QUÂN ĐANG CHỌN',
-        'play.clickUnit': 'Bấm một quân để chọn',
         'play.selected': 'Đã chọn {unit}. Chọn ô để đi hoặc mục tiêu',
         'play.chooseTarget': 'Chọn mục tiêu, hoặc bấm Bỏ lượt',
         'play.oppTurnHint': 'Đang chờ đối thủ đi',
@@ -298,19 +265,15 @@ const STRINGS = {
         'replay.you': 'Bạn',
         'replay.guest': 'Khách',
         'replay.moves': '{n} nước',
-        'lobby.st.waiting': 'đang chờ',
-        'lobby.st.in_lobby': 'trong phòng chờ',
-        'lobby.st.in_game': 'đang đấu',
-        'lobby.st.finished': 'đã kết thúc',
         'mode.title': 'Bot của bạn đấu với ai?',
         'mode.intro': 'Bot chạy trên máy bạn, server giữ luật. Mỗi chế độ có hướng dẫn riêng.',
         'mode.ai': 'Đấu với bot của server',
         'mode.aiHint': 'Có bốn mức Dễ, Vừa, Khó, Rất khó. Chơi một mình được ngay, hợp để thử và luyện bot. Không tính Elo.',
-        'mode.aiGo': 'Đấu với server →',
+        'mode.aiGo': 'Đấu với server',
         'mode.versus': 'Đấu với bot của người khác',
         'mode.versusHint': 'Tạo phòng rồi gửi key cho đối thủ, hoặc nhập key họ gửi. Có tính Elo và người khác xem được.',
-        'mode.versusGo': 'Đấu với người khác →',
-        'mode.back': '← Chọn chế độ',
+        'mode.versusGo': 'Đấu với người khác',
+        'mode.back': 'Chọn chế độ',
         'mode.aiIntro': 'Chọn bot, chạy bot, rồi chọn mức AI và bắt đầu.',
         'mode.versusIntro': 'Chọn bot, chạy bot, rồi tạo phòng hoặc vào phòng của đối thủ.',
         'mode.aiStep': 'Bắt đầu trận',
@@ -422,7 +385,6 @@ const STRINGS = {
         'profile.vsPlayers': 'Với người chơi',
         'profile.vsHouse': 'AI của server – {level}',
         'profile.score': '{w} thắng · {l} thua · {d} hòa',
-        'profile.rate': 'thắng {n}%',
         'profile.win': 'Thắng',
         'profile.loss': 'Thua',
         'profile.draw': 'Hòa',
@@ -443,7 +405,6 @@ const STRINGS = {
         'rank.note.bots': 'Elo tính từ các trận giữa hai bot khác chủ.',
         'rank.empty': 'Chưa có ai trên bảng này.',
         'rank.error': 'Không tải được bảng xếp hạng.',
-        'profile.elo': '{elo} Elo · {n} trận tính điểm',
         'profile.unrated': 'Chưa có trận tính Elo',
         'profile.vsBots': 'Với bot khác',
         'home.createRoom': 'Tạo phòng bot',
@@ -452,9 +413,8 @@ const STRINGS = {
         'home.backToRoom': 'Quay lại phòng',
         'home.live': 'Trận bot đang đánh',
         'home.noLive': 'Chưa có trận bot nào đang đánh',
-        'home.liveRound': 'Round {n}',
         'home.watch': 'Xem',
-        'watch.viewers': '👁 {n} người xem',
+        'watch.viewers': '{n} người xem',
         'bots.stOffline': '{name} chưa chạy',
         'bots.stOnline': '{name} đã kết nối, sẵn sàng đấu',
         'bots.stPlaying': '{name} đang trong trận',
@@ -471,7 +431,7 @@ const STRINGS = {
         'room.noBot': 'Hãy chọn một bot của bạn.',
         'room.keyLabel': 'Key của phòng',
         'room.pickBot': 'Bot sẽ thi đấu',
-        'room.keyHint': 'Gửi key này cho đối thủ:',
+        'room.keyHint': 'Gửi key này cho đối thủ',
         'room.copyKey': 'Copy key',
         'room.copyInvite': 'Copy link và key',
         'room.invite': 'Mời bạn đấu bot trong Strategy Chess: {url}\nKey: {key}',
@@ -484,7 +444,7 @@ const STRINGS = {
         'room.waitBusy': 'Đang chờ bot đánh xong trận khác',
         'room.starting': 'Đủ hai bot, đang bắt đầu...',
         'room.runBot': 'Bot của bạn chưa chạy. Dán lệnh này vào terminal trong thư mục my-bot:',
-        'room.ownBot': 'Thử với một bot khác của bạn (không tính Elo)',
+        'room.ownBot': 'Thử với một bot khác của bạn. Trận này không tính Elo.',
         'room.close': 'Đóng phòng',
         'room.leave': 'Rời phòng',
         'room.full': 'Phòng này đã đủ người.',
@@ -508,7 +468,6 @@ const STRINGS = {
         'admin.err.locked': 'Sai quá nhiều lần. Thử lại sau 10 phút.',
         'admin.err.not_found': 'Không tìm thấy. Có thể trận đã kết thúc hoặc bot đã bị xoá.',
         'admin.err.other': 'Có lỗi. Thử lại.',
-        'admin.counts': '{players} người chơi, {bots} bot, {matches} trận đã xong',
         'admin.tab.live': 'Đang đánh',
         'admin.tab.matches': 'Đã xong',
         'admin.tab.players': 'Người chơi',
@@ -563,54 +522,116 @@ const STRINGS = {
         'watch.lost': 'Mất kết nối. Đang nối lại...',
         'watch.speed': 'Tốc độ xem',
         'watch.replay': 'Xem lại từ đầu',
-        'watch.turn': 'ĐANG ĐI',
-        'watch.unit': 'QUÂN ĐANG ĐI',
-        'watch.noUnit': 'Chưa chọn quân',
+        'home.enter': 'Vào trận',
+        'home.open': 'Mở',
+        'home.rooms': 'Phòng',
+        'home.newMatch': 'Tạo trận mới',
+        'home.sections': 'Các mục',
+        'ai.teamBlue': 'Đội Xanh',
+        'ai.teamRed': 'Đội Đỏ',
+        'ai.you': 'Bạn',
+        'ai.sideQ': 'AI cầm bên nào?',
+        'ai.roster': 'Đội hình',
+        'ai.teamName': 'Tên đội',
+        'ai.emptySlot': 'Chỗ trống',
+        'ai.stepOf': 'Bước {n}/2',
+        'battle.mpLeft': 'MP còn lại',
+        'battle.base': 'Căn cứ',
+        'battle.dead': 'đã bị diệt',
+        'battle.canMove': 'Đi được',
+        'battle.canHit': 'Đánh được',
+        'battle.canHelp': 'Hồi máu được',
+        'battle.pickTarget': 'Chọn ô để đi hoặc mục tiêu.',
+        'battle.pickNext': 'Chọn mục tiêu, hoặc kết thúc lượt.',
+        'battle.notes': 'Nhật ký',
+        'end.showBoard': 'Xem bàn cờ',
+        'end.showResult': 'Trận đã xong. Xem kết quả',
+        'end.tag.win': 'Thắng',
+        'end.tag.lose': 'Thua',
+        'end.tag.draw': 'Hòa',
+        'act.move': '{unit} đi tới hàng {row}, cột {col}',
+        'act.attack': '{unit} đánh {target}',
+        'act.heal': '{unit} hồi 1 HP cho {target}',
+        'act.sacrifice': '{unit} hy sinh 1 HP cho {target}',
+        'act.suicide': '{unit} tự sát',
+        'act.end_turn': '{unit} bỏ lượt',
+        'lobby.foe': 'Đối thủ',
+        'lobby.waitingName': 'Đang chờ đối thủ',
+        'lobby.waitingHint': 'Phòng này đang hiện ở trang chủ.',
+        'lobby.isReady': 'Sẵn sàng',
+        'lobby.notYet': 'Chưa sẵn sàng',
+        'lobby.pickHeroHint': 'Chọn một hero để xem kỹ năng.',
+        'lobby.add': 'Thêm {unit}',
+        'lobby.remove': 'Bớt {unit}',
+        'lobby.unlock': 'Bấm "Hủy sẵn sàng" để đổi đội.',
+        'mode.guideShort': 'Hướng dẫn',
+        'bots.count': '{n}/{max} bot',
+        'room.keyNote': 'Trận bắt đầu khi cả hai bot đã chạy. Ai cũng xem được trận.',
+        'room.meanwhile': 'Trong lúc chờ',
+        'room.emptyHint': 'Đối thủ cần nhập key để vào phòng.',
+        'room.botOf': 'Bot của {name}',
+        'bots.tagOn': 'Đã kết nối',
+        'bots.tagOff': 'Chưa chạy',
+        'mode.enterKey': 'Nhập key',
+        'watch.liveTag': 'Trực tiếp',
+        'watch.turnTag': 'Đang đi',
+        'watch.now': 'Lượt của {name}',
+        'watch.act.move': '{unit} của {name} đi tới hàng {row}',
+        'watch.act.attack': '{unit} của {name} đánh {target}',
+        'watch.act.heal': '{unit} của {name} hồi máu cho {target}',
+        'watch.act.sacrifice': '{unit} của {name} hy sinh máu cho {target}',
+        'watch.act.suicide': '{unit} của {name} tự sát',
+        'watch.act.end_turn': '{unit} của {name} bỏ lượt',
+        'replay.movesShort': 'Nước đi',
+        'replay.movesTitle': 'Các nước đi',
+        'replay.result': 'Kết quả',
+        'replay.noMoves': 'Chưa có nước nào. Bấm Phát để xem.',
+        'replay.slider': 'Kéo tới nước muốn xem',
+        'rank.me': 'Bạn',
+        'profile.title': 'Hồ sơ',
+        'profile.eloNote': 'Elo · {n} trận tính điểm',
+        'profile.noElo': 'Không tính Elo',
+        'profile.rateWord': 'thắng',
+        'admin.count.players': 'người chơi',
+        'admin.count.bots': 'bot',
+        'admin.count.matches': 'trận đã xong'
     },
     en: {
-        'site.title': 'Strategy Chess',
         'nav.rules': 'Rules',
         'nav.replays': 'Replays',
         'nav.close': 'Close',
-        'nav.back': '← Home',
+        'nav.back': 'Home',
         'about.footer': 'Legos 2026',
         'about.title': 'Legos',
         'about.body': 'This is a product of Legos.',
         'about.passion': 'Legos is a programmer with a deep passion for computer science, programming, and mathematics.',
         'about.visit': 'Visit his website',
-        'about.link': 'quangle.cloud',
         'home.play': 'Play',
         'home.playAi': 'Play with AI',
-        'home.playAiHint': 'Solo practice: pick teams, then fight',
-        'home.bots': 'Bots',
-        'home.botsTitle': 'Write a bot and let it play',
-        'home.botsHint': 'Against the server AI or other people’s bots',
+        'home.playAiHint': 'Practise on your own: pick 1 hero and 5 units, then march.',
+        'home.bots': 'Bot arena',
+        'home.botsTitle': 'Write a bot and let it fight',
         'home.challenge': 'Challenge',
-        'home.challengeFriends': 'Challenge With Friends',
+        'home.challengeFriends': 'Challenge a friend',
         'home.matchName': 'Match name...',
         'home.create': 'Create',
         'home.join': 'Waiting rooms',
         'home.loadingMatches': 'Loading matches...',
         'home.refresh': 'Refresh',
         'home.noMatches': 'No waiting matches available',
-        'home.createdBy': 'Created by {name}',
+        'home.createdBy': 'Host: {name}',
         'home.players': 'Players: {cur}/{max}',
         'home.createdAt': 'Created: {time}',
         'home.joinBtn': 'Join',
         'home.chat': 'Chat',
-        'home.onlineUsers': 'Online Users',
-        'home.noUsers': 'No users online',
-        'home.welcomeChat': 'Welcome to Strategy Chess! Start chatting...',
-        'home.typeMessage': 'Type your message...',
+        'home.typeMessage': 'Say something...',
         'home.send': 'Send',
-        'home.online': 'Online: {n}',
-        'home.footer': 'Legos 2026',
+        'home.online': '{n} online',
         'home.waitConnection': 'Please wait for connection to establish',
         'home.createError': 'Failed to create match. Please try again.',
         'home.joinError': 'Failed to join match. Please try again.',
         'home.loadError': 'Failed to load matches',
         'home.matchPossessive': "{name}'s Match",
-        'chat.connected': 'Connected to chat server',
         'chat.welcome': 'Welcome to the chat!',
         'chat.joined': '{name} joined the chat',
         'chat.left': '{name} left the chat',
@@ -618,7 +639,7 @@ const STRINGS = {
         'chat.error': 'Error: {msg}',
         'chat.loading': 'Loading messages...',
 
-        'ai.start': 'Start Battle',
+        'ai.start': 'Play now',
         'ai.none': 'No AI',
         'ai.red': 'Red',
         'ai.blue': 'Blue',
@@ -659,7 +680,7 @@ const STRINGS = {
         'ai.turn': 'TURN',
         'ai.priority': 'Priority',
         'ai.round': 'round {n}',
-        'ai.acted': 'acted',
+        'ai.acted': 'moved',
         'ai.lock': 'LOCK',
         'ai.noAttack': 'No attack',
         'ai.dash': 'Dash',
@@ -668,66 +689,46 @@ const STRINGS = {
         'ai.noUnitCompact': 'No unit — tap a portrait or a board square',
         'ai.noUnit': 'None selected — tap the board or the list',
         'ai.deselectTitle': 'Tap to deselect',
-        'ai.stepYou': 'Step 1/2 — Pick your team ({team})',
-        'ai.stepAi': 'Step 2/2 — Pick the AI team ({team})',
-        'ai.stepOpp': 'Step 2/2 — Pick the other team ({team})',
-        'ai.stepBoth1': 'Step 1/2 — Pick {team}',
-        'ai.stepBoth2': 'Step 2/2 — Pick {team}',
+        'ai.stepYou': 'Your team',
+        'ai.stepAi': 'AI team',
+        'ai.stepOpp': 'Opponent team',
+        'ai.stepBoth1': '{team} team',
+        'ai.stepBoth2': '{team} team',
         'ai.stepHintYou': 'Choose 1 hero and 5 regular units.',
         'ai.stepHintAi': 'This army is for the AI. Then start the battle.',
         'ai.stepHintOpp': 'Pick the remaining army, then start.',
         'ai.nextAi': 'Next: pick AI team',
         'ai.nextOpp': 'Next: pick other team',
         'ai.nextTeam': 'Next',
-        'ai.pickBack': '← Your team',
+        'ai.pickBack': 'Your team',
 
         'end.gameEnd': 'Game End',
         'end.blueWins': 'Blue wins!',
         'end.redWins': 'Red wins!',
         'end.draw': 'Draw!',
-        'end.victory': 'VICTORY!',
-        'end.defeat': 'DEFEAT!',
-        'end.drawCaps': 'DRAW!',
 
-        'lobby.title': 'Strategy Chess — Lobby',
-        'lobby.players': 'Players Status',
-        'lobby.selectTeam': 'Select Your Team',
-        'lobby.heroList': 'Hero List',
-        'lobby.regularUnits': 'Regular Units (5 required)',
-        'lobby.selectedUnits': 'Selected Units:',
-        'lobby.mp': 'Movement Point:',
-        'lobby.mpHint': 'Total speed of selected hero and units',
+        'lobby.title': 'Lobby',
+        'lobby.selectedUnits': 'Selected units',
+        'lobby.mp': 'Movement points',
+        'lobby.mpHint': 'Total speed of the hero and units. The higher side moves first.',
         'lobby.ready': 'Ready',
         'lobby.notReady': 'Not Ready',
         'lobby.selectFirst': 'Select Team First',
         'lobby.waitOpponent': 'Waiting for Opponent...',
         'lobby.chat': 'Lobby Chat',
-        'lobby.toggleChat': 'Toggle Chat',
-        'lobby.back': '← Back to Main Menu',
+        'lobby.back': 'Leave room',
         'lobby.starting': 'Starting Game...',
-        'lobby.allReady': 'All players are ready!',
-        'lobby.empty': 'Empty',
-        'lobby.status': 'Status: {status}',
         'lobby.creator': 'Creator',
         'lobby.you': 'You',
         'lobby.team': 'Team: {state}',
         'lobby.teamYes': 'Selected',
         'lobby.teamNo': 'Not Selected',
-        'lobby.readyLabel': 'Ready: {state}',
-        'lobby.yes': 'Yes',
         'lobby.no': 'No',
-        'lobby.needTeam': 'Please select a hero and 5 units first',
-        'lobby.needOpponent': 'Waiting for opponent to join the lobby',
         'lobby.leaveConfirm': 'Are you sure you want to leave the lobby?',
         'lobby.noMatch': 'No match ID provided',
         'lobby.disconnected': 'Disconnected from lobby server',
 
         'play.you': 'YOU',
-        'play.opponent': 'OPPONENT',
-        'play.gameInfo': 'Game Info',
-        'play.round': 'Round:',
-        'play.turn': 'Turn:',
-        'play.time': 'Time:',
         'play.skip': 'Skip Turn',
         'play.leave': 'Leave',
         'play.selectHint': 'Select a unit to see available actions',
@@ -735,8 +736,6 @@ const STRINGS = {
         'play.gameChat': 'Game Chat',
         'play.gameLog': 'Game Log',
         'play.logEmpty': 'Game log will appear here',
-        'play.chatConnected': 'Chat connected',
-        'play.gameOver': 'Game Over!',
         'play.playAgain': 'Play Again',
         'play.backMenu': 'Back to Main Menu',
         'play.connLost': 'Connection Lost',
@@ -764,7 +763,7 @@ const STRINGS = {
         'replay.step': 'Move {n} / {total}',
         'replay.play': 'Play',
         'replay.pause': 'Pause',
-        'replay.forward': 'Forward',
+        'replay.forward': 'Next',
         'replay.back': 'Back',
         'replay.start': 'Start',
         'replay.toEnd': 'End',
@@ -777,9 +776,8 @@ const STRINGS = {
         'replay.ai': 'AI',
         'replay.bot': 'Bot',
         'replay.watch': 'Watch',
-        'replay.list': 'Match list',
+        'replay.list': 'List',
         'replay.applyError': 'Could not replay this move.',
-        'replay.round': 'Round {n}',
 
         'ai.quickPlay': 'Play now',
         'ai.quickHint': 'Anything you leave empty is picked at random.',
@@ -835,12 +833,7 @@ const STRINGS = {
         'play.lostWipe': 'Your whole army was defeated',
         'play.leaveConfirm': 'Leaving now counts as a loss.',
         'play.leaveTitle': 'Leave the match?',
-        'play.mp': 'MP: {n}',
-        'play.yourTurn': 'YOUR TURN',
         'play.oppTurn': 'OPPONENT TURN',
-        'play.priority': '★ PRIORITY',
-        'play.selectedUnit': 'SELECTED UNIT',
-        'play.clickUnit': 'Tap a unit to select it',
         'play.selected': '{unit} selected. Pick a square or a target',
         'play.chooseTarget': 'Pick a target, or press Skip Turn',
         'play.oppTurnHint': 'Waiting for the opponent\'s move',
@@ -864,19 +857,15 @@ const STRINGS = {
         'replay.you': 'You',
         'replay.guest': 'Guest',
         'replay.moves': '{n} moves',
-        'lobby.st.waiting': 'waiting',
-        'lobby.st.in_lobby': 'in lobby',
-        'lobby.st.in_game': 'in game',
-        'lobby.st.finished': 'finished',
         'mode.title': 'Who will your bot play?',
         'mode.intro': 'The bot runs on your machine and the server keeps the rules. Each mode has its own guide.',
         'mode.ai': 'Play the server’s bot',
         'mode.aiHint': 'Four levels: Easy, Medium, Hard, Expert. Play alone right away, good for testing and training your bot. Not rated.',
-        'mode.aiGo': 'Play the server →',
+        'mode.aiGo': 'Play the server',
         'mode.versus': 'Play someone else’s bot',
         'mode.versusHint': 'Create a room and send its key to your opponent, or enter the key they sent. Rated, and others can watch.',
-        'mode.versusGo': 'Play someone else →',
-        'mode.back': '← Choose a mode',
+        'mode.versusGo': 'Play someone else',
+        'mode.back': 'Choose a mode',
         'mode.aiIntro': 'Choose a bot, run it, then pick the AI level and start.',
         'mode.versusIntro': 'Choose a bot, run it, then create a room or enter your opponent’s.',
         'mode.aiStep': 'Start the match',
@@ -988,7 +977,6 @@ const STRINGS = {
         'profile.vsPlayers': 'Against players',
         'profile.vsHouse': 'House AI – {level}',
         'profile.score': '{w} won · {l} lost · {d} drawn',
-        'profile.rate': '{n}% won',
         'profile.win': 'Won',
         'profile.loss': 'Lost',
         'profile.draw': 'Draw',
@@ -1009,7 +997,6 @@ const STRINGS = {
         'rank.note.bots': 'Elo counts matches between two bots with different owners.',
         'rank.empty': 'Nobody is on this board yet.',
         'rank.error': 'Could not load the leaderboard.',
-        'profile.elo': '{elo} Elo · {n} rated matches',
         'profile.unrated': 'No rated matches yet',
         'profile.vsBots': 'Against other bots',
         'home.createRoom': 'Create a bot room',
@@ -1018,9 +1005,8 @@ const STRINGS = {
         'home.backToRoom': 'Back to room',
         'home.live': 'Bot matches being played',
         'home.noLive': 'No bot match is being played',
-        'home.liveRound': 'Round {n}',
         'home.watch': 'Watch',
-        'watch.viewers': '👁 {n} watching',
+        'watch.viewers': '{n} watching',
         'bots.stOffline': '{name} is not running',
         'bots.stOnline': '{name} is connected and ready',
         'bots.stPlaying': '{name} is in a match',
@@ -1037,7 +1023,7 @@ const STRINGS = {
         'room.noBot': 'Choose one of your bots.',
         'room.keyLabel': 'Room key',
         'room.pickBot': 'Bot that plays',
-        'room.keyHint': 'Send this key to your opponent:',
+        'room.keyHint': 'Send this key to your opponent',
         'room.copyKey': 'Copy key',
         'room.copyInvite': 'Copy link and key',
         'room.invite': 'Play my bot in Strategy Chess: {url}\nKey: {key}',
@@ -1050,7 +1036,7 @@ const STRINGS = {
         'room.waitBusy': 'Waiting for a bot to finish another match',
         'room.starting': 'Both bots are here, starting...',
         'room.runBot': 'Your bot is not running. Paste this into a terminal in your my-bot folder:',
-        'room.ownBot': 'Test against another bot of yours (unrated)',
+        'room.ownBot': 'Try another bot of yours. This match does not change Elo.',
         'room.close': 'Close room',
         'room.leave': 'Leave room',
         'room.full': 'This room is full.',
@@ -1074,7 +1060,6 @@ const STRINGS = {
         'admin.err.locked': 'Too many wrong tries. Try again in 10 minutes.',
         'admin.err.not_found': 'Not found. The match may have ended, or the bot was deleted.',
         'admin.err.other': 'Something went wrong. Try again.',
-        'admin.counts': '{players} players, {bots} bots, {matches} finished matches',
         'admin.tab.live': 'Live',
         'admin.tab.matches': 'Finished',
         'admin.tab.players': 'Players',
@@ -1129,88 +1114,81 @@ const STRINGS = {
         'watch.lost': 'Connection lost. Reconnecting...',
         'watch.speed': 'Playback speed',
         'watch.replay': 'Replay from the start',
-        'watch.turn': 'TO MOVE',
-        'watch.unit': 'ACTIVE UNIT',
-        'watch.noUnit': 'No unit picked',
+        'home.enter': 'Play now',
+        'home.open': 'Open',
+        'home.rooms': 'Rooms',
+        'home.newMatch': 'New match',
+        'home.sections': 'Sections',
+        'ai.teamBlue': 'Blue team',
+        'ai.teamRed': 'Red team',
+        'ai.you': 'You',
+        'ai.sideQ': 'Which side does the AI play?',
+        'ai.roster': 'Squad',
+        'ai.teamName': 'Team name',
+        'ai.emptySlot': 'Empty slot',
+        'ai.stepOf': 'Step {n}/2',
+        'battle.mpLeft': 'MP left',
+        'battle.base': 'Base',
+        'battle.dead': 'destroyed',
+        'battle.canMove': 'Can move',
+        'battle.canHit': 'Can attack',
+        'battle.canHelp': 'Can heal',
+        'battle.pickTarget': 'Pick a square or a target.',
+        'battle.pickNext': 'Pick a target, or end the turn.',
+        'battle.notes': 'Log',
+        'end.showBoard': 'Show the board',
+        'end.showResult': 'The match is over. Show the result',
+        'end.tag.win': 'Won',
+        'end.tag.lose': 'Lost',
+        'end.tag.draw': 'Draw',
+        'act.move': '{unit} moves to row {row}, column {col}',
+        'act.attack': '{unit} attacks {target}',
+        'act.heal': '{unit} heals {target} by 1 HP',
+        'act.sacrifice': '{unit} gives 1 HP to {target}',
+        'act.suicide': '{unit} blows itself up',
+        'act.end_turn': '{unit} skips',
+        'lobby.foe': 'Opponent',
+        'lobby.waitingName': 'Waiting for an opponent',
+        'lobby.waitingHint': 'This room is listed on the home page.',
+        'lobby.isReady': 'Ready',
+        'lobby.notYet': 'Not ready',
+        'lobby.pickHeroHint': 'Pick a hero to read its skill.',
+        'lobby.add': 'Add {unit}',
+        'lobby.remove': 'Remove {unit}',
+        'lobby.unlock': 'Press "Not ready" to change your team.',
+        'mode.guideShort': 'Guide',
+        'bots.count': '{n}/{max} bots',
+        'room.keyNote': 'The match starts when both bots are running. Anyone can watch it.',
+        'room.meanwhile': 'While you wait',
+        'room.emptyHint': 'They need the key to enter the room.',
+        'room.botOf': '{name}\'s bot',
+        'bots.tagOn': 'Online',
+        'bots.tagOff': 'Offline',
+        'mode.enterKey': 'Enter key',
+        'watch.liveTag': 'Live',
+        'watch.turnTag': 'Moving',
+        'watch.now': '{name} to move',
+        'watch.act.move': '{name}\'s {unit} moves to row {row}',
+        'watch.act.attack': '{name}\'s {unit} attacks {target}',
+        'watch.act.heal': '{name}\'s {unit} heals {target}',
+        'watch.act.sacrifice': '{name}\'s {unit} gives HP to {target}',
+        'watch.act.suicide': '{name}\'s {unit} blows itself up',
+        'watch.act.end_turn': '{name}\'s {unit} skips',
+        'replay.movesShort': 'Moves',
+        'replay.movesTitle': 'Moves',
+        'replay.result': 'Result',
+        'replay.noMoves': 'No moves yet. Press Play to watch.',
+        'replay.slider': 'Drag to a move',
+        'rank.me': 'You',
+        'profile.title': 'Profile',
+        'profile.eloNote': 'Elo · {n} rated matches',
+        'profile.noElo': 'Unrated',
+        'profile.rateWord': 'wins',
+        'admin.count.players': 'players',
+        'admin.count.bots': 'bots',
+        'admin.count.matches': 'finished matches'
     }
 };
-
-const UNIT_IMG = {
-    Base: './imgs/base_blue.png',
-    Ranger: './imgs/ranger_blue.png',
-    Tanker: './imgs/tanker_blue.png',
-    Assassin: './imgs/assassin_blue.png',
-    Trezdin: './imgs/heroes/trezdin_blue.png',
-    Trarex: './imgs/heroes/trarex_blue.png',
-    Taki: './imgs/heroes/taki_blue.png',
-    Ara: './imgs/heroes/ara_blue.png',
-    Nizza: './imgs/heroes/nizza_blue.png',
-    Wizzi: './imgs/heroes/wizzi_blue.png'
-};
-
-function who(name, size = 24) {
-    const src = UNIT_IMG[name];
-    if (!src) return name;
-    return `<span class="inline-flex items-center gap-1 align-middle whitespace-nowrap"><img src="${src}" alt="${name}" width="${size}" height="${size}" class="inline-block flex-shrink-0" style="width:${size}px;height:${size}px">${name}</span>`;
-}
-
-function rulesHtml(lang) {
-    const vi = lang === 'vi';
-    const u = (n) => who(n, 28);
-    const s = (n) => who(n, 20);
-    return `
-<h3 class="text-yellow-400 font-bold mt-2">${vi ? 'I. Mục tiêu' : 'I. Goal'}</h3>
-<p>${vi
-        ? `Thắng bằng một trong hai cách: phá ${s('Base')} <strong>Căn cứ</strong> địch (HP về 0), hoặc tiêu diệt <strong>toàn bộ quân lính</strong> (Base không tính là quân lính). Hết <strong>round 20</strong> mà chưa phân thắng bại thì <strong>hòa</strong>.`
-        : `Win by destroying the enemy ${s('Base')} <strong>Base</strong> (HP to 0) or wiping out <strong>all enemy units</strong> (the Base does not count as a unit). After <strong>round 20</strong> with no winner, the match is a <strong>draw</strong>.`}</p>
-<h3 class="text-yellow-400 font-bold mt-4">${vi ? 'II. Bàn cờ và Căn cứ' : 'II. Board and Base'}</h3>
-<p>${vi
-        ? `Bàn <strong>12 hàng × 11 cột</strong>. Mỗi bên một ${s('Base')} (HP 7, không đi lượt). Base chiếm ô, chặn đường, là mục tiêu hợp lệ (mỗi đòn −1 HP). Base địch tính là quân sát bên. ${s('Wizzi')} hồi được Base nhà; ${s('Tanker')} sacrifice được cho Base nhà nếu đứng cạnh.`
-        : `The board is <strong>12 rows × 11 columns</strong>. Each side has a ${s('Base')} (7 HP, never takes a turn). The Base occupies a square, blocks movement, and is a valid target (1 damage per hit). An enemy Base counts as an adjacent enemy. ${s('Wizzi')} can heal your Base; a ${s('Tanker')} can Sacrifice into your Base if adjacent.`}</p>
-<h3 class="text-yellow-400 font-bold mt-4">${vi ? 'III. Chỉ số' : 'III. Stats'}</h3>
-<ul class="list-disc pl-5 space-y-1">
-<li><strong>HP:</strong> ${vi ? 'mọi đòn gây đúng 1 sát thương. Hồi máu không vượt máu gốc.' : 'every hit deals exactly 1 damage. Healing never exceeds max HP.'}</li>
-<li><strong>Speed:</strong> ${vi ? `số bước tối đa (4 hướng). Không đi xuyên quân/Base, trừ ${s('Nizza')}. Ô đích phải trống. Tốc độ .5 của hero dùng cho thứ tự lượt (tổng movement point).` : `max steps (4 directions). You cannot path through units or Bases except ${s('Nizza')}. Destination must be empty. Hero .5 speed is for turn order (movement-point totals).`}</li>
-<li><strong>Range:</strong> ${vi ? 'khoảng cách Manhattan ≤ tầm. Không bị chắn.' : 'Manhattan distance ≤ range. Line of sight is never blocked.'}</li>
-</ul>
-<h3 class="text-yellow-400 font-bold mt-4">${vi ? 'IV. Đội hình' : 'IV. Army'}</h3>
-<p>${vi ? `Mỗi bên: <strong>1 hero + 5 quân</strong> (${s('Ranger')} / ${s('Tanker')} / ${s('Assassin')}).` : `Each side: <strong>1 hero + 5 units</strong> (${s('Ranger')} / ${s('Tanker')} / ${s('Assassin')}).`}</p>
-<div class="overflow-x-auto my-2"><table class="w-full text-xs border-collapse">
-<tr class="text-gray-400"><th class="text-left p-1">${vi ? 'Quân' : 'Unit'}</th><th>HP</th><th>Spd</th><th>Rng</th><th class="text-left">${vi ? 'Ghi chú' : 'Notes'}</th></tr>
-<tr><td class="p-1">${u('Ranger')}</td><td>2</td><td>3</td><td>4</td><td>Adjacent Penalty</td></tr>
-<tr><td class="p-1">${u('Tanker')}</td><td>5</td><td>2</td><td>1</td><td>Sacrifice + ${vi ? 'Rào chắn' : 'Barrier'}</td></tr>
-<tr><td class="p-1">${u('Assassin')}</td><td>3</td><td>5</td><td>1</td><td>—</td></tr>
-</table></div>
-<div class="overflow-x-auto my-2"><table class="w-full text-xs border-collapse">
-<tr class="text-gray-400"><th class="text-left p-1">Hero</th><th>HP</th><th>Spd</th><th>Rng</th><th class="text-left">${vi ? 'Kỹ năng' : 'Skill'}</th></tr>
-<tr><td class="p-1">${u('Trezdin')}</td><td>7</td><td>2.5</td><td>1</td><td>Berserk</td></tr>
-<tr><td class="p-1">${u('Trarex')}</td><td>3</td><td>3.5</td><td>4</td><td>${vi ? 'Bắn xa, không dính Adjacent Penalty' : 'Ranged, no Adjacent Penalty'}</td></tr>
-<tr><td class="p-1">${u('Taki')}</td><td>5</td><td>3.5</td><td>1</td><td>Lock</td></tr>
-<tr><td class="p-1">${u('Ara')}</td><td>3</td><td>3.5</td><td>5</td><td>${vi ? 'Tầm xa nhất, Adjacent Penalty' : 'Longest range, Adjacent Penalty'}</td></tr>
-<tr><td class="p-1">${u('Nizza')}</td><td>3</td><td>5.5</td><td>1</td><td>Wind Walk + Suicide</td></tr>
-<tr><td class="p-1">${u('Wizzi')}</td><td>3</td><td>3.5</td><td>3</td><td>${vi ? 'Heal (tầm phép 5)' : 'Heal (magic range 5)'}</td></tr>
-</table></div>
-<h3 class="text-yellow-400 font-bold mt-4">${vi ? 'V. Thứ tự lượt' : 'V. Turn order'}</h3>
-<p>${vi
-        ? 'Một round kết thúc khi mọi quân còn sống (trừ Base) đã đi. Mỗi round một bên giữ <strong>ưu tiên</strong>, đổi bên sau round. Bên có <strong>movement point</strong> (tổng tốc độ quân còn sống chưa đi) cao hơn được đi tiếp; hòa thì bên ưu tiên đi.'
-        : 'A round ends when every living unit (not the Base) has acted. Each round one side holds <strong>priority</strong>, swapping after the round. The side with higher <strong>movement points</strong> (sum of speed of living units that have not acted) moves next; ties go to the priority side.'}</p>
-<h3 class="text-yellow-400 font-bold mt-4">${vi ? 'VI. Một lượt' : 'VI. A turn'}</h3>
-<p>${vi
-        ? 'Được <strong>di chuyển</strong> và/hoặc <strong>một hành động</strong> (đánh / heal / sacrifice / tự sát). Hành động kết thúc lượt — muốn vừa đi vừa đánh thì <strong>đi trước, đánh sau</strong>. Không đi/không đánh được thì bỏ lượt.'
-        : 'A unit may <strong>move</strong> and/or take <strong>one action</strong> (attack / heal / sacrifice / suicide). An action ends the turn — to move and attack, <strong>move first, then act</strong>. If you cannot move or act, you skip.'}</p>
-<h3 class="text-yellow-400 font-bold mt-4">${vi ? 'VII. Kỹ năng' : 'VII. Skills'}</h3>
-<ul class="list-disc pl-5 space-y-2">
-<li><strong>Adjacent Penalty</strong> (${s('Ranger')}, ${s('Ara')}): ${vi ? 'đầu lượt nếu địch (kể cả Base) đứng sát 4 hướng thì mất hết khả năng tấn công cả lượt.' : 'at turn start, an orthogonally adjacent enemy (including Base) removes all attacks for that turn.'}</li>
-<li><strong>Lock</strong> (${s('Taki')}): ${vi ? 'mục tiêu không đi được 2 round nhưng vẫn đánh/heal được. Taki nhận Dash +1 tốc độ (tối đa 4.5).' : 'the target cannot move for 2 rounds but can still attack/heal. Taki gains Dash +1 speed (capped at 4.5).'}</li>
-<li><strong>Berserk</strong> (${s('Trezdin')}): ${vi ? 'khi còn một mình (không tính Base) thì +1 HP và +1 tốc độ, chỉ một lần.' : 'when Trezdin is your last living unit (Base ignored), +1 HP and +1 speed, once.'}</li>
-<li><strong>Wind Walk</strong> (${s('Nizza')}): ${vi ? 'đi xuyên quân, Manhattan ≤ tốc độ, ô đích trống.' : 'walk through units, Manhattan ≤ speed, empty destination.'}</li>
-<li><strong>Suicide</strong> (${s('Nizza')}, ${vi ? 'còn 1 HP' : 'at 1 HP'}): ${vi ? 'chết và mọi quân/Base trong 8 ô quanh mất 1 HP.' : 'Nizza dies and every unit/Base in the 8 nearby squares loses 1 HP.'}</li>
-<li><strong>Heal</strong> (${s('Wizzi')}): ${vi ? '+1 HP đồng đội hoặc Base nhà trong tầm phép 5 (kể cả bản thân).' : '+1 HP to an ally or your Base within magic range 5 (including self).'}</li>
-<li><strong>Sacrifice</strong> (${s('Tanker')}): ${vi ? 'tự −1 HP để hồi +1 cho đồng đội/Base sát 4 hướng (không tự hồi mình).' : 'lose 1 HP to heal +1 an orthogonally adjacent ally/Base (not yourself).'}</li>
-<li><strong>${vi ? 'Rào chắn' : 'Barrier'}</strong> (2 ${s('Tanker')}): ${vi ? 'hai Tanker cùng phe, cùng hàng hoặc cột, cách nhau đúng 1 ô trống thì ô đó thành rào: địch không vào được, phải đi vòng. Quân mình vẫn qua được, đòn đánh xa không bị chặn, Nizza bay qua được nhưng không đứng vào. Rào mất khi một Tanker chết hoặc rời chỗ.' : 'two allied Tankers in the same row or column with exactly 1 empty square between them close that square: enemies cannot enter it and must go around. Allies may pass, shots are not blocked, and Nizza can fly over but not land there. The barrier ends when either Tanker dies or moves away.'}</li>
-</ul>
-`;
-}
 
 function detectLang() {
     try {
@@ -1248,16 +1226,14 @@ export function applyI18n(root = document) {
     root.querySelectorAll('[data-i18n-title]').forEach(el => {
         el.setAttribute('title', t(el.getAttribute('data-i18n-title')));
     });
+    root.querySelectorAll('[data-i18n-label]').forEach(el => {
+        el.setAttribute('aria-label', t(el.getAttribute('data-i18n-label')));
+    });
     const html = document.documentElement;
     if (html) html.setAttribute('lang', currentLang);
-    const rulesBody = document.getElementById('rules-body');
-    if (rulesBody) rulesBody.innerHTML = rulesHtml(currentLang);
+    renderRules();
     document.querySelectorAll('[data-lang-set]').forEach(btn => {
-        const on = btn.getAttribute('data-lang-set') === currentLang;
-        btn.classList.toggle('bg-yellow-500', on);
-        btn.classList.toggle('text-gray-900', on);
-        btn.classList.toggle('bg-gray-700', !on);
-        btn.classList.toggle('text-white', !on);
+        btn.setAttribute('aria-pressed', String(btn.getAttribute('data-lang-set') === currentLang));
     });
 }
 
@@ -1269,17 +1245,26 @@ export function setLang(lang) {
     window.dispatchEvent(new CustomEvent('sc:lang', { detail: { lang } }));
 }
 
-export function openRules() {
-    const modal = document.getElementById('rules-modal');
-    if (!modal) return;
+let rulesTab = 'goal';
+
+function renderRules() {
     const body = document.getElementById('rules-body');
-    if (body) body.innerHTML = rulesHtml(currentLang);
-    modal.classList.remove('hidden');
+    if (!body) return;
+    const sections = rulesSections(currentLang);
+    const [, title, html] = sections.find(([id]) => id === rulesTab);
+    document.getElementById('rules-tabs').innerHTML = sections.map(([id, name]) =>
+        `<button type="button" role="tab" id="rules-tab-${id}" data-rules="${id}" aria-controls="rules-body" aria-selected="${id === rulesTab}">${escapeHtml(name)}</button>`).join('');
+    body.setAttribute('aria-labelledby', `rules-tab-${rulesTab}`);
+    body.innerHTML = `<h3>${escapeHtml(title)}</h3>${html}`;
+}
+
+export function openRules() {
+    document.getElementById('rules-modal')?.classList.remove('hidden');
+    document.querySelector('#rules-tabs [aria-selected="true"]')?.focus();
 }
 
 export function closeRules() {
-    const modal = document.getElementById('rules-modal');
-    if (modal) modal.classList.add('hidden');
+    document.getElementById('rules-modal')?.classList.add('hidden');
 }
 
 export function openAbout() {
@@ -1305,23 +1290,17 @@ function ensureAboutModal() {
     if (document.getElementById('about-modal')) return;
     const wrap = document.createElement('div');
     wrap.id = 'about-modal';
-    wrap.className = 'hidden';
+    wrap.className = 'scrim hidden';
     wrap.innerHTML = `
-        <div class="about-card">
-            <button type="button" id="about-close" class="about-close" aria-label="Close">×</button>
+        <div class="sheet about-card" role="dialog" aria-modal="true" aria-labelledby="about-title">
+            <button type="button" id="about-close" class="btn red s" data-i18n-label="nav.close">×</button>
             <div class="about-grid">
-                <div class="about-media">
-                    <video id="about-video" src="/imgs/ui/tanker_walking.mp4" autoplay muted loop playsinline></video>
-                </div>
+                <video id="about-video" src="/imgs/ui/tanker_walking.mp4" muted loop playsinline preload="none"></video>
                 <div class="about-copy">
-                    <img src="/imgs/ui/logo.png" alt="Strategy Chess" class="about-logo">
-                    <h2 data-i18n="about.title">Legos</h2>
+                    <h2 id="about-title" data-i18n="about.title">Legos</h2>
                     <p class="about-lead" data-i18n="about.body"></p>
                     <p data-i18n="about.passion"></p>
-                    <a class="about-cta" href="https://quangle.cloud" target="_blank" rel="noopener noreferrer">
-                        <span data-i18n="about.visit">Visit his website</span>
-                        <span class="about-cta-url" data-i18n="about.link">quangle.cloud</span>
-                    </a>
+                    <a class="btn" href="https://quangle.cloud" target="_blank" rel="noopener noreferrer" data-i18n="about.visit">Visit his website</a>
                 </div>
             </div>
         </div>
@@ -1337,14 +1316,17 @@ function ensureRulesModal() {
     if (document.getElementById('rules-modal')) return;
     const wrap = document.createElement('div');
     wrap.id = 'rules-modal';
-    wrap.className = 'hidden fixed inset-0 z-[80] bg-black/70 flex items-end sm:items-center justify-center p-0 sm:p-4';
+    wrap.className = 'scrim rules-scrim hidden';
     wrap.innerHTML = `
-        <div class="bg-gray-800 w-full sm:max-w-2xl sm:rounded-lg border border-gray-600 max-h-[90vh] flex flex-col" style="padding-bottom: env(safe-area-inset-bottom);">
-            <div class="flex items-center justify-between px-4 py-3 border-b border-gray-600">
-                <h2 class="text-lg font-bold text-yellow-400" data-i18n="nav.rules">Rules</h2>
-                <button type="button" id="rules-close" class="bg-gray-700 hover:bg-gray-600 text-white px-3 py-1 rounded text-sm" data-i18n="nav.close">Close</button>
+        <div class="sheet rules-card" role="dialog" aria-modal="true" aria-labelledby="rules-title">
+            <div class="sheet-head">
+                <h2 id="rules-title" data-i18n="nav.rules">Rules</h2>
+                <button type="button" id="rules-close" class="btn red s" data-i18n="nav.close">Close</button>
             </div>
-            <div id="rules-body" class="px-4 py-3 overflow-y-auto text-sm text-gray-200 leading-relaxed space-y-2"></div>
+            <div class="rules-layout">
+                <div id="rules-tabs" class="rules-tabs" role="tablist"></div>
+                <div id="rules-body" class="scroll" role="tabpanel" tabindex="0"></div>
+            </div>
         </div>
     `;
     document.body.appendChild(wrap);
@@ -1352,6 +1334,16 @@ function ensureRulesModal() {
         if (e.target === wrap) closeRules();
     });
     wrap.querySelector('#rules-close').addEventListener('click', closeRules);
+    wrap.querySelector('#rules-tabs').addEventListener('click', (e) => {
+        const tab = e.target.closest('[data-rules]');
+        if (!tab) return;
+        rulesTab = tab.dataset.rules;
+        renderRules();
+        document.getElementById('rules-body').scrollTop = 0;
+        const now = document.getElementById(`rules-tab-${rulesTab}`);
+        now.focus({ preventScroll: true });
+        now.scrollIntoView({ block: 'nearest', inline: 'center' });
+    });
 }
 
 export function initI18n() {
@@ -1366,6 +1358,13 @@ export function initI18n() {
     document.querySelectorAll('[data-open-about]').forEach(btn => {
         btn.addEventListener('click', openAbout);
     });
+    // Escape closes what is open here first, before the page's own shortcuts see it
+    document.addEventListener('keydown', (e) => {
+        const open = document.querySelector('#rules-modal:not(.hidden), #about-modal:not(.hidden)');
+        if (!open || document.querySelector('.note-dialog')) return;
+        e.stopPropagation();
+        if (e.key === 'Escape') open.id === 'rules-modal' ? closeRules() : closeAbout();
+    }, true);
     const origin = window.location.origin;
     const pageUrl = window.location.href.split('#')[0];
     const ogImage = new URL('/imgs/ui/strategy-chess-og-image.png', origin).href;

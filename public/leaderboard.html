@@ -6,6 +6,8 @@
     <title>Strategy Chess — Xếp hạng</title>
     <link rel="icon" href="/favicon.ico" type="image/x-icon">
     <link rel="apple-touch-icon" href="/imgs/ui/logo.png">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@500;700;800&family=Grenze:wght@700;800;900&display=swap">
     <link rel="stylesheet" href="/brand.css">
     <link rel="stylesheet" href="/profile.css">
     <meta name="description" content="Strategy Chess — bảng xếp hạng Elo của người chơi và bot.">
@@ -26,41 +28,44 @@
     <meta name="twitter:title" content="Strategy Chess — Xếp hạng">
     <meta name="twitter:description" content="Strategy Chess — bảng xếp hạng Elo của người chơi và bot.">
     <meta name="twitter:image" content="__OG_ORIGIN__/imgs/ui/strategy-chess-og-image.png">
-    <script src="https://cdn.tailwindcss.com"></script>
 </head>
-<body class="text-white min-h-screen">
-    <header class="bg-gray-900/90 border-b border-gray-700">
-        <div class="max-w-4xl mx-auto px-4 py-2 flex flex-wrap items-center justify-between gap-2">
-            <div class="flex items-center gap-3 min-w-0">
-                <a href="index.html" class="bg-gray-700 hover:bg-gray-600 text-white text-xs font-bold py-1.5 px-2 rounded whitespace-nowrap" data-i18n="nav.back">← Trang chủ</a>
-                <img src="/imgs/ui/logo.png" alt="Strategy Chess" class="site-logo-sm">
-            </div>
-            <div class="flex flex-wrap gap-2">
-                <button type="button" data-lang-set="vi" class="px-2 py-1 rounded text-xs font-bold bg-gray-700">VI</button>
-                <button type="button" data-lang-set="en" class="px-2 py-1 rounded text-xs font-bold bg-gray-700">EN</button>
-                <a href="bots.html" class="bg-gray-700 hover:bg-gray-600 text-white font-bold px-3 py-1 rounded text-sm">Bots</a>
-                <span data-account></span>
-            </div>
+<body class="tavern">
+    <header class="beam">
+        <div class="beam-start">
+            <a href="index.html" class="btn wood s back"><span data-i18n="nav.back">Trang chủ</span></a>
+            <h2 class="beam-title phone-title" data-i18n="rank.title">Bảng xếp hạng</h2>
+        </div>
+        <img src="/imgs/ui/logo.webp" alt="Strategy Chess" class="beam-logo" width="880" height="119">
+        <div class="beam-end">
+            <button type="button" class="beam-nav" data-open-rules data-i18n="nav.rules">Luật chơi</button>
+            <a href="leaderboard.html" class="beam-nav" aria-current=page data-i18n="nav.rank">Xếp hạng</a>
+            <a href="replay.html" class="beam-nav" data-i18n="nav.replays">Xem lại</a>
+            <div class="lang"><button type="button" data-lang-set="vi">VI</button><button type="button" data-lang-set="en">EN</button></div>
+            <span data-account></span>
         </div>
     </header>
-
-    <main class="profile">
-        <h1 data-i18n="rank.title">Bảng xếp hạng</h1>
-        <div class="rank-tabs" role="group">
-            <button type="button" data-board="players" data-i18n="rank.players">Người chơi</button>
-            <button type="button" data-board="bots">Bots</button>
+    <main class="rank-main">
+        <div class="rank-side">
+            <h1 data-i18n="rank.title">Bảng xếp hạng</h1>
+            <div class="seg" role="group">
+                <button type="button" data-board="players" data-i18n="rank.players">Người chơi</button>
+                <button type="button" data-board="bots">Bots</button>
+            </div>
+            <p id="rank-note" class="rank-note"></p>
+            <ol id="podium" class="podium"></ol>
         </div>
-        <p id="rank-note" class="rank-note"></p>
-        <p id="rank-status" role="status" data-i18n="replay.loading">Đang tải...</p>
-        <table id="rank-table" class="rank-table" hidden>
-            <thead><tr>
-                <th class="num">#</th>
-                <th data-i18n="rank.name">Tên</th>
-                <th class="num">Elo</th>
-                <th class="num" data-i18n="rank.rated">Số trận</th>
-            </tr></thead>
-            <tbody id="rank-rows"></tbody>
-        </table>
+        <section class="sheet rank-sheet">
+            <p id="rank-status" role="status" data-i18n="replay.loading">Đang tải...</p>
+            <table id="rank-table" class="rank-table" hidden>
+                <thead><tr>
+                    <th>#</th>
+                    <th data-i18n="rank.name">Tên</th>
+                    <th class="num">Elo</th>
+                    <th class="num" data-i18n="rank.rated">Số trận</th>
+                </tr></thead>
+                <tbody id="rank-rows"></tbody>
+            </table>
+        </section>
     </main>
     <script type="module" src="leaderboard.js"></script>
 </body>

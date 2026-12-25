@@ -4,9 +4,10 @@ import { rulesText } from './bot-rules.js';
 import { showDialog } from './battle-ui.js';
 import { getAccount, initAccount, onAccount } from './account.js';
 import {
-    $, SELECTED_KEY, UNITS, api, botChoices, copyText, countUnits, heroImage, onRun,
-    replaceToken, runCommand, savedTokens, saveToken, setStatus
+    $, SELECTED_KEY, UNITS, api, botChoices, copyText, countUnits, onRun,
+    replaceToken, runCommand, savedTokens, saveToken, setStatus, showOnline
 } from './bot-common.js';
+import { escapeHtml, face, medal } from './ui.js';
 
 const MODE = document.documentElement.dataset.mode; // 'ai' or 'versus'
 const OLD_TOKEN_KEY = 'sc_bot_token'; // from before accounts existed
@@ -53,6 +54,7 @@ function renderOnline() {
     }
     const text = !bot ? t('bots.needBot')
         : t(bot.watchUrl ? 'bots.stPlaying' : bot.online ? 'bots.stOnline' : 'bots.stOffline', { name: bot.name });
+    if (bots) showOnline($('bot-list'), bots);
     $('online-status').dataset.state = bot?.online ? 'live' : 'waiting';
     if ($('online-status').textContent !== text) $('online-status').textContent = text;
     $('online-setup').classList.toggle('hidden', !bot || bot.online);
@@ -67,6 +69,7 @@ function renderList() {
     $('token-btn').textContent = t(savedTokens()[selectedId] ? 'bots.copyToken' : 'bots.newToken');
     $('history-link').href = `/profile.html?bot=${encodeURIComponent(selectedId)}`;
     $('add-bot-btn').classList.toggle('hidden', bots.length >= maxBots);
+    $('bot-count').textContent = t('bots.count', { n: bots.length, max: maxBots });
 }
 
 function renderForm() {
@@ -78,7 +81,7 @@ function renderForm() {
 
     const total = Object.values(form.units).reduce((sum, n) => sum + n, 0);
     $('unit-count').textContent = `(${total}/5)`;
-    document.querySelectorAll('.unit-row').forEach(row => {
+    document.querySelectorAll('.unit-step').forEach(row => {
         const { unit } = row.dataset;
         row.querySelector('b').textContent = form.units[unit];
         const [less, more] = row.querySelectorAll('button');
@@ -167,17 +170,16 @@ async function claimBot() {
 function renderRooms() {
     if (!rooms) return;
     if (!rooms.length) {
-        $('room-list').textContent = t('mode.noRooms');
+        $('room-list').innerHTML = `<p class="empty">${escapeHtml(t('mode.noRooms'))}</p>`;
         return;
     }
     $('room-list').replaceChildren(...rooms.map(room => {
-        const link = document.createElement('a');
-        link.href = `/room.html?id=${encodeURIComponent(room.id)}`;
-        link.innerHTML = '<span><b></b><small></small></span><em></em>';
-        link.querySelector('b').textContent = `🔒 ${room.host.bot?.name || '?'}`;
-        link.querySelector('small').textContent = t(room.isMember ? 'home.yourRoom' : 'home.createdBy', { name: room.host.user.name });
-        link.querySelector('em').textContent = t(room.isMember ? 'home.backToRoom' : 'room.join');
-        return link;
+        const row = document.createElement('div');
+        row.className = 'row';
+        row.innerHTML = `${face(room.host.user.name)}
+            <div class="row-text"><b>${escapeHtml(room.host.bot?.name || '?')}</b><small>${escapeHtml(t(room.isMember ? 'home.yourRoom' : 'home.createdBy', { name: room.host.user.name }))}</small></div>
+            <a class="btn s" href="/room.html?id=${encodeURIComponent(room.id)}">${escapeHtml(t(room.isMember ? 'home.backToRoom' : 'mode.enterKey'))}</a>`;
+        return row;
     }));
 }
 
@@ -223,7 +225,6 @@ async function startMatch() {
 function renderGuide() {
     // Changing the language rebuilds the guide; keep the same panels open
     const open = new Set([...document.querySelectorAll('.guide-section[open]')].map(el => el.id));
-    if (!$('bots-guide-body').children.length) open.add('guide-howto');
     const panel = s => `<details class="guide-section" id="guide-${s.id}"${open.has(`guide-${s.id}`) ? ' open' : ''}><summary><h3>${s.title}</h3></summary><div class="guide-content">${s.html}</div></details>`;
     const sections = guideSections(getLang(), window.location.origin, MODE);
     const html = reference => sections.filter(s => !!s.reference === reference).map(panel).join('');
@@ -231,17 +232,18 @@ function renderGuide() {
     applyI18n($('bots-guide-body'));
 }
 
+// '#guide' alone is for people who have never done this: show them how it works
 function openGuide(hash) {
-    const panel = hash.startsWith('#guide-') && $(hash.slice(1));
+    const panel = hash === '#guide' ? $('guide-howto') : hash.startsWith('#guide-') && $(hash.slice(1));
     if (panel) panel.open = true;
 }
 
 const renderCommand = runCommand($('run-command'), selectedBot, render, () => setStatus('run-status', t('bots.failed'), true));
 
 $('hero-picker').innerHTML = HEROES.map(hero =>
-    `<label><input type="radio" name="hero" value="${hero}"><span><img src="${heroImage(hero)}" alt=""><small>${hero}</small></span></label>`).join('');
+    `<label><input type="radio" name="hero" value="${hero}"><span>${medal(hero)}<small>${hero}</small></span></label>`).join('');
 $('unit-picker').innerHTML = UNITS.map(unit =>
-    `<div class="unit-row" data-unit="${unit}"><img src="/imgs/${unit.toLowerCase()}_blue.png" alt=""><span>${unit}</span><button type="button" data-step="-1">−</button><b></b><button type="button" data-step="1">+</button></div>`).join('');
+    `<div class="unit-step" data-unit="${unit}">${medal(unit)}<span>${unit}</span><button type="button" class="btn wood s" data-step="-1">−</button><b></b><button type="button" class="btn s" data-step="1">+</button></div>`).join('');
 
 initI18n();
 renderGuide();
@@ -251,7 +253,7 @@ $('token-input').value = localStorage.getItem(OLD_TOKEN_KEY) || '';
 openGuide(window.location.hash);
 if (window.location.hash.startsWith('#guide')) $(window.location.hash.slice(1))?.scrollIntoView();
 document.addEventListener('click', (e) => {
-    const link = e.target.closest('a[href^="#guide-"]');
+    const link = e.target.closest('a[href^="#guide"]');
     if (link) openGuide(link.getAttribute('href'));
 });
 // The title stays at the top while reading. Closing from there must not lose the place.
@@ -301,7 +303,7 @@ $('hero-picker').addEventListener('change', (e) => { form.hero = e.target.value;
 $('unit-picker').addEventListener('click', (e) => {
     const step = Number(e.target.dataset.step);
     if (!step) return;
-    form.units[e.target.closest('.unit-row').dataset.unit] += step;
+    form.units[e.target.closest('.unit-step').dataset.unit] += step;
     renderForm();
 });
 $('edit-bot-btn').addEventListener('click', () => openForm(selectedBot()));

@@ -6,6 +6,8 @@
     <title>Strategy Chess - Lobby</title>
     <link rel="icon" href="/favicon.ico" type="image/x-icon">
     <link rel="apple-touch-icon" href="/imgs/ui/logo.png">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@500;700;800&family=Grenze:wght@700;800;900&display=swap">
     <link rel="stylesheet" href="/brand.css">
     <meta name="description" content="Strategy Chess — phòng chờ, chọn đội hình rồi thách đấu.">
     <link rel="canonical" href="__OG_URL__">
@@ -26,176 +28,64 @@
     <meta name="twitter:title" content="Strategy Chess — Lobby">
     <meta name="twitter:description" content="Strategy Chess — phòng chờ, chọn đội hình rồi thách đấu.">
     <meta name="twitter:image" content="__OG_ORIGIN__/imgs/ui/strategy-chess-og-image.png">
-    <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.socket.io/4.7.4/socket.io.min.js"></script>
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    colors: {
-                        'blue-team': '#3B82F6',
-                        'red-team': '#EF4444',
-                    }
-                }
-            }
-        }
-    </script>
+    <link rel="stylesheet" href="/army.css">
+    <link rel="stylesheet" href="/battle.css">
 </head>
-<body class="text-white min-h-screen">
-    <div id="lobby-screen" class="container mx-auto px-3 py-4 pb-24 md:pb-8">
-        <!-- Header -->
-        <div class="mb-4">
-            <div class="flex items-center justify-between mb-2">
-                <a href="index.html" id="header-back-home" class="bg-gray-700 hover:bg-gray-600 text-white text-xs font-bold py-1.5 px-3 rounded whitespace-nowrap" data-i18n="nav.back">← Home</a>
-            </div>
-            <div class="text-center">
-            <img src="/imgs/ui/logo.png" alt="Strategy Chess" class="site-logo mx-auto mb-1">
-            <h1 class="text-lg font-bold text-yellow-400 mb-2" data-i18n="lobby.title">Strategy Chess - Lobby</h1>
-            <div class="flex items-center justify-center gap-2 mt-2">
-                <button type="button" data-lang-set="vi" class="px-2 py-1 rounded text-xs font-bold bg-gray-700">VI</button>
-                <button type="button" data-lang-set="en" class="px-2 py-1 rounded text-xs font-bold bg-gray-700">EN</button>
-                <button type="button" data-open-rules class="bg-yellow-600 hover:bg-yellow-500 text-gray-900 font-bold px-3 py-1 rounded text-sm" data-i18n="nav.rules">Rules</button>
-            </div>
-            <div id="match-info" class="text-lg text-gray-300">
-                <!-- Match info will be populated here -->
-            </div>
-            </div>
+<body class="tavern">
+    <div id="lobby-screen" class="lobby-page">
+    <header class="beam">
+        <div class="beam-start">
+            <a href="index.html" id="header-back-home" class="btn wood s back"><span data-i18n="lobby.back">Rời phòng</span></a>
+            <h2 class="beam-title phone-title" data-i18n="lobby.title">Phòng chờ</h2>
         </div>
-
-        <!-- Players Status -->
-        <div class="mb-8">
-            <div class="bg-gray-800 rounded-lg p-6">
-                <h2 class="text-xl font-bold text-yellow-400 mb-4" data-i18n="lobby.players">Players Status</h2>
-                <div id="players-status" class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <!-- Player status will be populated here -->
+        <img src="/imgs/ui/logo.webp" alt="Strategy Chess" class="beam-logo" width="880" height="119">
+        <div class="beam-end">
+            <button type="button" class="beam-nav" data-open-rules data-i18n="nav.rules">Luật chơi</button>
+            <div class="lang"><button type="button" data-lang-set="vi">VI</button><button type="button" data-lang-set="en">EN</button></div>
+            <span data-account></span><button type="button" id="notes-open" class="btn blue s phone-title" aria-controls="notes" data-i18n="home.chat">Chat</button>
+        </div>
+    </header>
+        <main class="lobby">
+            <div class="lobby-main">
+                <h1 id="match-info" class="sr"></h1>
+                <div id="players-status" class="duel"></div>
+                <div id="team-picker" class="lobby-pick">
+                    <section class="sheet">
+                        <div class="sheet-head"><h3 data-i18n="ai.hero">Hero</h3></div>
+                        <div id="hero-selection" class="hero-cards"></div>
+                        <p id="hero-picked" class="hero-note" aria-live="polite"></p>
+                    </section>
+                    <section class="sheet">
+                        <div class="sheet-head"><h3 data-i18n="ai.regular">Quân thường</h3><b id="unit-counter" class="unit-count"></b></div>
+                        <div id="units-selection" class="count-cards"></div>
+                        <h3 class="chosen-title" data-i18n="lobby.selectedUnits">Quân đã chọn</h3>
+                        <div id="units-selected" class="slots"></div>
+                    </section>
                 </div>
+                <section class="team-box wood ready-bar">
+                    <div id="ready-hero"></div>
+                    <div class="ready-mp"><b><span id="mp-icon"></span><span data-i18n="lobby.mp">Điểm di chuyển</span> <span id="movement-point">0</span></b><small id="ready-hint"></small></div>
+                    <button type="button" id="ready-btn" class="btn big"></button>
+                </section>
             </div>
-        </div>
-
-        <!-- Team Selection -->
-        <div class="mb-8">
-            <div class="bg-gray-800 rounded-lg p-3 md:p-6 overflow-hidden">
-                <h2 class="text-xl font-bold text-yellow-400 mb-4 md:mb-6" data-i18n="lobby.selectTeam">Select Your Team</h2>
-                
-                <!-- Two Column Layout -->
-                <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 md:gap-8 mb-6">
-                    <!-- Left Column: Hero Selection -->
-                    <div>
-                        <div id="hero-picked" class="mb-3 min-h-[56px]"></div>
-                        <div>
-                            <h3 class="text-lg font-semibold text-blue-300 mb-3" data-i18n="lobby.heroList">Hero List</h3>
-                            <div id="hero-selection" class="grid grid-cols-3 gap-1.5 md:gap-2">
-                            </div>
-                        </div>
+            <div id="notes" class="notes lobby-notes">
+                <section class="sheet chat">
+                    <div class="sheet-head"><h3 data-i18n="lobby.chat">Chat phòng chờ</h3><span id="online-count" class="online"></span></div>
+                    <div id="chat-messages" class="chat-log"></div>
+                    <div class="field-row">
+                        <input type="text" id="chat-input" class="field" maxlength="500" data-i18n-placeholder="home.typeMessage" data-i18n-label="home.typeMessage" placeholder="Nhắn gì đó...">
+                        <button type="button" id="send-message" class="btn blue s" data-i18n="home.send">Gửi</button>
                     </div>
-
-                    <!-- Right Column: Unit Selection -->
-                    <div class="space-y-6">
-                        <!-- Regular Units Section -->
-                        <div>
-                            <h3 class="text-lg font-semibold text-blue-300 mb-3">
-                                <span data-i18n="lobby.regularUnits">Regular Units (5 required)</span>
-                                <span id="unit-counter" class="text-sm text-blue-200">(0/5)</span>
-                            </h3>
-                            
-                            <!-- Unit Types Selection -->
-                            <div class="mb-4">
-                                <div id="units-selection" class="grid grid-cols-3 gap-1.5 md:gap-3">
-                                    <!-- Unit cards will be populated by JavaScript -->
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Selected Units Slots -->
-                        <div>
-                            <h4 class="text-md font-medium text-gray-300 mb-2" data-i18n="lobby.selectedUnits">Selected Units:</h4>
-                            <div id="units-selected" class="grid grid-cols-5 gap-2">
-                                <!-- 5 empty slots will be populated by JavaScript -->
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Movement Point Display -->
-                <div class="mb-6 bg-gray-700 rounded-lg p-4">
-                    <div class="flex items-center justify-center space-x-3">
-                        <span class="text-lg font-semibold text-yellow-400" data-i18n="lobby.mp">Movement Point:</span>
-                        <div class="flex items-center space-x-2">
-                            <span class="text-yellow-400 text-2xl">🦵</span>
-                            <span id="movement-point" class="text-2xl font-bold text-yellow-300">0</span>
-                        </div>
-                    </div>
-                    <div class="text-xs text-gray-400 text-center mt-2" data-i18n="lobby.mpHint">Total speed of selected hero and units</div>
-                </div>
-
-                <div class="text-center hidden md:block">
-                    <button id="ready-btn"
-                            class="ready-btn bg-green-600 hover:bg-green-700 disabled:bg-gray-600 disabled:cursor-not-allowed text-white font-bold py-3 px-8 rounded-lg text-lg transition-colors">
-                        <span data-i18n="lobby.ready">Ready</span>
-                    </button>
-                </div>
+                </section>
+                <button type="button" id="notes-close" class="btn wood" data-i18n="nav.close">Đóng</button>
             </div>
-        </div>
-
-        <!-- Chat Section -->
-        <div class="bg-gray-800 rounded-lg p-6">
-            <div class="flex items-center justify-between mb-4">
-                <h3 class="text-xl font-bold text-yellow-400" data-i18n="lobby.chat">Lobby Chat</h3>
-                <div class="flex items-center space-x-4">
-                    <span id="online-count" class="text-sm text-gray-300">Online: 0</span>
-                    <button id="toggle-chat" class="bg-blue-600 hover:bg-blue-700 text-white px-3 py-1 rounded text-sm" data-i18n="lobby.toggleChat">
-                        Toggle Chat
-                    </button>
-                </div>
-            </div>
-            
-            <div id="chat-container" class="hidden">
-                <!-- Chat Messages -->
-                <div id="chat-messages" class="bg-gray-900 rounded p-4 h-64 overflow-y-auto mb-4 border border-gray-600">
-                    <div class="text-center text-gray-500 text-sm" data-i18n="chat.loading">Loading messages...</div>
-                </div>
-                
-                <!-- Chat Input -->
-                <div class="flex space-x-2">
-                    <input type="text" id="chat-input" 
-                           data-i18n-placeholder="home.typeMessage"
-                           placeholder="Type your message..." 
-                           class="flex-1 bg-gray-700 border border-gray-600 rounded px-3 py-2 text-white placeholder-gray-400 focus:outline-none focus:border-blue-500">
-                    <button id="send-message" 
-                            class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded" data-i18n="home.send">
-                        Send
-                    </button>
-                </div>
-            </div>
-        </div>
-
-        <!-- Back to Main Menu -->
-        <div class="text-center mt-6">
-            <button id="back-to-main" class="bg-gray-600 hover:bg-gray-700 text-white font-bold py-2 px-4 rounded">
-                <span data-i18n="lobby.back">← Back to Main Menu</span>
-            </button>
-            <div class="mt-4">
-                <button type="button" data-open-about class="text-yellow-400 hover:text-yellow-300 text-sm font-semibold" data-i18n="about.footer">Legos 2026</button>
-            </div>
-        </div>
-
-        <div class="md:hidden fixed bottom-0 inset-x-0 z-30 bg-gray-900/95 border-t border-gray-700 px-3 py-2" style="padding-bottom: max(0.5rem, env(safe-area-inset-bottom));">
-            <button id="ready-btn-mobile"
-                    class="ready-btn w-full bg-green-600 hover:bg-green-700 disabled:bg-gray-600 disabled:cursor-not-allowed text-white font-bold py-3 rounded-lg">
-                <span data-i18n="lobby.ready">Ready</span>
-            </button>
-        </div>
+        </main>
     </div>
 
-    <!-- Loading Screen -->
-    <div id="loading-screen" class="hidden fixed inset-0 bg-gray-900 z-50 flex items-center justify-center">
-        <div class="text-center">
-            <div class="animate-spin rounded-full h-32 w-32 border-b-2 border-yellow-400 mx-auto mb-4"></div>
-            <h2 class="text-2xl font-bold text-yellow-400 mb-2" data-i18n="lobby.starting">Starting Game...</h2>
-            <p class="text-gray-300" data-i18n="lobby.allReady">All players are ready!</p>
-        </div>
+    <div id="loading-screen" class="scrim hidden">
+        <div class="board-wait"><div class="spinner"></div><span data-i18n="lobby.starting">Đang vào trận...</span></div>
     </div>
-
     <script type="module" src="lobby.js"></script>
 </body>
 </html>

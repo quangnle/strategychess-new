@@ -4,8 +4,9 @@ import MatchInfo from '/core-logic/match-info.js';
 import GameLogic from '/core-logic/game-logic.js';
 import Processor from '/ai-processor/processor.js';
 import { AIDriver, AI_MODE } from './ai-driver.js';
-import { mountCanvas, loadImages, drawImage, rgba, fillTriangle, strokeCircle, drawHpHearts, drawActedMarker, drawBarrier, unitHasActed, actionArrowOpacity } from './canvas-2d.js';
+import { mountCanvas, loadImages, drawImage, rgba, fillTriangle, strokeCircle, drawHpHearts, drawActedMarker, drawBarrier, drawSquare, drawTile, drawBadges, unitHasActed, actionArrowOpacity } from './canvas-2d.js';
 import { canSuicide, confirmSuicide, explainBarrier } from './battle-ui.js';
+import { unitImage } from './ui.js';
 import { UnitAnimator, animationImagePaths, snapshotUnit, isMeleeAttacker } from './unit-anim.js';
 
 class BattleGraphics {
@@ -38,7 +39,6 @@ class BattleGraphics {
             }
         });
 
-        this.topPanelHeight = 0;
         this.canvasWidth = 550;
         this.canvasHeight = 600;
         this.cellSize = 50;
@@ -62,13 +62,7 @@ class BattleGraphics {
     loadImagePaths() {
         this.imagePaths = {};
         Object.keys(UNIT_TYPES).forEach(unitType => {
-            const unitData = UNIT_TYPES[unitType];
-            if (unitData.image_blue) {
-                this.imagePaths[`${unitType}_blue`] = unitData.image_blue;
-            }
-            if (unitData.image_red) {
-                this.imagePaths[`${unitType}_red`] = unitData.image_red;
-            }
+            for (const color of ['blue', 'red']) this.imagePaths[`${unitType}_${color}`] = unitImage(unitType, color);
         });
     }
 
@@ -77,15 +71,13 @@ class BattleGraphics {
         const availW = parent && parent.clientWidth > 40 ? parent.clientWidth : 550;
         const availH = parent && parent.clientHeight > 40 ? parent.clientHeight : 600;
         const cell = Math.floor(Math.min(availW / BOARD_COLS, availH / BOARD_ROWS));
-        const minCell = (typeof window !== 'undefined' && window.innerWidth < 768) ? 22 : 32;
-        this.cellSize = Math.max(minCell, cell);
+        this.cellSize = Math.max(16, cell);
         this.boardWidth = BOARD_COLS * this.cellSize;
         this.boardHeight = BOARD_ROWS * this.cellSize;
         this.canvasWidth = this.boardWidth;
         this.canvasHeight = this.boardHeight;
         this.offsetX = 0;
         this.offsetY = 0;
-        this.topPanelHeight = 0;
     }
 
     initCanvas() {
@@ -118,20 +110,16 @@ class BattleGraphics {
             this.layoutBoard();
             this.host.setCssSize(this.canvasWidth, this.canvasHeight);
         };
-        window.addEventListener('resize', this._onResize);
-
-        requestAnimationFrame(() => {
-            if (!this.host) return;
-            this.layoutBoard();
-            this.host.setCssSize(this.canvasWidth, this.canvasHeight);
-        });
+        // The space for the board also changes when something around it appears
+        this._resizeObserver = new ResizeObserver(this._onResize);
+        this._resizeObserver.observe(document.getElementById('battle-canvas-container'));
 
         this.host.startLoop(() => this.draw());
     }
 
     draw() {
         const ctx = this.ctx;
-        ctx.fillStyle = rgba(51);
+        ctx.fillStyle = '#d8a862';
         ctx.fillRect(0, 0, this.canvasWidth, this.canvasHeight);
 
         this._syncAnimLayout();
@@ -153,8 +141,8 @@ class BattleGraphics {
         const busy = this.animator.isBusy();
         this.drawBoard();
         if (!busy) this.drawBarriers();
-        this.drawUnits();
         if (!busy) this.highlightReachableCells();
+        this.drawUnits();
         this.drawRecentActions();
         this.animator.drawProjectiles(this.ctx);
         this._syncHud();
@@ -275,12 +263,7 @@ class BattleGraphics {
             for (let col = 0; col < BOARD_COLS; col++) {
                 const x = this.offsetX + col * this.cellSize;
                 const y = this.offsetY + row * this.cellSize;
-                const isEven = (row + col) % 2 === 0;
-                ctx.fillStyle = isEven ? rgba(255) : rgba(240);
-                ctx.fillRect(x, y, this.cellSize, this.cellSize);
-                ctx.strokeStyle = rgba(204);
-                ctx.lineWidth = 1;
-                ctx.strokeRect(x + 0.5, y + 0.5, this.cellSize - 1, this.cellSize - 1);
+                drawSquare(ctx, x, y, this.cellSize, this.cellSize, (row + col) % 2 === 0);
             }
         }
     }
@@ -344,15 +327,14 @@ class BattleGraphics {
                              !this.animator.isBusy();
 
         if (canBeSelected) {
-            ctx.strokeStyle = rgba(0, 255, 0);
-            ctx.lineWidth = 2;
-            ctx.strokeRect(x, y, this.cellSize, this.cellSize);
+            const picked = this.gameLogic.currentTurnUnit?.id === unit.id;
+            drawTile(ctx, x, y, this.cellSize, this.cellSize, picked ? 'selected' : 'ready');
         }
 
         const unitType = unit.armyType || unit.name;
         const color = isBlueTeam ? 'blue' : 'red';
         const imageKey = `${unitType}_${color}`;
-        const imgSize = this.cellSize * 0.8;
+        const imgSize = this.cellSize * 0.86;
         const imgX = x + (this.cellSize - imgSize) / 2;
         const imgY = y + (this.cellSize - imgSize) / 2;
         const focused = this.gameLogic.currentTurnUnit && this.gameLogic.currentTurnUnit.id === unit.id;
@@ -367,31 +349,7 @@ class BattleGraphics {
             ? (teamId === 'red' ? 'blue' : 'red')
             : teamId;
         drawHpHearts(ctx, x, y, this.cellSize, this.cellSize, this.animator.visualHp(unit), maxHp, heartSide);
-        this.drawEffectIndicators(unit, x, y);
-    }
-
-    drawEffectIndicators(unit, x, y) {
-        if (!unit.effects || unit.effects.length === 0) return;
-        const ctx = this.ctx;
-        ctx.font = '8px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillStyle = rgba(255, 255, 255, 128);
-
-        const lockEffect = unit.effects.find(e => e.name === 'lock');
-        if (lockEffect && (lockEffect.duration === undefined || lockEffect.duration > 0)) {
-            ctx.fillText('🔒', x + this.cellSize - 8, y + this.cellSize - 8);
-        }
-
-        const adjacentEffect = unit.effects.find(e => e.name === 'adjacent penalty');
-        if (adjacentEffect) {
-            ctx.fillText('⛔', x + 8, y + this.cellSize - 8);
-        }
-
-        const dashEffect = unit.effects.find(e => e.name === 'dash');
-        if (dashEffect && (dashEffect.duration === undefined || dashEffect.duration > 0)) {
-            ctx.fillText('💨', x + this.cellSize / 2, y + this.cellSize - 8);
-        }
+        drawBadges(ctx, unit, x, y, this.cellSize, this.cellSize);
     }
 
     drawArrowIndicator(fromCell, toCell, color) {
@@ -403,7 +361,7 @@ class BattleGraphics {
 
         ctx.strokeStyle = color;
         ctx.fillStyle = color;
-        ctx.lineWidth = 6;
+        ctx.lineWidth = Math.max(3, this.cellSize * 0.11);
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
         ctx.beginPath();
@@ -412,7 +370,7 @@ class BattleGraphics {
         ctx.stroke();
 
         const angle = Math.atan2(y2 - y1, x2 - x1);
-        const arrowSize = 22;
+        const arrowSize = Math.max(11, this.cellSize * 0.42);
         const x3 = x2 - arrowSize * Math.cos(angle - Math.PI / 6);
         const y3 = y2 - arrowSize * Math.sin(angle - Math.PI / 6);
         const x4 = x2 - arrowSize * Math.cos(angle + Math.PI / 6);
@@ -425,7 +383,7 @@ class BattleGraphics {
         const ctx = this.ctx;
         const x = this.offsetX + cell.col * this.cellSize + this.cellSize / 2;
         const y = this.offsetY + cell.row * this.cellSize + this.cellSize / 2;
-        ctx.strokeStyle = rgba(120, 180, 255, 200);
+        ctx.strokeStyle = rgba(36, 104, 196, 220);
         ctx.lineWidth = 3;
         strokeCircle(ctx, x, y, this.cellSize * 0.7);
     }
@@ -435,38 +393,15 @@ class BattleGraphics {
         const currentUnit = this.gameLogic.currentTurnUnit;
         if (!currentUnit || currentUnit.hp <= 0) return;
 
-        this.highlightCells(this.gameLogic.getReachableCells(currentUnit), rgba(144, 238, 144, 153), 'movable');
-        this.highlightCells(this.gameLogic.getAttackableTargets(currentUnit), rgba(255, 99, 71, 153), 'attackable');
-        this.highlightCells(this.gameLogic.getHealableTargets(currentUnit), rgba(173, 216, 230, 153), 'healable');
-        this.highlightCells(this.gameLogic.getSacrificeableTargets(currentUnit), rgba(255, 255, 224, 153), 'sacrificeable');
+        this.highlightCells(this.gameLogic.getReachableCells(currentUnit), 'move');
+        this.highlightCells(this.gameLogic.getAttackableTargets(currentUnit), 'attack');
+        this.highlightCells(this.gameLogic.getHealableTargets(currentUnit), 'heal');
+        this.highlightCells(this.gameLogic.getSacrificeableTargets(currentUnit), 'sacrifice');
     }
 
-    highlightCells(cells, color, type) {
-        const ctx = this.ctx;
-        cells.forEach(cell => {
-            const x = this.offsetX + cell.col * this.cellSize;
-            const y = this.offsetY + cell.row * this.cellSize;
-            ctx.fillStyle = color;
-            ctx.fillRect(x, y, this.cellSize, this.cellSize);
-            ctx.strokeStyle = this.getBorderColorForType(type);
-            ctx.lineWidth = 2;
-            ctx.strokeRect(x, y, this.cellSize, this.cellSize);
-        });
-    }
-
-    getBorderColorForType(type) {
-        switch (type) {
-            case 'movable':
-                return rgba(34, 139, 34);
-            case 'attackable':
-                return rgba(220, 20, 60);
-            case 'healable':
-                return rgba(65, 105, 225);
-            case 'sacrificeable':
-                return rgba(218, 165, 32);
-            default:
-                return rgba(102, 102, 102);
-        }
+    highlightCells(cells, kind) {
+        cells.forEach(cell => drawTile(this.ctx, this.offsetX + cell.col * this.cellSize,
+            this.offsetY + cell.row * this.cellSize, this.cellSize, this.cellSize, kind));
     }
 
     _arrowFadeAlpha(action, startAlpha) {
@@ -478,18 +413,18 @@ class BattleGraphics {
         this.recentActions.forEach(action => {
             switch (action.type) {
                 case 'move':
-                    this.drawArrowIndicator(action.from, action.to, rgba(0, 255, 0, this._arrowFadeAlpha(action, 220)));
+                    this.drawArrowIndicator(action.from, action.to, rgba(36, 104, 196, this._arrowFadeAlpha(action, 220)));
                     break;
                 case 'attack':
                     if (!this.animator.isBusy()) {
-                        this.drawArrowIndicator(action.from, action.to, rgba(255, 0, 0, this._arrowFadeAlpha(action, 230)));
+                        this.drawArrowIndicator(action.from, action.to, rgba(224, 52, 43, this._arrowFadeAlpha(action, 230)));
                     }
                     break;
                 case 'heal':
-                    this.drawArrowIndicator(action.from, action.to, rgba(0, 0, 255, this._arrowFadeAlpha(action, 220)));
+                    this.drawArrowIndicator(action.from, action.to, rgba(63, 150, 58, this._arrowFadeAlpha(action, 220)));
                     break;
                 case 'sacrifice':
-                    this.drawArrowIndicator(action.from, action.to, rgba(255, 255, 0, this._arrowFadeAlpha(action, 230)));
+                    this.drawArrowIndicator(action.from, action.to, rgba(214, 150, 20, this._arrowFadeAlpha(action, 230)));
                     break;
                 case 'stay':
                 case 'pass':
@@ -710,7 +645,7 @@ class BattleGraphics {
         if (this.host) {
             this.host.canvas.removeEventListener('pointerdown', this._onPointer);
             this.host.canvas.removeEventListener('keydown', this._onKey);
-            window.removeEventListener('resize', this._onResize);
+            this._resizeObserver.disconnect();
             this.host.destroy();
             this.host = null;
         }

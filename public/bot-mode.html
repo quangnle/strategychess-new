@@ -6,6 +6,8 @@
     <title>Strategy Chess — Bots</title>
     <link rel="icon" href="/favicon.ico" type="image/x-icon">
     <link rel="apple-touch-icon" href="/imgs/ui/logo.png">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@500;700;800&family=Grenze:wght@700;800;900&display=swap">
     <link rel="stylesheet" href="/brand.css">
     <meta name="description" content="Strategy Chess — hướng dẫn tạo bot, chạy bot trên máy bạn, và đấu với AI của server.">
     <link rel="canonical" href="__OG_URL__">
@@ -18,59 +20,54 @@
     <link rel="stylesheet" href="/bots.css">
     <!-- Served as /bots-ai.html and /bots-versus.html. data-only parts belong to one of them. -->
     <script>document.documentElement.dataset.mode = location.pathname.includes('versus') ? 'versus' : 'ai';</script>
-    <script src="https://cdn.tailwindcss.com"></script>
 </head>
-<body class="text-white min-h-screen flex flex-col">
-    <header class="bg-gray-900/55 backdrop-blur-sm border-b border-gray-700 py-3" style="padding-top: max(0.75rem, env(safe-area-inset-top));">
-        <div class="max-w-6xl mx-auto px-4 flex flex-wrap items-center justify-between gap-3">
-            <div class="flex items-center gap-3">
-                <a href="bots.html" class="bg-gray-700 hover:bg-gray-600 text-white text-xs font-bold py-1.5 px-2 rounded whitespace-nowrap" data-i18n="mode.back">← Chọn chế độ</a>
-                <img src="/imgs/ui/logo.png" alt="Strategy Chess" class="site-logo-sm">
-            </div>
-            <div class="flex flex-wrap gap-2">
-                <button type="button" data-lang-set="vi" class="px-2 py-1 rounded text-xs font-bold bg-gray-700">VI</button>
-                <button type="button" data-lang-set="en" class="px-2 py-1 rounded text-xs font-bold bg-gray-700">EN</button>
-                <button type="button" data-open-rules class="bg-yellow-600 hover:bg-yellow-500 text-gray-900 font-bold px-3 py-1 rounded text-sm" data-i18n="nav.rules">Luật chơi</button>
-                <a href="leaderboard.html" class="bg-gray-700 hover:bg-gray-600 text-white font-bold px-3 py-1 rounded text-sm" data-i18n="nav.rank">Xếp hạng</a>
-                <a href="replay.html" class="bg-gray-700 hover:bg-gray-600 text-white font-bold px-3 py-1 rounded text-sm" data-i18n="nav.replays">Xem lại</a>
-                <span data-account></span>
-            </div>
+<body class="tavern">
+    <header class="beam">
+        <div class="beam-start">
+            <a href="bots.html" class="btn wood s back"><span data-i18n="mode.back">Chọn chế độ</span></a>
+            <h2 class="beam-title phone-title"><span data-only="ai" data-i18n="mode.aiGo">Đấu với server</span><span data-only="versus" data-i18n="mode.versusGo">Đấu với người khác</span></h2>
+        </div>
+        <img src="/imgs/ui/logo.webp" alt="Strategy Chess" class="beam-logo" width="880" height="119">
+        <div class="beam-end">
+            <button type="button" class="beam-nav" data-open-rules data-i18n="nav.rules">Luật chơi</button>
+            <a href="leaderboard.html" class="beam-nav" data-i18n="nav.rank">Xếp hạng</a>
+            <a href="replay.html" class="beam-nav" data-i18n="nav.replays">Xem lại</a>
+            <div class="lang"><button type="button" data-lang-set="vi">VI</button><button type="button" data-lang-set="en">EN</button></div>
+            <span data-account></span>
+            <a href="#guide" class="btn s phone-only" data-i18n="mode.guideShort">Hướng dẫn</a>
         </div>
     </header>
-
-    <main class="flex-1 w-full max-w-6xl mx-auto px-4 py-6">
-        <div class="bot-hero">
+    <main class="bots-main">
+        <div class="bots-title">
             <div>
                 <h1 data-only="ai" data-i18n="mode.ai">Đấu với bot của server</h1>
                 <h1 data-only="versus" data-i18n="mode.versus">Đấu với bot của người khác</h1>
                 <p data-only="ai" data-i18n="mode.aiIntro">Chọn bot, chạy bot, rồi chọn mức AI và bắt đầu.</p>
                 <p data-only="versus" data-i18n="mode.versusIntro">Chọn bot, chạy bot, rồi tạo phòng hoặc vào phòng của đối thủ.</p>
-                <a href="#guide" class="bot-link" data-i18n="bots.jumpGuide">Lần đầu chơi? Đọc hướng dẫn</a>
             </div>
-            <div class="bot-hero-art" aria-hidden="true">
-                <img src="/imgs/heroes/trezdin_blue.png" alt="">
-                <span>VS</span>
-                <img data-only="ai" src="/imgs/heroes/wizzi_red.png" alt="">
-                <img data-only="versus" src="/imgs/heroes/taki_red.png" alt="">
+            <div class="bots-title-art" aria-hidden="true">
+                <img src="/imgs/hd/taki_blue.webp" alt=""><b>VS</b>
+                <img data-only="ai" src="/imgs/hd/wizzi_red.webp" alt=""><img data-only="versus" src="/imgs/hd/trezdin_red.webp" alt="">
             </div>
         </div>
 
         <div class="bot-steps">
-            <section class="bot-step" id="step-bot">
+            <section class="sheet bot-step" id="step-bot">
                 <h2><span class="step-no">1</span><span id="step-bot-title" data-i18n="bots.step1">Chọn bot</span></h2>
                 <div id="bot-login" class="hidden">
-                    <p class="bot-note" data-i18n="bots.loginNote">Đăng nhập để bot thuộc về bạn. Mỗi người có tối đa 3 bot.</p>
-                    <button type="button" class="btn btn-primary" data-open-login data-i18n="account.login">Đăng nhập</button>
+                    <p data-i18n="bots.loginNote">Đăng nhập để bot thuộc về bạn. Mỗi người có tối đa 3 bot.</p>
+                    <button type="button" class="btn wide" data-open-login data-i18n="account.login">Đăng nhập</button>
                 </div>
                 <div id="bot-manage" class="hidden">
                     <div id="bot-list" class="bot-list" role="radiogroup" aria-labelledby="step-bot-title"></div>
                     <div class="bot-actions">
-                        <button type="button" id="edit-bot-btn" class="btn btn-quiet" data-i18n="bots.edit">Sửa bot</button>
-                        <button type="button" id="token-btn" class="btn btn-quiet"></button>
+                        <button type="button" id="edit-bot-btn" class="btn blue s" data-i18n="bots.edit">Sửa bot</button>
+                        <button type="button" id="token-btn" class="btn blue s"></button>
+                        <button type="button" id="add-bot-btn" class="btn wood s" data-i18n="bots.add">+ Thêm bot</button>
                     </div>
-                    <div class="bot-links">
-                        <a id="history-link" class="bot-link" data-i18n="profile.history">Lịch sử trận</a>
-                        <button type="button" id="add-bot-btn" class="bot-link" data-i18n="bots.add">+ Thêm bot</button>
+                    <div class="bot-foot">
+                        <a id="history-link" class="link" data-i18n="profile.history">Lịch sử trận</a>
+                        <span id="bot-count" class="muted"></span>
                     </div>
                 </div>
                 <form id="bot-form" class="hidden">
@@ -84,78 +81,77 @@
                         <legend><span data-i18n="bots.units">5 quân</span> <span id="unit-count"></span></legend>
                         <div id="unit-picker"></div>
                     </fieldset>
-                    <button id="save-bot-btn" class="btn btn-primary"></button>
-                    <div class="bot-form-links">
-                        <button type="button" id="cancel-form-btn" class="bot-link" data-i18n="dialog.cancel">Hủy</button>
-                        <button type="button" id="delete-bot-btn" class="bot-link is-danger" data-i18n="bots.delete">Xoá bot</button>
+                    <button id="save-bot-btn" class="btn wide"></button>
+                    <div class="bot-foot">
+                        <button type="button" id="cancel-form-btn" class="link" data-i18n="dialog.cancel">Hủy</button>
+                        <button type="button" id="delete-bot-btn" class="link is-danger" data-i18n="bots.delete">Xoá bot</button>
                     </div>
                 </form>
-                <details id="claim-box" class="bot-existing hidden">
+                <details id="claim-box" class="fold hidden">
                     <summary data-i18n="bots.haveToken">Có bot tạo từ trước khi có tài khoản?</summary>
                     <form id="claim-form">
                         <label for="token-input" data-i18n="bots.token">Token của bot đó</label>
                         <input id="token-input" type="password" autocomplete="off" placeholder="scb_...">
-                        <button class="btn btn-quiet" data-i18n="bots.claim">Nhận bot</button>
+                        <button class="btn blue s wide" data-i18n="bots.claim">Nhận bot</button>
                     </form>
                 </details>
-                <p id="bot-status" class="bot-status" role="status"></p>
+                <p id="bot-status" class="status" role="status"></p>
             </section>
 
-            <section class="bot-step" id="step-online">
+            <section class="sheet bot-step" id="step-online">
                 <h2><span class="step-no">2</span><span data-i18n="bots.step2">Chạy bot</span></h2>
                 <p id="online-status" role="status" class="live-status"></p>
-                <a id="playing-link" class="btn btn-go hidden" data-i18n="bots.watch">Xem trận</a>
+                <a id="playing-link" class="btn red wide hidden" data-i18n="bots.watch">Xem trận</a>
                 <div id="online-setup">
-                    <p class="bot-note"><span data-i18n="bots.runHint">Dán lệnh vào terminal trong thư mục my-bot.</span> <a href="#guide-setup" class="bot-link" data-i18n="bots.runSetup">Chưa có thư mục này?</a></p>
+                    <p data-i18n="bots.runHint">Dán lệnh vào terminal trong thư mục my-bot.</p>
                     <div id="run-command"></div>
-                    <p id="run-status" class="bot-status" role="status"></p>
+                    <p><a href="#guide-setup" class="link" data-i18n="bots.runSetup">Chưa có thư mục này?</a></p>
+                    <p id="run-status" class="status" role="status"></p>
                 </div>
             </section>
 
-            <section class="bot-step" id="step-play">
+            <section class="sheet bot-step" id="step-play">
                 <h2><span class="step-no">3</span><span data-only="ai" data-i18n="mode.aiStep">Bắt đầu trận</span><span data-only="versus" data-i18n="mode.versusStep">Gặp đối thủ</span></h2>
                 <div data-only="ai">
-                <fieldset>
-                    <legend data-i18n="bots.level">Mức AI</legend>
-                    <div class="choice-row choice-2">
-                        <label><input type="radio" name="level" value="easy" checked><span><b data-i18n="bots.easy">Dễ</b><small data-i18n="bots.easyHint">Gần như tức thì</small></span></label>
-                        <label><input type="radio" name="level" value="medium"><span><b data-i18n="bots.medium">Vừa</b><small data-i18n="bots.mediumHint">Vài giây/lượt</small></span></label>
-                        <label><input type="radio" name="level" value="hard"><span><b data-i18n="bots.hard">Khó</b><small data-i18n="bots.hardHint">~10 giây/lượt</small></span></label>
-                        <label><input type="radio" name="level" value="expert"><span><b data-i18n="bots.expert">Rất khó</b><small data-i18n="bots.expertHint">~15 giây/lượt</small></span></label>
+                    <fieldset>
+                        <legend data-i18n="bots.level">Mức AI</legend>
+                        <div class="levels">
+                            <label><input type="radio" name="level" value="easy" checked><span><b data-i18n="bots.easy">Dễ</b><small data-i18n="bots.easyHint">Gần như tức thì</small></span></label>
+                            <label><input type="radio" name="level" value="medium"><span><b data-i18n="bots.medium">Vừa</b><small data-i18n="bots.mediumHint">Vài giây/lượt</small></span></label>
+                            <label><input type="radio" name="level" value="hard"><span><b data-i18n="bots.hard">Khó</b><small data-i18n="bots.hardHint">~10 giây/lượt</small></span></label>
+                            <label><input type="radio" name="level" value="expert"><span><b data-i18n="bots.expert">Rất khó</b><small data-i18n="bots.expertHint">~15 giây/lượt</small></span></label>
+                        </div>
+                    </fieldset>
+                    <fieldset>
+                        <legend data-i18n="bots.side">Bên của bot</legend>
+                        <div class="sides">
+                            <label><input type="radio" name="side" value="blue" checked><span class="btn blue s" data-i18n="ai.blue">Xanh</span></label>
+                            <label><input type="radio" name="side" value="red"><span class="btn red s" data-i18n="ai.red">Đỏ</span></label>
+                        </div>
+                    </fieldset>
+                    <p class="small" data-i18n="mode.aiArmy">AI chạy trong trình duyệt của bạn, nên hãy giữ trang xem trận mở. Máy chậm thì AI nghĩ lâu hơn. Đội hình của AI là ngẫu nhiên và hiện ở đầu trang đó.</p>
+                    <div class="start-bar">
+                        <button type="button" id="start-match-btn" class="btn big wide" data-i18n="bots.start">Bắt đầu trận</button>
+                        <p id="match-status" class="status" role="status"></p>
                     </div>
-                </fieldset>
-                <fieldset>
-                    <legend data-i18n="bots.side">Bên của bot</legend>
-                    <div class="choice-row choice-2">
-                        <label class="side-blue"><input type="radio" name="side" value="blue" checked><span><b data-i18n="ai.blue">Xanh</b></span></label>
-                        <label class="side-red"><input type="radio" name="side" value="red"><span><b data-i18n="ai.red">Đỏ</b></span></label>
-                    </div>
-                </fieldset>
-                <p class="bot-note" data-i18n="mode.aiArmy">AI chạy trong trình duyệt của bạn, nên hãy giữ trang xem trận mở. Máy chậm thì AI nghĩ lâu hơn. Đội hình của AI là ngẫu nhiên và hiện ở đầu trang đó.</p>
-                <button type="button" id="start-match-btn" class="btn btn-go" data-i18n="bots.start">Bắt đầu trận</button>
-                <p id="match-status" class="bot-status" role="status"></p>
                 </div>
                 <div data-only="versus">
-                    <h3 class="play-title" data-i18n="mode.host">Bạn mời đối thủ</h3>
-                    <p class="bot-note" data-i18n="mode.hostHint">Tạo phòng, nhận key, rồi gửi key cho đối thủ.</p>
-                    <a href="room.html" class="btn btn-go" data-i18n="room.create">Tạo phòng</a>
-                    <hr class="play-divider">
-                    <h3 class="play-title" data-i18n="mode.guest">Đối thủ mời bạn</h3>
-                    <p class="bot-note" data-i18n="mode.guestHint">Bấm vào phòng của họ và nhập key họ đã gửi.</p>
-                    <div id="room-list" class="room-list"></div>
+                    <h3 data-i18n="mode.host">Bạn mời đối thủ</h3>
+                    <p data-i18n="mode.hostHint">Tạo phòng, nhận key, rồi gửi key cho đối thủ.</p>
+                    <a href="room.html" class="btn big wide" data-i18n="room.create">Tạo phòng</a>
+                    <h3 class="guest-title" data-i18n="mode.guest">Đối thủ mời bạn</h3>
+                    <p data-i18n="mode.guestHint">Bấm vào phòng của họ và nhập key họ đã gửi.</p>
+                    <div id="room-list"></div>
                 </div>
             </section>
         </div>
 
-        <section id="guide" class="bot-guide">
-            <div class="guide-main">
-                <h2 data-only="ai" data-i18n="mode.aiGuide">Hướng dẫn đấu với bot của server</h2>
-                <h2 data-only="versus" data-i18n="mode.versusGuide">Hướng dẫn đấu với bot của người khác</h2>
-                <div id="bots-guide-body"></div>
-            </div>
+        <section id="guide" class="sheet guide">
+            <h2 data-only="ai" data-i18n="mode.aiGuide">Hướng dẫn đấu với bot của server</h2>
+            <h2 data-only="versus" data-i18n="mode.versusGuide">Hướng dẫn đấu với bot của người khác</h2>
+            <div id="bots-guide-body"></div>
         </section>
     </main>
-
     <script type="module" src="bot-mode.js"></script>
 </body>
 </html>

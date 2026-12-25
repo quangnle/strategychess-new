@@ -15,7 +15,7 @@ function text(x, y, content, cls) {
 function box(x, y, w, h, cls, lines) {
     const top = y + h / 2 - (lines.length - 1) * 8 + 4;
     return `<rect x="${x - w / 2}" y="${y}" width="${w}" height="${h}" rx="8" class="dg-box ${cls}"/>` +
-        lines.map((line, i) => text(x, top + i * 17, line, i ? 'dg-small' : 'dg-name')).join('');
+        lines.map((line, i) => text(x, top + i * 17, line, i ? 'dg-small dg-sub' : 'dg-name')).join('');
 }
 
 function head(x, y, angle) {

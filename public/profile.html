@@ -6,6 +6,8 @@
     <title>Strategy Chess — Hồ sơ</title>
     <link rel="icon" href="/favicon.ico" type="image/x-icon">
     <link rel="apple-touch-icon" href="/imgs/ui/logo.png">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@500;700;800&family=Grenze:wght@700;800;900&display=swap">
     <link rel="stylesheet" href="/brand.css">
     <link rel="stylesheet" href="/profile.css">
     <meta name="description" content="Strategy Chess — thành tích và lịch sử trận.">
@@ -26,42 +28,48 @@
     <meta name="twitter:title" content="Strategy Chess — Hồ sơ">
     <meta name="twitter:description" content="Strategy Chess — thành tích và lịch sử trận.">
     <meta name="twitter:image" content="__OG_ORIGIN__/imgs/ui/strategy-chess-og-image.png">
-    <script src="https://cdn.tailwindcss.com"></script>
 </head>
-<body class="text-white min-h-screen">
-    <header class="bg-gray-900/90 border-b border-gray-700">
-        <div class="max-w-4xl mx-auto px-4 py-2 flex flex-wrap items-center justify-between gap-2">
-            <div class="flex items-center gap-3 min-w-0">
-                <a href="index.html" class="bg-gray-700 hover:bg-gray-600 text-white text-xs font-bold py-1.5 px-2 rounded whitespace-nowrap" data-i18n="nav.back">← Trang chủ</a>
-                <img src="/imgs/ui/logo.png" alt="Strategy Chess" class="site-logo-sm">
-            </div>
-            <div class="flex flex-wrap gap-2">
-                <button type="button" data-lang-set="vi" class="px-2 py-1 rounded text-xs font-bold bg-gray-700">VI</button>
-                <button type="button" data-lang-set="en" class="px-2 py-1 rounded text-xs font-bold bg-gray-700">EN</button>
-                <a href="leaderboard.html" class="bg-gray-700 hover:bg-gray-600 text-white font-bold px-3 py-1 rounded text-sm" data-i18n="nav.rank">Xếp hạng</a>
-                <a href="bots.html" class="bg-gray-700 hover:bg-gray-600 text-white font-bold px-3 py-1 rounded text-sm">Bots</a>
-                <span data-account></span>
-            </div>
+<body class="tavern">
+    <header class="beam">
+        <div class="beam-start">
+            <a href="index.html" class="btn wood s back"><span data-i18n="nav.back">Trang chủ</span></a>
+            <h2 class="beam-title phone-title" data-i18n="profile.title">Hồ sơ</h2>
+        </div>
+        <img src="/imgs/ui/logo.webp" alt="Strategy Chess" class="beam-logo" width="880" height="119">
+        <div class="beam-end">
+            <button type="button" class="beam-nav" data-open-rules data-i18n="nav.rules">Luật chơi</button>
+            <a href="leaderboard.html" class="beam-nav" data-i18n="nav.rank">Xếp hạng</a>
+            <a href="bots.html" class="beam-nav">Bots</a>
+            <div class="lang"><button type="button" data-lang-set="vi">VI</button><button type="button" data-lang-set="en">EN</button></div>
+            <span data-account></span>
         </div>
     </header>
-
-    <main class="profile">
-        <p id="profile-status" role="status" data-i18n="replay.loading">Đang tải...</p>
-        <button type="button" id="profile-login" class="profile-more" data-open-login data-i18n="account.login" hidden>Đăng nhập</button>
-        <div id="profile" hidden>
-            <h1 id="profile-name"></h1>
-            <p id="profile-meta"></p>
-            <p id="profile-elo"></p>
-            <div id="profile-record" class="profile-record"></div>
-            <section id="profile-bots" hidden>
-                <h2>Bots</h2>
-                <div id="bot-cards" class="bot-cards"></div>
+    <main class="profile-main">
+        <section id="profile-message" class="sheet profile-message">
+            <p id="profile-status" role="status" data-i18n="replay.loading">Đang tải...</p>
+            <button type="button" id="profile-login" class="btn wide" data-open-login data-i18n="account.login" hidden>Đăng nhập</button>
+        </section>
+        <div id="profile" class="profile" hidden>
+            <section class="team-box profile-card">
+                <img id="profile-image" class="face" alt="">
+                <div class="profile-id">
+                    <h1 id="profile-name"></h1>
+                    <p id="profile-meta"></p>
+                </div>
+                <p id="profile-elo" class="profile-elo"></p>
+                <div id="profile-bots" hidden>
+                    <h2>Bots</h2>
+                    <div id="bot-cards" class="bot-cards"></div>
+                </div>
             </section>
-            <section>
-                <h2 data-i18n="profile.history">Lịch sử trận</h2>
-                <ol id="match-list" class="match-list"></ol>
-                <button type="button" id="more-btn" class="profile-more" data-i18n="profile.more" hidden>Xem thêm</button>
-            </section>
+            <div class="profile-body">
+                <div id="profile-record" class="profile-record"></div>
+                <section class="sheet">
+                    <h2 data-i18n="profile.history">Lịch sử trận</h2>
+                    <ol id="match-list" class="match-list"></ol>
+                    <button type="button" id="more-btn" class="btn blue s profile-more" data-i18n="profile.more" hidden>Xem thêm</button>
+                </section>
+            </div>
         </div>
     </main>
     <script type="module" src="profile.js"></script>

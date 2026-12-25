@@ -37,11 +37,11 @@ function el(tag, props = {}, ...children) {
     return node;
 }
 
-const link = (href, textContent) => el('a', { href, textContent });
+const link = (href, textContent, className = '') => el('a', { href, textContent, className });
 const profile = (type, { id, name }) => link(`/profile.html?${type}=${encodeURIComponent(id)}`, name);
 const idLine = id => el('small', { className: 'admin-id', textContent: id });
 const time = iso => new Date(iso).toLocaleString(getLang() === 'vi' ? 'vi-VN' : 'en-GB', { dateStyle: 'short', timeStyle: 'short' });
-const tag = (key, className = '') => el('span', { className: `admin-tag ${className}`, textContent: t(key) });
+const tag = (key, className = '') => el('span', { className: `tag ${className}`, textContent: t(key) });
 
 function kindText({ kind, level }) {
     if (kind === 'pvp') return t('admin.kind.pvp');
@@ -50,7 +50,7 @@ function kindText({ kind, level }) {
 
 // Asks first, then does it and loads the list again
 function actionButton(name, target, method, url, danger = true) {
-    const button = el('button', { type: 'button', className: danger ? 'is-danger' : '', textContent: t(`admin.${name}`) });
+    const button = el('button', { type: 'button', className: `btn s ${danger ? 'red' : 'blue'}`, textContent: t(`admin.${name}`) });
     button.addEventListener('click', async () => {
         const sure = !danger || await showDialog({
             title: t(`admin.${name}Title`, { name: target }),
@@ -80,7 +80,7 @@ const TABS = {
             ['admin.col.started', match => time(match.startedAt)]
         ],
         actions: match => [
-            match.kind === 'bot' ? link(`/watch.html?matchId=${encodeURIComponent(match.id)}`, t('admin.watch')) : null,
+            match.kind === 'bot' ? link(`/watch.html?matchId=${encodeURIComponent(match.id)}`, t('admin.watch'), 'btn s') : null,
             actionButton('cancel', `${match.blue} vs ${match.red}`, 'POST', path('matches', match.id, '/cancel'))
         ]
     },
@@ -94,11 +94,11 @@ const TABS = {
             ['admin.col.round', match => match.rounds, 'num'],
             ['admin.col.ended', match => time(match.endedAt)]
         ],
-        actions: match => [link(`/replay.html?id=${encodeURIComponent(match.id)}`, t('admin.replay'))]
+        actions: match => [link(`/replay.html?id=${encodeURIComponent(match.id)}`, t('admin.replay'), 'btn s')]
     },
     players: {
         columns: [
-            ['admin.col.name', player => [profile('user', player), player.bannedAt ? tag('admin.banned', 'is-banned') : null, idLine(player.id)]],
+            ['admin.col.name', player => [profile('user', player), player.bannedAt ? tag('admin.banned', 'red') : null, idLine(player.id)]],
             ['Elo', player => player.elo, 'num'],
             ['admin.col.rated', player => player.rated, 'num'],
             ['admin.col.bots', player => player.bots, 'num'],
@@ -110,7 +110,7 @@ const TABS = {
     },
     bots: {
         columns: [
-            ['admin.col.name', bot => [profile('bot', bot), bot.online ? tag('admin.online') : null, idLine(bot.id)]],
+            ['admin.col.name', bot => [profile('bot', bot), bot.online ? tag('admin.online', 'green') : null, idLine(bot.id)]],
             ['admin.col.owner', bot => (bot.owner ? profile('user', bot.owner) : '—')],
             ['Elo', bot => bot.elo, 'num'],
             ['admin.col.rated', bot => bot.rated, 'num'],
@@ -128,12 +128,19 @@ function render() {
         $('admin-search').placeholder = t(`admin.search.${tab}`);
         $('admin-search').setAttribute('aria-label', t(`admin.search.${tab}`));
     }
-    if (counts) $('admin-counts').textContent = t('admin.counts', counts);
+    if (counts) {
+        for (const key of ['players', 'bots', 'matches']) $(`count-${key}`).textContent = counts[key].toLocaleString(getLang() === 'vi' ? 'vi-VN' : 'en-GB');
+    }
+    $('admin-counts').hidden = !counts;
     $('admin-table').hidden = !items.length;
     $('admin-more').hidden = next === null;
     $('admin-head').replaceChildren(...columns.map(([key, , className = '']) => el('th', { className, textContent: t(key) })), el('th'));
     $('admin-rows').replaceChildren(...items.map(item => el('tr', { className: item.bannedAt ? 'is-banned' : '' },
-        ...columns.map(([, cell, className = '']) => el('td', { className }, ...[cell(item)].flat())),
+        ...columns.map(([key, cell, className = '']) => {
+            const td = el('td', { className }, ...[cell(item)].flat());
+            td.dataset.label = t(key); // phones show it beside the value
+            return td;
+        }),
         el('td', {}, el('div', { className: 'admin-actions' }, ...actions(item)))
     )));
 }
@@ -158,7 +165,7 @@ async function load(offset = 0) {
 
 function showLogin() {
     request++;
-    $('admin-panel').hidden = $('admin-logout').hidden = true;
+    $('admin-panel').hidden = $('admin-logout').hidden = $('admin-counts').hidden = true;
     if (!$('admin-login').hidden) return;
     $('admin-login').hidden = false;
     $('admin-name').focus();
