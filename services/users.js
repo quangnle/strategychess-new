@@ -58,6 +58,10 @@ export function setBanned(userId, banned) {
     if (banned) getDb().prepare('DELETE FROM sessions WHERE user_id = ?').run(userId);
 }
 
+export function deleteUser(userId) {
+    return getDb().prepare('DELETE FROM users WHERE id = ?').run(userId).changes > 0;
+}
+
 function addIdentity(userId, provider, subject) {
     getDb().prepare('INSERT INTO identities (provider, subject, user_id, created_at) VALUES (?, ?, ?, ?)')
         .run(provider, subject, userId, new Date().toISOString());

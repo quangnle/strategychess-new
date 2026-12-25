@@ -30,7 +30,7 @@
             <ul id="admin-counts" class="admin-counts" hidden>
                 <li><img src="/imgs/hd/ranger_blue.webp" alt=""><div><b id="count-players"></b><span data-i18n="admin.count.players">người chơi</span></div></li>
                 <li><img src="/imgs/hd/tanker_blue.webp" alt=""><div><b id="count-bots"></b><span data-i18n="admin.count.bots">bot</span></div></li>
-                <li><img src="/imgs/hd/base_blue.webp" alt=""><div><b id="count-matches"></b><span data-i18n="admin.count.matches">trận đã xong</span></div></li>
+                <li><img src="/imgs/hd/base_blue.webp" alt=""><div><b id="count-matches"></b><span data-i18n="admin.count.matches">trận đấu</span></div></li>
             </ul>
         </div>
 
@@ -46,19 +46,35 @@
         <section id="admin-panel" class="sheet" hidden>
             <div class="admin-tools">
                 <div class="seg" role="group">
-                    <button type="button" data-tab="live" data-i18n="admin.tab.live">Đang đánh</button>
-                    <button type="button" data-tab="matches" data-i18n="admin.tab.matches">Đã xong</button>
+                    <button type="button" data-tab="matches" data-i18n="admin.tab.matches">Trận đấu</button>
                     <button type="button" data-tab="players" data-i18n="admin.tab.players">Người chơi</button>
                     <button type="button" data-tab="bots" data-i18n="admin.tab.bots">Bot</button>
                 </div>
-                <input id="admin-search" type="search" hidden>
+                <input id="admin-search" type="search">
+            </div>
+            <div id="admin-filters" class="admin-filters" hidden>
+                <div class="seg" role="group">
+                    <button type="button" data-filter="all" data-i18n="admin.filter.all">Tất cả</button>
+                    <button type="button" data-filter="live" data-i18n="admin.filter.live">Đang đánh</button>
+                    <button type="button" data-filter="finished" data-i18n="admin.filter.finished">Đã xong</button>
+                    <button type="button" data-filter="draw" data-i18n="admin.filter.draw">Hoà</button>
+                    <button type="button" data-filter="abandoned" data-i18n="admin.filter.abandoned">Bỏ dở</button>
+                </div>
+                <div class="admin-bulk">
+                    <label class="admin-check"><input id="admin-select-all" type="checkbox"> <span data-i18n="admin.selectAll">Chọn trang này</span></label>
+                    <button type="button" id="admin-bulk-delete" class="btn red s" data-i18n="admin.bulkDelete" disabled>Xoá đã chọn</button>
+                </div>
             </div>
             <p id="admin-status" role="status"></p>
             <table id="admin-table" class="rank-table admin-table" hidden>
                 <thead><tr id="admin-head"></tr></thead>
                 <tbody id="admin-rows"></tbody>
             </table>
-            <button type="button" id="admin-more" class="btn blue s profile-more" data-i18n="admin.more" hidden>Xem thêm</button>
+            <div id="admin-pager" class="admin-pager" hidden>
+                <button type="button" id="admin-prev" class="btn blue s" data-i18n="admin.prev">Trang trước</button>
+                <span id="admin-page"></span>
+                <button type="button" id="admin-next" class="btn blue s" data-i18n="admin.next">Trang sau</button>
+            </div>
         </section>
     </main>
     <script type="module" src="admin.js"></script>

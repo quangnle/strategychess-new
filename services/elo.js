@@ -25,6 +25,16 @@ function findRated(db, [a, b]) {
     return { table, rows };
 }
 
+// After a logged match is removed, Elo is rebuilt from the matches that remain
+export function rerateAll(db) {
+    db.exec(`
+        UPDATE users SET elo = ${START_ELO}, rated = 0;
+        UPDATE bots SET elo = ${START_ELO}, rated = 0;
+        UPDATE match_players SET elo_before = NULL, elo_after = NULL;
+    `);
+    for (const seq of db.prepare('SELECT seq FROM matches ORDER BY seq').pluck().all()) rateMatch(db, seq);
+}
+
 // Rates one logged match. Call it once per match, in the order they were played.
 export function rateMatch(db, seq) {
     const winner = db.prepare('SELECT winner FROM matches WHERE seq = ?').pluck().get(seq);

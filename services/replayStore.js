@@ -121,6 +121,19 @@ export function listReplays() {
     return list.map(item => ({ ...item, state: replayState(item) }));
 }
 
+export function deleteReplay(matchId) {
+    const file = replayPath(matchId);
+    if (!file) return false;
+    const existed = fs.existsSync(file);
+    if (existed) fs.unlinkSync(file);
+    const indexFile = path.join(getReplayDir(), 'index.json');
+    const current = readJson(indexFile);
+    if (!Array.isArray(current)) return existed;
+    const list = current.filter(item => item && item.matchId !== matchId);
+    if (list.length !== current.length) writeJsonAtomic(indexFile, list);
+    return existed || list.length !== current.length;
+}
+
 function cleanName(value, fallback) {
     if (typeof value !== 'string') return fallback;
     const cleaned = value.replace(/[\u0000-\u001f]/g, '').trim().slice(0, 40);

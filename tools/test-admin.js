@@ -114,7 +114,9 @@ try {
     const an = await player('Anh');
     const binh = await player('Bình');
     for (const [method, url] of [['GET', '/live'], ['GET', '/matches'], ['GET', '/players'], ['GET', '/bots'],
-        ['POST', '/matches/x/cancel'], ['POST', `/players/${an.id}/ban`], ['POST', `/players/${an.id}/unban`], ['DELETE', `/bots/${an.bot.id}`]]) {
+        ['POST', '/matches/x/cancel'], ['DELETE', '/matches/x'], ['POST', '/matches/delete'],
+        ['POST', `/players/${an.id}/ban`], ['POST', `/players/${an.id}/unban`], ['DELETE', `/players/${an.id}`],
+        ['DELETE', `/bots/${an.bot.id}`]]) {
         const { status } = await an.call(method, `/api/admin${url}`);
         if (status !== 401) check(`a player may not ${method} ${url}`, false, status);
     }
@@ -147,7 +149,9 @@ try {
     check('the admin cancels it', (await admin.call('POST', `/api/admin/matches/${first}/cancel`)).success);
     await until(() => anBot.cancelled && binhBot.cancelled);
     check('both bots are told', anBot.cancelled === 'admin' && (await admin.call('GET', '/api/admin/live')).items.length === 0);
-    check('it has no result', (await admin.call('GET', '/api/admin/matches')).items.length === 0);
+    const abandoned = (await admin.call('GET', '/api/admin/matches?filter=abandoned')).items;
+    check('a cancelled match is listed as abandoned', abandoned.length === 1 && abandoned[0].id === first && abandoned[0].status === 'abandoned', abandoned);
+    check('it has no result', (await admin.call('GET', '/api/admin/matches?filter=finished')).items.length === 0);
     check('cancelling it again finds nothing', (await admin.call('POST', `/api/admin/matches/${first}/cancel`)).code === 'not_found');
 
     // Banning in the middle of a match
@@ -170,7 +174,43 @@ try {
     check('the admin deletes a bot', (await admin.call('DELETE', `/api/admin/bots/${an.bot.id}`)).success);
     await until(() => anBot.down);
     check('its owner no longer has it', (await an.call('GET', '/api/bots')).bots.length === 0);
-    check('its matches stay', (await admin.call('GET', '/api/admin/matches')).items.length === 1);
+    check('its matches stay', (await admin.call('GET', '/api/admin/matches?filter=finished')).items.length === 1);
+
+    // Draws, paging, deleting matches, deleting an account
+    const roster = { hero: 'Taki', units: ['Ranger', 'Ranger', 'Tanker', 'Tanker', 'Assassin'] };
+    const upload = (id, extra) => fetch(`${origin}/api/replays`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            version: 1, matchId: id, source: 'ai', createdAt: new Date().toISOString(),
+            players: [{ userId: 'guest_ai', username: 'You', team: 'blue' }, { userId: 'house_ai', username: 'House AI', team: 'red' }],
+            teams: { blue: roster, red: roster }, actions: [], ...extra
+        })
+    });
+    check('a drawn practice match is stored', (await upload('ai_draw_1', { winner: 'draw', endedAt: new Date().toISOString() })).ok);
+    check('an abandoned practice match is stored', (await upload('ai_drop_1', { winner: null, endedAt: new Date().toISOString() })).ok);
+    for (let i = 0; i < 32; i++) await upload(`ai_page_${i}`, { winner: 'blue', endedAt: new Date().toISOString() });
+    const draws = await admin.call('GET', '/api/admin/matches?filter=draw');
+    check('draws can be filtered', draws.items.length === 1 && draws.items[0].id === 'ai_draw_1', draws.items);
+    const drops = await admin.call('GET', '/api/admin/matches?filter=abandoned');
+    check('abandoned matches can be filtered', drops.items.some(match => match.id === first) && drops.items.some(match => match.id === 'ai_drop_1'), drops.items.map(match => match.id));
+    const page1 = await admin.call('GET', '/api/admin/matches?offset=0');
+    const page2 = await admin.call('GET', '/api/admin/matches?offset=30');
+    check('the match list is paged', page1.items.length === 30 && page1.next === 30 && page1.total > 30 && page2.items.length === page1.total - 30, { total: page1.total, next: page1.next, page2: page2.items.length });
+    check('the admin deletes one match', (await admin.call('DELETE', '/api/admin/matches/ai_drop_1')).success);
+    check('the deleted replay is gone', (await fetch(`${origin}/api/replays/ai_drop_1`)).status === 404);
+    check('the admin bulk-deletes matches', (await admin.call('POST', '/api/admin/matches/delete', { ids: ['ai_draw_1', first] })).success);
+    check('those matches leave the list', !(await admin.call('GET', '/api/admin/matches')).items.some(match => match.id === 'ai_draw_1' || match.id === first));
+    const ratedBefore = (await admin.call('GET', `/api/admin/bots?q=${binh.bot.id}`)).items[0];
+    check('the admin deletes the finished rated match', (await admin.call('DELETE', `/api/admin/matches/${second}`)).success);
+    const ratedAfter = (await admin.call('GET', `/api/admin/bots?q=${binh.bot.id}`)).items[0];
+    check('Elo is rebuilt after a rated match is deleted', ratedAfter.rated === 0 && ratedBefore.rated > 0, { ratedBefore, ratedAfter });
+
+    const chi = await player('Chi');
+    check('the admin deletes an account', (await admin.call('DELETE', `/api/admin/players/${chi.id}`)).success);
+    check('the deleted account is gone', (await admin.call('GET', `/api/admin/players?q=${chi.id}`)).items.length === 0);
+    check('their bots are gone too', (await admin.call('GET', `/api/admin/bots?q=${chi.id}`)).items.length === 0);
+    check('the deleted player is logged out', (await chi.call('GET', '/api/bots')).code === 'login_required');
+    check('deleting the account again finds nothing', (await admin.call('DELETE', `/api/admin/players/${chi.id}`)).code === 'not_found');
 
     // Leaving, and guessing
     const other = new Browser();
