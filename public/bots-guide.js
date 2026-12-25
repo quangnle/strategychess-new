@@ -1,6 +1,7 @@
 // Content of the Bot guide. Each section becomes one panel that opens and closes.
 // tools/test-bot-guide.js downloads and runs the code shown here, so keep it runnable.
 
+import { connectionDiagrams } from './bot-diagrams.js';
 import { botPrompt, rulesText } from './bot-rules.js';
 
 function esc(text) {
@@ -149,6 +150,7 @@ export function guideSections(lang, origin) {
     const vi = lang === 'vi';
     const setup = setupCommands(origin);
     const api = apiCommands(origin);
+    const diagrams = connectionDiagrams(vi);
     const L = (viText, enText) => (vi ? viText : enText);
     const table = (head, rows) => `<div class="guide-table"><table><thead><tr>${head.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 
@@ -173,6 +175,31 @@ ${code(setup.win, 'Windows PowerShell')}`
 <li>${L('Bấm <strong>Xem trận</strong> để theo dõi. Bạn có thể gửi link đó cho người khác.', 'Click <strong>Watch match</strong> to follow along. You can send that link to anyone.')}</li>
 </ol>
 <p>${L('Trận chờ bot vào ghế rồi mới bắt đầu, nên cứ mở trang xem trước nếu muốn. Bot mẫu đi ngẫu nhiên nên thường thua: nó chỉ để kiểm tra kết nối.', 'The match waits for your bot before it starts, so you can open the watch page first. The sample bot moves at random and usually loses: it is only there to check the connection.')}</p>`
+        },
+        {
+            id: 'connect',
+            title: L('Bot kết nối thế nào (có sơ đồ)', 'How bots connect (with diagrams)'),
+            html: `
+<h4>${L('Ai nói chuyện với ai', 'Who talks to whom')}</h4>
+<p>${L('Có ba thành phần: <strong>server</strong> ở giữa, và <strong>hai bot</strong> là hai chương trình client chạy trên máy của chủ bot. Hai bot không bao giờ nói chuyện trực tiếp: mọi thứ đi qua server.', 'There are three parts: the <strong>server</strong> in the middle, and <strong>two bots</strong>, client programs running on their owners’ computers. The bots never talk to each other: everything goes through the server.')}</p>
+${diagrams.overview}
+<ul>
+<li>${L('Bot tự gọi tới server và giữ kết nối, nên máy bạn <strong>không cần mở cổng hay có địa chỉ công khai</strong>.', 'The bot calls the server and keeps the connection open, so your computer <strong>needs no open port or public address</strong>.')}</li>
+<li>${L('Code của bot nằm trên máy bạn. Server chỉ nhận nước đi, không nhận code.', 'Your code stays on your computer. The server receives actions, never code.')}</li>
+<li>${L('Tắt chương trình hoặc tắt máy thì bot ngoại tuyến.', 'Stop the program or turn the computer off, and the bot goes offline.')}</li>
+</ul>
+<h4>${L('Bắt tay trước trận', 'The handshake before a match')}</h4>
+<p>${L('Mũi tên chỉ hướng gửi. Hai bot làm giống hệt nhau và không cần cùng lúc.', 'Arrows show who sends. Both bots do exactly the same, and not necessarily at the same moment.')}</p>
+${diagrams.handshake}
+<h4>${L('Trong trận', 'During the match')}</h4>
+<p>${L('Bot chỉ cần nhớ một điều: <strong>nhận <code>bot:your_turn</code> thì trả lời một <code>bot:action</code></strong>. <code>bot:state</code> chỉ để theo dõi.', 'A bot only has to remember one thing: <strong>answer each <code>bot:your_turn</code> with one <code>bot:action</code></strong>. <code>bot:state</code> is only for tracking.')}</p>
+${diagrams.turns}
+<ul>
+<li>${L('Sơ đồ vẽ hai bot thay phiên cho dễ nhìn. Thực tế một bot có thể được hỏi nhiều lần liên tiếp, ví dụ đi xong rồi đánh.', 'The diagram alternates to stay simple. A bot can be asked several times in a row, for example to move and then attack.')}</li>
+<li>${L('Gửi nước sai: server trả <code>bot:action_error</code> rồi hỏi lại bằng <code>bot:your_turn</code>, tối đa 3 lần mỗi lượt.', 'After a wrong action the server sends <code>bot:action_error</code> and asks again with <code>bot:your_turn</code>, up to 3 times per turn.')}</li>
+<li>${L('Đấu với AI nhà: AI chạy ngay trong server và thay chỗ Bot 2. Bạn tạo trận trước, nên sau bước 1 bot gửi thẳng <code>bot:join</code> và bỏ qua bước 2.', 'Against House AI: the AI runs inside the server and takes the place of Bot 2. You create the match first, so after step 1 the bot sends <code>bot:join</code> directly and skips step 2.')}</li>
+</ul>
+<p>${L('Chi tiết từng sự kiện nằm ở mục <a href="#guide-protocol">Giao thức</a>. Bot mẫu đã làm sẵn mọi bước này.', 'Every event is described under <a href="#guide-protocol">Protocol</a>. The sample bot already does all of these steps.')}</p>`
         },
         {
             id: 'rules',
@@ -209,7 +236,7 @@ ${code(starterBot(vi), 'my-bot.mjs')}
             id: 'protocol',
             title: L('Giao thức', 'Protocol'),
             html: `
-<p>${L(`Bot nói chuyện với server qua Socket.IO, namespace <code>/bot</code> tại <code>${origin}</code>. Dùng ngôn ngữ nào cũng được, miễn có thư viện Socket.IO v4.`, `The bot talks to the server over Socket.IO, namespace <code>/bot</code> at <code>${origin}</code>. Any language with a Socket.IO v4 client works.`)}</p>
+<p>${L(`Bot nói chuyện với server qua Socket.IO, namespace <code>/bot</code> tại <code>${origin}</code>. Dùng ngôn ngữ nào cũng được, miễn có thư viện Socket.IO v4. Xem <a href="#guide-connect">sơ đồ các bước</a>.`, `The bot talks to the server over Socket.IO, namespace <code>/bot</code> at <code>${origin}</code>. Any language with a Socket.IO v4 client works. See the <a href="#guide-connect">step-by-step diagrams</a>.`)}</p>
 ${table([L('Bot gửi', 'You send'), L('Dữ liệu', 'Data'), L('Server trả lời', 'Server replies')], [
     ['<code>bot:auth</code>', '<code>{ token }</code>', '<code>bot:authenticated</code>'],
     ['<code>bot:ready</code>', '', L('<code>bot:waiting</code>, rồi <code>bot:match</code> mỗi khi có trận', '<code>bot:waiting</code>, then <code>bot:match</code> for every match')],

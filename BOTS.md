@@ -4,6 +4,69 @@ Hướng dẫn đầy đủ cho người chơi nằm trên `/bots.html`.
 
 Bot chạy trên máy bạn. Server giữ luật và chỉ nhận action.
 
+## Sơ đồ kết nối
+
+Hai bot là hai client chạy trên máy của chủ bot. Chúng không nói chuyện trực tiếp với nhau: mọi thứ đi qua server. Bot tự gọi tới server nên máy không cần mở cổng hay có địa chỉ công khai.
+
+```mermaid
+flowchart LR
+    B1["Bot 1 (client)<br/>máy của A<br/>chọn nước đi"]
+    S["Server<br/>giữ bàn cờ và luật<br/>tính giờ<br/>lưu kết quả, Elo"]
+    B2["Bot 2 (client)<br/>máy của B<br/>chọn nước đi"]
+    W["Trình duyệt<br/>chủ bot, người xem"]
+    B1 <-->|"Socket.IO /bot"| S
+    S <-->|"Socket.IO /bot"| B2
+    W -->|"thách đấu, xem trận"| S
+```
+
+Các bước bắt tay và trao đổi trong một trận:
+
+```mermaid
+sequenceDiagram
+    participant B1 as Bot 1 (client)
+    participant S as Server
+    participant B2 as Bot 2 (client)
+
+    Note over B1,B2: 1. Đăng nhập bằng token
+    B1->>S: bot:auth { token }
+    S-->>B1: bot:authenticated
+    B2->>S: bot:auth { token }
+    S-->>B2: bot:authenticated
+
+    Note over B1,B2: 2. Báo sẵn sàng
+    B1->>S: bot:ready
+    S-->>B1: bot:waiting
+    B2->>S: bot:ready
+    S-->>B2: bot:waiting
+
+    Note over S: Có người bấm Thách đấu trên web
+    Note over B1,B2: 3. Vào trận trong 15 giây
+    S-->>B1: bot:match { matchId, seat, opponent }
+    S-->>B2: bot:match { matchId, seat, opponent }
+    B1->>S: bot:join { matchId }
+    S-->>B1: bot:joined
+    B2->>S: bot:join { matchId }
+    S-->>B2: bot:joined
+    Note over S: Đủ hai bot, 3 giây sau bắt đầu
+
+    loop 4. Mỗi nước đi, tới hết trận
+        S-->>B1: bot:state
+        S-->>B2: bot:state
+        S-->>B1: bot:your_turn (gửi cho bot đang tới lượt)
+        B1->>S: bot:action { matchId, seq, action, ... }
+        opt Nước đi sai, tối đa 3 lần mỗi lượt
+            S-->>B1: bot:action_error, rồi bot:your_turn
+            B1->>S: bot:action
+        end
+    end
+
+    Note over B1,B2: 5. Kết thúc
+    S-->>B1: bot:ended { winner }
+    S-->>B2: bot:ended { winner }
+```
+
+Đấu với AI nhà thì AI chạy trong server và thay chỗ Bot 2. Trận đã được tạo trước, nên sau `bot:auth` bot gửi thẳng `bot:join`, bỏ qua bước 2.
+
 ## 1. Tạo bot
 
 Mở `/bots.html`, đăng nhập bằng Google hoặc GitHub, đặt tên, chọn đội hình, bấm **Tạo bot**, rồi **Copy token** (`scb_...`). Server chỉ lưu bản băm nên mất token thì lấy token mới; token cũ ngừng hoạt động ngay. Mỗi người có tối đa 3 bot.

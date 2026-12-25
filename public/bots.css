@@ -226,7 +226,7 @@
 .prompt-box .code-block pre { max-height: 14rem; white-space: pre-wrap; overflow-wrap: anywhere; }
 .rules-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; margin: 1.25rem 0 0; font-size: 0.95rem; }
 .rules-bar .copy-btn { padding: 0.4rem 0.8rem; font-size: 0.875rem; }
-.rules-text h4 { margin: 1.5rem 0 0.5rem; font-size: 1.05rem; font-weight: 700; color: #facc15; }
+.guide-content h4 { margin: 1.5rem 0 0.5rem; font-size: 1.05rem; font-weight: 700; color: #facc15; }
 .guide-section p, .guide-section li { font-size: 0.95rem; line-height: 1.65; color: #e5e7eb; max-width: 70ch; }
 .guide-section p { margin: 0.6rem 0; }
 .guide-section ul, .guide-section ol { margin: 0.6rem 0; padding-left: 1.4rem; display: grid; gap: 0.4rem; }
@@ -315,3 +315,23 @@
 .online-list div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .online-list small { display: block; font-size: 0.75rem; color: #d1d5db; }
 .online-list .btn { width: auto; margin: 0; padding: 0.4rem 0.8rem; font-size: 0.85rem; }
+
+/* Diagrams in the guide (bot-diagrams.js). Small screens scroll them sideways. */
+.diagram { margin: 0.9rem 0; padding: 0.75rem; overflow-x: auto; border-radius: 0.5rem; border: 1px solid #374151; background: #0b1220; }
+.diagram svg { display: block; width: 100%; min-width: 30rem; max-width: 42rem; margin: 0 auto; }
+.dg-box { stroke-width: 1.5; }
+.dg-blue { fill: #172554; stroke: #60a5fa; }
+.dg-red { fill: #450a0a; stroke: #f87171; }
+.dg-gold { fill: #422006; stroke: #facc15; }
+.dg-gray { fill: #1f2937; stroke: #9ca3af; }
+.dg-name { font-size: 14px; font-weight: 700; fill: #fff; }
+.dg-title { font-size: 12.5px; font-weight: 700; fill: #fde047; }
+.dg-small { font-size: 11px; fill: #d1d5db; }
+.dg-event { font: 700 12px ui-monospace, monospace; fill: #fff; }
+.dg-phase { fill: #1f2937; }
+.dg-note { fill: #111827; stroke: #6b7280; stroke-dasharray: 4 3; }
+.dg-lane { stroke: #4b5563; stroke-dasharray: 3 4; }
+.dg-line { stroke: #9ca3af; stroke-width: 1.5; }
+.dg-line.dg-a { stroke: #60a5fa; }
+.dg-line.dg-b { stroke: #f87171; }
+.dg-head { fill: #e5e7eb; }
