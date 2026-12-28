@@ -60,9 +60,18 @@
                 </div>
                 <div id="bot-manage" class="hidden">
                     <div id="bot-list" class="bot-list" role="radiogroup" aria-labelledby="step-bot-title"></div>
+                    <div class="bot-token">
+                        <label for="bot-token-value" data-i18n="bots.tokenLabel">Token</label>
+                        <div class="bot-token-row">
+                            <textarea id="bot-token-value" readonly spellcheck="false" rows="2"></textarea>
+                            <button type="button" id="copy-token-btn" class="btn blue s" data-i18n="bots.copy">Copy</button>
+                        </div>
+                        <p id="bot-token-missing" class="small hidden" data-i18n="bots.tokenMissing">Trình duyệt này chưa lưu token. Lấy token mới để xem và chạy bot.</p>
+                        <button type="button" id="token-btn" class="btn blue s wide" data-i18n="bots.newToken">Lấy token mới</button>
+                    </div>
                     <div class="bot-actions">
                         <button type="button" id="edit-bot-btn" class="btn blue s" data-i18n="bots.edit">Sửa bot</button>
-                        <button type="button" id="token-btn" class="btn blue s"></button>
+                        <button type="button" id="delete-bot-manage-btn" class="btn red s" data-i18n="bots.delete">Xoá bot</button>
                         <button type="button" id="add-bot-btn" class="btn wood s" data-i18n="bots.add">+ Thêm bot</button>
                     </div>
                     <div class="bot-foot">

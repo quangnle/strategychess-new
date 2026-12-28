@@ -66,7 +66,11 @@ function renderOnline() {
 
 function renderList() {
     $('bot-list').replaceChildren(...botChoices(bots, selectedId, 'bot'));
-    $('token-btn').textContent = t(savedTokens()[selectedId] ? 'bots.copyToken' : 'bots.newToken');
+    const token = savedTokens()[selectedId] || '';
+    $('bot-token-value').value = token;
+    $('bot-token-value').placeholder = token ? '' : 'scb_...';
+    $('copy-token-btn').disabled = !token;
+    $('bot-token-missing').classList.toggle('hidden', !!token);
     $('history-link').href = `/profile.html?bot=${encodeURIComponent(selectedId)}`;
     $('add-bot-btn').classList.toggle('hidden', bots.length >= maxBots);
     $('bot-count').textContent = t('bots.count', { n: bots.length, max: maxBots });
@@ -281,15 +285,18 @@ window.addEventListener('sc:lang', () => {
 onRun($('bot-form'), 'submit', $('save-bot-btn'), 'bot-status', 'bots.failed', saveBot);
 onRun($('claim-form'), 'submit', $('claim-form').querySelector('button'), 'bot-status', 'bots.failed', claimBot);
 onRun($('delete-bot-btn'), 'click', $('delete-bot-btn'), 'bot-status', 'bots.failed', deleteBot);
+onRun($('delete-bot-manage-btn'), 'click', $('delete-bot-manage-btn'), 'bot-status', 'bots.failed', deleteBot);
 $('start-match-btn').addEventListener('click', async () => {
     $('start-match-btn').disabled = true;
     await startMatch().catch(() => setStatus('match-status', t('bots.startError'), true));
     renderOnline();
 });
-onRun($('token-btn'), 'click', $('token-btn'), 'bot-status', 'bots.failed', async () => {
+onRun($('copy-token-btn'), 'click', $('copy-token-btn'), 'bot-status', 'bots.failed', async () => {
     const token = savedTokens()[selectedId];
     if (token) await copyText(token);
-    else if (await replaceToken(selectedBot())) render();
+});
+onRun($('token-btn'), 'click', $('token-btn'), 'bot-status', 'bots.failed', async () => {
+    if (await replaceToken(selectedBot())) render();
 });
 
 $('bot-list').addEventListener('change', (e) => {

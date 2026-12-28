@@ -54,6 +54,11 @@ html { scroll-behavior: smooth; }
 .bot-list label:hover .bot-chip, .levels label:hover span, .hero-picker label:hover > span { background: #ffe6ac; }
 .bot-list input:checked + .bot-chip, .levels input:checked + span, .hero-picker input:checked + span { background: var(--gold-light); }
 .bot-list input:focus-visible + .bot-chip, .levels input:focus-visible + span, .sides input:focus-visible + span, .hero-picker input:focus-visible + span { outline: 3px solid var(--blue); outline-offset: 2px; }
+.bot-token { margin: 0.9rem 0 0; }
+.bot-token-row { display: flex; align-items: stretch; gap: 0.5rem; }
+.bot-token-row textarea { flex: 1; min-width: 0; min-height: 3.6rem; padding: 0.45rem 0.7rem; border: 4px solid var(--ink); border-radius: 12px; resize: none; font: 600 0.82rem/1.35 ui-monospace, Menlo, monospace; overflow-wrap: anywhere; color: var(--brown); background: var(--cream); box-shadow: inset 0 4px 0 #dcbc85; }
+.bot-token-row textarea:focus { outline: 3px solid var(--blue); outline-offset: 1px; }
+.bot-token .btn.wide { margin-top: 0.6rem; }
 .bot-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; margin: 0.9rem 0; }
 #add-bot-btn { grid-column: 1 / -1; }
 .bot-foot { display: flex; justify-content: space-between; gap: 1rem; margin-top: 0.9rem; font-weight: 800; }
