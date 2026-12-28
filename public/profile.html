@@ -10,6 +10,7 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@500;700;800&family=Grenze:wght@700;800;900&display=swap">
     <link rel="stylesheet" href="/brand.css">
     <link rel="stylesheet" href="/profile.css">
+    <link rel="stylesheet" href="/bots.css">
     <meta name="description" content="Strategy Chess — thành tích và lịch sử trận.">
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="Strategy Chess">
@@ -60,6 +61,48 @@
                 <div id="profile-bots" hidden>
                     <h2>Bots</h2>
                     <div id="bot-cards" class="bot-cards"></div>
+                    <div id="bot-owner" hidden>
+                        <div class="bot-token">
+                            <label for="bot-token-value" data-i18n="bots.tokenLabel">Token</label>
+                            <div class="bot-token-row">
+                                <textarea id="bot-token-value" readonly spellcheck="false" rows="2"></textarea>
+                                <button type="button" id="copy-token-btn" class="btn blue s" data-i18n="bots.copy">Copy</button>
+                            </div>
+                            <p id="bot-token-missing" class="small hidden" data-i18n="bots.tokenMissing">Trình duyệt này chưa lưu token. Lấy token mới để xem và chạy bot.</p>
+                            <button type="button" id="token-btn" class="btn blue s wide" data-i18n="bots.newToken">Lấy token mới</button>
+                        </div>
+                        <div class="bot-actions">
+                            <button type="button" id="edit-bot-btn" class="btn blue s" data-i18n="bots.edit">Sửa bot</button>
+                            <button type="button" id="delete-bot-btn" class="btn red s" data-i18n="bots.delete">Xoá bot</button>
+                            <button type="button" id="add-bot-btn" class="btn wood s wide" data-i18n="bots.add">+ Thêm bot</button>
+                        </div>
+                    </div>
+                    <p id="bot-empty" class="small" hidden data-i18n="profile.noBots">Bạn chưa có bot.</p>
+                    <form id="bot-form" hidden>
+                        <label for="bot-name" data-i18n="bots.nameLabel">Tên bot</label>
+                        <input id="bot-name" type="text" maxlength="40" autocomplete="off" data-i18n-placeholder="bots.namePlaceholder" placeholder="VD: Rồng Lửa">
+                        <fieldset>
+                            <legend>Hero</legend>
+                            <div id="hero-picker" class="hero-picker"></div>
+                        </fieldset>
+                        <fieldset>
+                            <legend><span data-i18n="bots.units">5 quân</span> <span id="unit-count"></span></legend>
+                            <div id="unit-picker"></div>
+                        </fieldset>
+                        <button id="save-bot-btn" class="btn wide"></button>
+                        <div class="bot-foot">
+                            <button type="button" id="cancel-form-btn" class="link" data-i18n="dialog.cancel">Hủy</button>
+                        </div>
+                    </form>
+                    <details id="claim-box" class="fold" hidden>
+                        <summary data-i18n="bots.haveToken">Có bot tạo từ trước khi có tài khoản?</summary>
+                        <form id="claim-form">
+                            <label for="token-input" data-i18n="bots.token">Token của bot đó</label>
+                            <input id="token-input" type="password" autocomplete="off" placeholder="scb_...">
+                            <button class="btn blue s wide" data-i18n="bots.claim">Nhận bot</button>
+                        </form>
+                    </details>
+                    <p id="bot-status" class="status" role="status"></p>
                 </div>
             </section>
             <div class="profile-body">

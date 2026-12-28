@@ -52,6 +52,16 @@
 .profile-elo { margin-top: 1.1rem; padding: 0.6rem 0.8rem 0.8rem; border: 4px solid var(--ink); border-radius: 13px; font-weight: 700; color: var(--brown); background: var(--gold); box-shadow: inset 0 -5px 0 #c67c0c; }
 .profile-elo b { display: block; font: 900 2.9rem/1 var(--head); }
 .bot-cards { display: grid; gap: 0.7rem; }
+.bot-own { display: grid; gap: 0.55rem; padding: 0.55rem; border: 3px solid #ffffff33; border-radius: 14px; text-align: left; }
+.bot-own .bot-token { margin: 0; }
+.bot-own .bot-token label, #bot-owner .bot-token label, #bot-form label, #bot-form legend, #claim-box label { color: #fff; }
+.bot-own .small, #bot-token-missing, #bot-empty { color: #d5e4ff; }
+#bot-owner, #bot-form, #claim-box, #bot-status { margin-top: 0.8rem; text-align: left; }
+#bot-form { display: grid; gap: 0.55rem; }
+#bot-form[hidden], #bot-owner[hidden], #claim-box[hidden], #bot-empty[hidden], #bot-cards[hidden] { display: none; }
+#add-bot-btn { margin-top: 0.8rem; }
+#profile-bots .status { color: #cfe8b0; }
+#profile-bots .fold summary { color: #d5e4ff; }
 .bot-card { display: flex; align-items: center; gap: 0.7rem; padding: 0.6rem 0.7rem; border: 4px solid var(--ink); border-radius: 13px; text-align: left; text-decoration: none; background: #0f2c5c; }
 .bot-card:hover { background: #1c4a94; }
 .bot-card > span:last-child { min-width: 0; font-weight: 700; line-height: 1.25; }

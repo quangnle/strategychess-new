@@ -1,6 +1,7 @@
 // Public page of a player (?user=id) or a bot (?bot=id). With neither: my own.
 import { t, getLang, initI18n } from './i18n.js';
-import { initAccount, onAccount } from './account.js';
+import { getAccount, initAccount, onAccount } from './account.js';
+import { ownedBotCard, syncBotManage } from './profile-bots.js';
 import { escapeHtml, faceUrl, medal, unitImage } from './ui.js';
 
 const $ = id => document.getElementById(id);
@@ -50,10 +51,18 @@ function recordCard(row) {
         <small>${escapeHtml(scoreText(row))}</small></section>`;
 }
 
+function isMine() {
+    const user = getAccount()?.user;
+    if (!user || user.guest || !profile) return false;
+    return type === 'user' ? user.id === profile.user.id : profile.owner?.id === user.id;
+}
+
 function botCard(bot) {
+    const score = `<span>${escapeHtml(bot.record.length ? scoreText(sumRecord(bot.record)) : t('profile.empty'))}</span>
+        ${bot.rated ? `<em>${bot.elo} Elo</em>` : ''}`;
+    if (isMine()) return ownedBotCard(bot, score);
     return `<a class="bot-card" href="${profileUrl(bot.id)}">${medal(bot.roster.hero)}<span><strong>${escapeHtml(bot.name)}</strong>
-        <span>${escapeHtml(bot.record.length ? scoreText(sumRecord(bot.record)) : t('profile.empty'))}</span>
-        ${bot.rated ? `<em>${bot.elo} Elo</em>` : ''}</span></a>`;
+        ${score}</span></a>`;
 }
 
 function matchRow(match) {
@@ -100,8 +109,11 @@ function render() {
     $('profile-image').className = hero ? 'profile-hero' : 'face';
     renderMeta();
     $('profile-record').innerHTML = profile.record.map(recordCard).join('');
-    $('profile-bots').hidden = !profile.bots?.length;
+    const mine = isMine();
+    $('profile-bots').hidden = type === 'bot' ? !mine : !(mine || profile.bots?.length);
+    $('profile-bots').querySelector('h2').textContent = t(type === 'bot' ? 'profile.manage' : 'profile.bots');
     $('bot-cards').innerHTML = (profile.bots || []).map(botCard).join('');
+    syncBotManage({ type, profile, mine, reload: load });
     $('match-list').innerHTML = matches.map(matchRow).join('')
         || `<li class="empty">${escapeHtml(t(type === 'user' ? 'profile.emptyUser' : 'profile.empty'))}</li>`;
     $('more-btn').hidden = !next;
@@ -136,8 +148,9 @@ $('more-btn').addEventListener('click', async () => {
 
 initI18n();
 window.addEventListener('sc:lang', render);
-if (id) load();
-else onAccount(({ user }) => {
+onAccount(({ user }) => {
+    if (profile) render();
+    if (id) return;
     if (user.guest) {
         setStatus('profile.loginFirst');
         $('profile-login').hidden = false;
@@ -146,4 +159,5 @@ else onAccount(({ user }) => {
     id = user.id;
     load();
 });
+if (id) load();
 initAccount();
