@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import { getDb } from './db.js';
 import { DEFAULT_ROSTERS, sanitizeRoster } from './roster.js';
+import { purgeMatchesOfBot } from './matchCleanup.js';
 
 export const MAX_BOTS_PER_USER = 3;
 const NAME_RE = /^[\p{L}\p{N} _.-]{1,40}$/u;
@@ -136,4 +137,5 @@ export function deleteBot(ownerId, botId) {
 
 export function removeBot(botId) {
     getDb().prepare('DELETE FROM bots WHERE id = ?').run(botId);
+    purgeMatchesOfBot(botId);
 }

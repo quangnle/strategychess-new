@@ -61,8 +61,9 @@ function winnerText(replay) {
     const team = typeof winner === 'object' ? winner.team : winner;
     const me = myTeam(replay);
     if (me) return t(me === team ? 'replay.youWin' : 'replay.youLose');
-    if (typeof winner === 'object') return t('replay.forfeit', { team: teamName(team) });
-    return t(team === 'red' ? 'replay.redWins' : 'replay.blueWins');
+    const name = playerName(replay, team);
+    if (typeof winner === 'object') return t('replay.forfeit', { team: name });
+    return t('replay.won', { name });
 }
 
 // Green and red say how it went for me. In other matches the colour is the side that won.
@@ -84,9 +85,16 @@ function formatWhen(iso) {
     return date.toLocaleString(getLang() === 'vi' ? 'vi-VN' : 'en-US', { dateStyle: 'short', timeStyle: 'short' });
 }
 
+function ownerText(replay, team) {
+    const player = (replay.players || []).find(item => item.team === team);
+    if (!player?.userId?.startsWith('bot_')) return '';
+    return player.owner?.name || t('profile.botNoOwner');
+}
+
 function sideHtml(replay, team) {
     const hero = replay.heroes?.[team];
-    return `<div class="replay-side">${UNIT_TYPES[hero] ? medal(hero, team) : ''}<b>${escapeHtml(playerName(replay, team))}</b></div>`;
+    const owner = ownerText(replay, team);
+    return `<div class="replay-side">${UNIT_TYPES[hero] ? medal(hero, team) : ''}<div><b>${escapeHtml(playerName(replay, team))}</b>${owner ? `<small>${escapeHtml(owner)}</small>` : ''}</div></div>`;
 }
 
 let scope = 'mine';

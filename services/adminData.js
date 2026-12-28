@@ -8,7 +8,8 @@ import { kickBot, isOnline } from './botLobby.js';
 import { cancelMatch } from './botMatchService.js';
 import { disconnectBot, disconnectUser, viewerCount } from './gameBroadcast.js';
 import { displayName, getUser, setBanned, deleteUser } from './users.js';
-import { deleteReplay, getReplay, isSafeReplayId, listReplays } from './replayStore.js';
+import { getReplay, listReplays } from './replayStore.js';
+import { purgeOrphanBotMatches, removeMatch } from './matchCleanup.js';
 import { rerateAll } from './elo.js';
 
 const PAGE_SIZE = 30;
@@ -69,6 +70,7 @@ function liveById() {
 
 // Every saved match: live games, finished results, abandoned replays, and browser AI games
 function collectMatches() {
+    purgeOrphanBotMatches();
     const live = liveById();
     const byId = new Map();
 
@@ -235,25 +237,16 @@ function dropBot(botId) {
     disconnectBot(botId);
 }
 
-function knownMatch(matchId) {
-    return !!(gameManager.getGame(matchId) || getReplay(matchId)
+function dropMatch(matchId) {
+    const known = !!(gameManager.getGame(matchId) || getReplay(matchId)
         || getDb().prepare('SELECT 1 FROM matches WHERE id = ?').get(matchId));
-}
-
-function removeMatch(matchId) {
-    if (!isSafeReplayId(matchId) || !knownMatch(matchId)) fail('not_found');
-    if (gameManager.getGame(matchId)?.status === 'active') cancelMatch(matchId, 'admin');
-    const logged = getDb().prepare('SELECT 1 FROM matches WHERE id = ?').get(matchId);
-    if (logged) getDb().prepare('DELETE FROM matches WHERE id = ?').run(matchId);
-    deleteReplay(matchId);
-    gameManager.removeGame?.(matchId);
-    matchService.store.updateMatch?.(matchId, { status: 'finished', gameOver: true });
-    return !!logged;
+    if (!known) fail('not_found');
+    return removeMatch(matchId);
 }
 
 // A live match is stopped first. A logged result is taken out of Elo as well.
 export function deleteMatch(matchId) {
-    const rated = removeMatch(matchId);
+    const rated = dropMatch(matchId);
     if (rated) rerateAll(getDb());
 }
 
@@ -264,7 +257,7 @@ export function deleteMatches(ids) {
     let rated = false;
     for (const id of list) {
         try {
-            rated = removeMatch(id) || rated;
+            rated = dropMatch(id) || rated;
             found++;
         } catch (error) {
             if (error.code !== 'not_found') throw error;
@@ -287,7 +280,9 @@ export function ban(userId, banned) {
 export function deleteAccount(userId) {
     if (!getUser(userId)) fail('not_found');
     disconnectUser(userId);
-    everyBotOf(userId).forEach(dropBot);
+    const botIds = everyBotOf(userId);
+    botIds.forEach(removeBot);
+    botIds.forEach(dropBot);
     deleteUser(userId);
 }
 

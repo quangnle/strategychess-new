@@ -79,8 +79,9 @@ try {
     check('bot matches do not count for the owner', getRecord(an).length === 1);
     play(an, bot.id, game => game.forfeitGame(an, 'opponent_left'));
     deleteBot(an, bot.id);
-    check('a deleted bot stays in the history, without a link',
-        last().opponent.name === `name of ${bot.id}` && !last().opponent.hasProfile, last());
+    check('matches of a deleted bot leave the history',
+        listMatches(an, ALL).matches.every(match => match.opponent.id !== bot.id) && getRecord(bot.id).length === 0,
+        listMatches(an, ALL).matches);
 
     for (let i = 0; i < 40; i++) play(an, binh, game => game.forfeitGame(an, 'opponent_left'));
     const seen = [];
@@ -92,7 +93,7 @@ try {
         cursor = page.next;
         pages++;
     }
-    check('paging covers every match once', seen.length === 45 && new Set(seen).size === 45 && pages === 3, { seen: seen.length, pages });
+    check('paging covers every match once', seen.length === 44 && new Set(seen).size === 44 && pages === 3, { seen: seen.length, pages });
 
     // 400 points of difference means ten to one odds
     const near = (a, b) => Math.abs(a - b) < 1e-9;

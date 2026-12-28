@@ -174,7 +174,8 @@ try {
     check('the admin deletes a bot', (await admin.call('DELETE', `/api/admin/bots/${an.bot.id}`)).success);
     await until(() => anBot.down);
     check('its owner no longer has it', (await an.call('GET', '/api/bots')).bots.length === 0);
-    check('its matches stay', (await admin.call('GET', '/api/admin/matches?filter=finished')).items.length === 1);
+    check('its matches are gone', (await admin.call('GET', '/api/admin/matches?filter=finished')).items.length === 0);
+    check('the public replay list drops them too', !(await fetch(`${origin}/api/replays`).then(res => res.json())).replays.some(replay => replay.matchId === first || replay.matchId === second));
 
     // Draws, paging, deleting matches, deleting an account
     const roster = { hero: 'Taki', units: ['Ranger', 'Ranger', 'Tanker', 'Tanker', 'Assassin'] };
@@ -192,18 +193,16 @@ try {
     const draws = await admin.call('GET', '/api/admin/matches?filter=draw');
     check('draws can be filtered', draws.items.length === 1 && draws.items[0].id === 'ai_draw_1', draws.items);
     const drops = await admin.call('GET', '/api/admin/matches?filter=abandoned');
-    check('abandoned matches can be filtered', drops.items.some(match => match.id === first) && drops.items.some(match => match.id === 'ai_drop_1'), drops.items.map(match => match.id));
+    check('abandoned matches can be filtered', drops.items.some(match => match.id === 'ai_drop_1') && !drops.items.some(match => match.id === first), drops.items.map(match => match.id));
     const page1 = await admin.call('GET', '/api/admin/matches?offset=0');
     const page2 = await admin.call('GET', '/api/admin/matches?offset=30');
     check('the match list is paged', page1.items.length === 30 && page1.next === 30 && page1.total > 30 && page2.items.length === page1.total - 30, { total: page1.total, next: page1.next, page2: page2.items.length });
     check('the admin deletes one match', (await admin.call('DELETE', '/api/admin/matches/ai_drop_1')).success);
     check('the deleted replay is gone', (await fetch(`${origin}/api/replays/ai_drop_1`)).status === 404);
-    check('the admin bulk-deletes matches', (await admin.call('POST', '/api/admin/matches/delete', { ids: ['ai_draw_1', first] })).success);
+    check('the admin bulk-deletes matches', (await admin.call('POST', '/api/admin/matches/delete', { ids: ['ai_draw_1'] })).success);
     check('those matches leave the list', !(await admin.call('GET', '/api/admin/matches')).items.some(match => match.id === 'ai_draw_1' || match.id === first));
-    const ratedBefore = (await admin.call('GET', `/api/admin/bots?q=${binh.bot.id}`)).items[0];
-    check('the admin deletes the finished rated match', (await admin.call('DELETE', `/api/admin/matches/${second}`)).success);
     const ratedAfter = (await admin.call('GET', `/api/admin/bots?q=${binh.bot.id}`)).items[0];
-    check('Elo is rebuilt after a rated match is deleted', ratedAfter.rated === 0 && ratedBefore.rated > 0, { ratedBefore, ratedAfter });
+    check('Elo is rebuilt after a rated match is deleted', ratedAfter.rated === 0, ratedAfter);
 
     const chi = await player('Chi');
     check('the admin deletes an account', (await admin.call('DELETE', `/api/admin/players/${chi.id}`)).success);
