@@ -54,10 +54,15 @@ function fill(list, key, build) {
     list.replaceChildren(...build());
 }
 
-function renderWaiting() {
-    const count = (waiting?.length || 0) + rooms.length;
+// The Rooms tab on a phone holds both waiting rooms and live matches
+function renderBadge() {
+    const count = (waiting?.length || 0) + rooms.length + (live?.length || 0);
     $('rooms-badge').hidden = !count;
     $('rooms-badge').textContent = count;
+}
+
+function renderWaiting() {
+    renderBadge();
     if (!waiting) return;
     fill($('waiting-matches'), JSON.stringify([t('home.joinBtn'), waiting, rooms]), () => {
         const rows = [
@@ -86,6 +91,7 @@ function renderWaiting() {
 
 // Bot matches being played. Watching needs no key and no account.
 function renderLive() {
+    renderBadge();
     if (!live) return;
     fill($('live-matches'), JSON.stringify([t('home.watch'), live]), () => (live.length ? live.map(match => {
         const row = listRow({

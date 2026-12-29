@@ -20,6 +20,16 @@ let cursor = 0;
 let playing = false;
 let playTimer = null;
 
+// A match still being played: new moves are fetched as they come
+const LIVE_POLL_MS = 1000;
+const LIST_POLL_MS = 5000;
+const FOLLOW_MS = 600;
+let following = false; // the board keeps up with the newest move
+let liveTimer = null;
+let followTimer = null;
+let scrubbing = false;
+let liveRun = 0; // changes whenever another replay is opened, so old polls stop
+
 const listEl = document.getElementById('replay-list');
 const browseEl = document.getElementById('replay-browse');
 const viewerEl = document.getElementById('replay-viewer');
@@ -28,6 +38,9 @@ const statusEl = document.getElementById('replay-status');
 const stepEl = document.getElementById('replay-step');
 const sliderEl = document.getElementById('replay-slider');
 const movesEl = document.getElementById('replay-moves');
+const liveEl = document.getElementById('replay-live');
+
+const isLive = replay => replay?.state === 'live' && !replay.winner;
 
 const mine = new Set(myReplayIds());
 let myUserId = null;
@@ -128,16 +141,18 @@ function renderList() {
     });
 }
 
-async function loadList() {
+async function loadList(refresh = false) {
     try {
-        const response = await fetch('/api/replays');
+        const response = await fetch('/api/replays', { cache: 'no-store' });
         if (!response.ok) throw new Error(String(response.status));
         const data = await response.json();
-        replays = Array.isArray(data.replays) ? data.replays : [];
-        if (!replays.some(replay => mine.has(replay.matchId))) scope = 'all';
-        renderList();
+        const next = Array.isArray(data.replays) ? data.replays : [];
+        if (refresh && JSON.stringify(next) === JSON.stringify(replays)) return;
+        replays = next;
+        if (!refresh && !replays.some(replay => mine.has(replay.matchId))) scope = 'all';
+        if (!current) renderList();
     } catch {
-        listEl.innerHTML = `<p class="replay-empty is-error">${t('replay.loadError')}</p>`;
+        if (!refresh) listEl.innerHTML = `<p class="replay-empty is-error">${t('replay.loadError')}</p>`;
     }
 }
 
@@ -200,8 +215,17 @@ function paintResult() {
     metaEl.innerHTML = `<div class="replay-winner">${medal(current.teams[team].hero, team)}<b>${escapeHtml(winnerText(current))}</b></div><p>${escapeHtml(details.join(' · '))}</p>`;
 }
 
+function paintLive() {
+    const on = isLive(current);
+    liveEl.classList.toggle('hidden', !on);
+    if (!on) return;
+    liveEl.textContent = t(following ? 'replay.following' : 'replay.follow');
+    liveEl.disabled = following;
+}
+
 function paintChrome() {
     if (!current || !graphics) return;
+    paintLive();
     const gl = graphics.gameLogic;
     document.getElementById('replay-names').textContent = `${playerName(current, 'blue')} vs ${playerName(current, 'red')}`;
     document.getElementById('battle-round').textContent = roundLabel(gl.roundNo);
@@ -243,6 +267,7 @@ function mountAt(index) {
         const applied = applyLoggedAction(graphics.gameLogic, current.actions[i]);
         if (!applied.ok) {
             setStatus(t('replay.applyError'));
+            following = false;
             cursor = i;
             paintChrome();
             return;
@@ -263,7 +288,7 @@ function stepForward() {
     if (!current || !graphics) return;
     if (graphics.isAnimating()) return;
     if (cursor >= current.actions.length) {
-        stopPlay();
+        reachedEnd();
         return;
     }
     const entry = current.actions[cursor];
@@ -293,7 +318,9 @@ function stepForward() {
     const applied = applyLoggedAction(graphics.gameLogic, entry);
     if (!applied.ok) {
         setStatus(t('replay.applyError'));
+        following = false;
         stopPlay();
+        paintLive();
         return;
     }
     graphics.recentActions = applied.trace || [];
@@ -311,21 +338,96 @@ function stepForward() {
     }
     cursor += 1;
     setStatus();
+    if (cursor >= current.actions.length) reachedEnd();
     paintChrome();
-    if (cursor >= current.actions.length) stopPlay();
+}
+
+// At the last move of a live match the board waits for the next one
+function reachedEnd() {
+    stopPlay();
+    if (isLive(current)) following = true;
 }
 
 function stepBack() {
     if (!current || cursor <= 0) return;
+    seek(cursor - 1);
+}
+
+function seek(index) {
+    scrubbing = false;
     stopPlay();
-    mountAt(cursor - 1);
+    stopFollow();
+    if (!current) return;
+    following = isLive(current) && index >= current.actions.length;
+    mountAt(index);
+}
+
+function stopFollow() {
+    following = false;
+    clearTimeout(followTimer);
+    followTimer = null;
+}
+
+function stopLive() {
+    liveRun += 1;
+    stopFollow();
+    clearTimeout(liveTimer);
+    liveTimer = null;
+}
+
+function followStep() {
+    followTimer = null;
+    if (!following || !current || !graphics || scrubbing) return;
+    if (cursor >= current.actions.length) return;
+    // A background tab does not draw, so its animations never finish
+    if (document.hidden) graphics.animator.update();
+    if (graphics.isAnimating()) {
+        followTimer = setTimeout(followStep, 50);
+        return;
+    }
+    stepForward();
+    if (following && cursor < current.actions.length) {
+        const behind = current.actions.length - cursor;
+        followTimer = setTimeout(followStep, behind > 8 ? FOLLOW_MS / 4 : FOLLOW_MS);
+    }
+}
+
+async function pollLive(matchId, run = liveRun) {
+    liveTimer = null;
+    if (run !== liveRun) return;
+    try {
+        const response = await fetch(`/api/replays/${encodeURIComponent(matchId)}`, { cache: 'no-store' });
+        if (run !== liveRun) return;
+        if (response.status === 404) {
+            current.state = 'abandoned';
+            stopFollow();
+            paintChrome();
+            return;
+        }
+        if (response.ok) {
+            const next = await response.json();
+            if (run !== liveRun) return;
+            if (Array.isArray(next.actions) && next.actions.length >= current.actions.length &&
+                (next.actions.length > current.actions.length || next.state !== current.state)) {
+                current = next;
+                if (!isLive(current) && cursor >= current.actions.length) stopFollow();
+                paintResult();
+                paintLive();
+                if (!scrubbing) paintStep(cursor);
+                if (following && !followTimer) followStep();
+            }
+        }
+    } catch { /* try again on the next poll */ }
+    if (run === liveRun && isLive(current)) {
+        liveTimer = setTimeout(() => pollLive(matchId, run), LIVE_POLL_MS);
+    }
 }
 
 async function openReplay(matchId) {
     stopPlay();
     let replay;
     try {
-        const response = await fetch(`/api/replays/${encodeURIComponent(matchId)}`);
+        const response = await fetch(`/api/replays/${encodeURIComponent(matchId)}`, { cache: 'no-store' });
         if (!response.ok) throw new Error(String(response.status));
         replay = await response.json();
         if (!replay.teams?.blue || !replay.teams?.red || !Array.isArray(replay.actions)) throw new Error('incomplete replay');
@@ -333,10 +435,16 @@ async function openReplay(matchId) {
         showToast(t('replay.missing'));
         return;
     }
+    stopPlay();
+    stopLive();
     current = replay;
     showViewer(true);
     setUrlId(current.matchId);
-    mountAt(0);
+    scrubbing = false;
+    following = isLive(current);
+    mountAt(following ? current.actions.length : 0);
+    const run = liveRun;
+    if (isLive(current)) liveTimer = setTimeout(() => pollLive(current.matchId, run), LIVE_POLL_MS);
 }
 
 function showViewer(on) {
@@ -354,12 +462,14 @@ function setUrlId(matchId) {
 
 function showList() {
     stopPlay();
+    stopLive();
     destroyBoard();
     closeNotes();
     current = null;
     showViewer(false);
     setUrlId(null);
     renderList();
+    loadList(true);
 }
 
 function togglePlay() {
@@ -368,7 +478,10 @@ function togglePlay() {
         stopPlay();
         return;
     }
+    scrubbing = false;
+    stopFollow();
     if (cursor >= current.actions.length) mountAt(0);
+    else paintLive();
     playing = true;
     const playBtn = document.getElementById('replay-play');
     if (playBtn) playBtn.textContent = t('replay.pause');
@@ -380,25 +493,36 @@ document.querySelectorAll('[data-scope]').forEach(btn => btn.addEventListener('c
     renderList();
 }));
 document.getElementById('replay-back-list').addEventListener('click', showList);
-document.getElementById('replay-start').addEventListener('click', () => { stopPlay(); mountAt(0); });
+document.getElementById('replay-start').addEventListener('click', () => seek(0));
 document.getElementById('replay-back').addEventListener('click', stepBack);
-document.getElementById('replay-forward').addEventListener('click', () => { stopPlay(); stepForward(); });
-document.getElementById('replay-end').addEventListener('click', () => {
+document.getElementById('replay-forward').addEventListener('click', () => {
     stopPlay();
-    if (current) mountAt(current.actions.length);
+    if (following) return;
+    stepForward();
+});
+document.getElementById('replay-end').addEventListener('click', () => {
+    if (current) seek(current.actions.length);
+});
+liveEl.addEventListener('click', () => {
+    if (current) seek(current.actions.length);
 });
 document.getElementById('replay-play').addEventListener('click', togglePlay);
 sliderEl.addEventListener('input', () => {
     stopPlay();
+    stopFollow();
+    scrubbing = true;
+    paintLive();
     paintStep(Number(sliderEl.value));
 });
-sliderEl.addEventListener('change', () => mountAt(Number(sliderEl.value)));
+sliderEl.addEventListener('change', () => {
+    scrubbing = false;
+    seek(Number(sliderEl.value));
+});
 movesEl.addEventListener('click', event => {
     const move = event.target.closest('[data-move]');
     if (!move) return;
-    stopPlay();
     closeNotes();
-    mountAt(Number(move.dataset.move));
+    seek(Number(move.dataset.move));
 });
 
 window.addEventListener('sc:lang', () => {
@@ -411,4 +535,17 @@ window.addEventListener('sc:lang', () => {
 loadList().then(() => {
     const id = new URL(window.location.href).searchParams.get('id');
     if (id) openReplay(id);
+    setInterval(() => {
+        if (!current && !document.hidden) loadList(true);
+    }, LIST_POLL_MS);
+});
+
+// Phones pause timers in the background: catch up as soon as the page is back
+document.addEventListener('visibilitychange', () => {
+    if (document.hidden) return;
+    if (!current) loadList(true);
+    else if (liveTimer) {
+        clearTimeout(liveTimer);
+        pollLive(current.matchId);
+    }
 });

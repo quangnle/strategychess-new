@@ -18,6 +18,7 @@
 #replay-names { overflow: hidden; text-overflow: ellipsis; }
 #replay-viewer .beam-title small { flex: none; }
 #replay-viewer { position: fixed; inset: 0; z-index: 20; }
+#replay-live:disabled { cursor: default; background: var(--red); }
 .replay-controls { display: flex; align-items: center; gap: 1.5rem; width: min(48rem, 100%); margin-top: 1rem; padding: 0.6rem 1rem 0.7rem; }
 .replay-buttons { flex: none; display: flex; align-items: center; gap: 0.7rem; }
 #replay-play { min-width: 8.5rem; }
@@ -63,7 +64,7 @@
 @media (max-width: 720px) {
     .replay-head h1 { display: none; }
     .replay-head .seg { width: 100%; }
-    #replay-status { order: 3; }
+    #replay-live, #replay-status { order: 3; }
     .replay-controls { order: 6; flex-direction: column-reverse; align-items: stretch; gap: 0.35rem; width: calc(100% + 1.2rem); margin: 0.15rem 0 0; padding: 0.4rem 0.8rem calc(0.7rem + env(safe-area-inset-bottom)); border-width: 4px 0 0; border-radius: 0; background: #2b1509; box-shadow: none; }
     .replay-scrub { display: flex; align-items: center; gap: 0.7rem; }
     .replay-scrub label { order: 2; flex: none; }
