@@ -81,7 +81,9 @@ function matchRow(match) {
         <b class="match-name">${opponentName}${note ? ` <small>(${escapeHtml(note)})</small>` : ''}</b>
         ${elo}</span>
         <span class="match-info"><span>${escapeHtml(how.join(' · '))}</span><span>${escapeHtml(formatDate(match.endedAt, { dateStyle: 'short', timeStyle: 'short' }))}</span></span>
-        <a class="btn s" href="/replay.html?id=${encodeURIComponent(match.id)}">${escapeHtml(t('replay.watch'))}</a></li>`;
+        ${match.replay === false
+            ? `<span class="btn s match-no-replay" aria-hidden="true">${escapeHtml(t('replay.watch'))}</span>`
+            : `<a class="btn s" href="/replay.html?id=${encodeURIComponent(match.id)}">${escapeHtml(t('replay.watch'))}</a>`}</li>`;
 }
 
 function renderMeta() {

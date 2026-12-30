@@ -147,8 +147,6 @@
 .is-watch .ribbon:not(button) { cursor: default; }
 .end-title.is-long { font-size: clamp(2.2rem, 6vw, 3.8rem); white-space: normal; text-wrap: balance; }
 @media (min-width: 721px) {
-    .is-watch { grid-template-columns: minmax(12rem, 19rem) minmax(0, 1fr) minmax(12rem, 19rem); }
-    .is-watch .battle-side { justify-content: center; }
     .team.is-roster { position: relative; flex: 0 1 auto; align-items: stretch; gap: 0.3rem; max-height: none; overflow-y: auto; scrollbar-width: none; }
     .team-hero { flex: 0 1 8.5rem; min-height: 0; margin: 0 auto; object-fit: contain; }
     .team-turn { position: absolute; top: 0.8rem; right: 0.8rem; }
@@ -170,6 +168,7 @@
     .viewers:not(:empty) { order: 1; margin-left: auto; padding: 0.2rem 0.5rem 0.25rem; border: 3px solid var(--ink); border-radius: 7px; font: 800 0.88rem/1.1 var(--body); background: var(--red); }
     .watch-beam { display: flex; }
     .watch-beam .beam-start { display: contents; }
+    .watch-beam .beam-end { order: 2; }
     .watch-bar { display: block; order: 6; width: calc(100% + 1.2rem); padding: 0.6rem 0.9rem calc(0.7rem + env(safe-area-inset-bottom)); border-top: 4px solid var(--ink); background: #2b1509; }
     .watch-bar .seg { flex: 0 1 14rem; }
     #watch-ai { order: 2; }

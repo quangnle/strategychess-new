@@ -1,6 +1,7 @@
 import { t, initI18n } from './i18n.js';
 import { UNITS } from './bot-common.js';
-import { hideResultScreen, renderTeam, showResultScreen } from './battle-panels.js';
+import { hideResultScreen, renderTeam, setupNotes, showResultScreen } from './battle-panels.js';
+import { initChat } from './chat.js';
 import { roundLabel } from './ui.js';
 import { runAi, takeAiKey } from './ai-seat.js';
 import BattleGraphicsMultiplayer from './battle-sketch-multiplayer.js';
@@ -63,7 +64,7 @@ function render() {
         $('watch-title').textContent = roundLabel(gl.roundNo);
         for (const team of [gl.matchInfo.team1, gl.matchInfo.team2]) {
             const color = team.teamId;
-            renderTeam($(color === 'blue' ? 'own-team' : 'foe-team'), { gl, team, color, name: teamName(color), over: ended, selectedId: graphics.spectatedUnitId, roster: true });
+            renderTeam($(color === 'blue' ? 'own-team' : 'foe-team'), { gl, team, color, name: teamName(color), over: ended, selectedId: graphics.spectatedUnitId });
         }
     } else {
         $('watch-title').textContent = t('watch.title');
@@ -154,6 +155,7 @@ function step() {
     } else if (result) {
         if (result.gameState) graphics.updateGameState(result.gameState);
         shownResult = true;
+        closeNotes();
         show('watch.ended');
     }
 }
@@ -168,8 +170,15 @@ function stopAi() {
     aiAway = false;
 }
 
+let closeNotes = () => {};
+
 function start() {
+    closeNotes = setupNotes();
+    initChat();
     $('watch-replay').href = `/replay.html?id=${encodeURIComponent(matchId)}`;
+    // Only the bot's owner may replay a match against the House AI
+    fetch(`/api/replays/${encodeURIComponent(matchId)}`, { method: 'HEAD', cache: 'no-store' })
+        .then(res => { if (res.status === 404) $('watch-replay').hidden = true; }, () => {});
     const socket = io('/game');
     const key = takeAiKey(matchId);
     if (key) ai = runAi(socket, matchId, key);
@@ -257,5 +266,6 @@ if (matchId) {
     render();
     start();
 } else {
+    $('notes').hidden = $('notes-open').hidden = true;
     show('watch.missing');
 }

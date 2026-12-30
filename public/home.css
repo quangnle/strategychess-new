@@ -6,9 +6,8 @@ body.home { display: grid; grid-template-columns: minmax(0, 1fr) 23.5rem; backgr
     isolation: isolate;
     display: flex;
     flex-direction: column;
-    justify-content: space-between;
     min-height: max(100dvh, 42rem);
-    padding: 1.4rem 2rem 2.2rem;
+    padding: 1.4rem 2rem 0.8rem;
 }
 .arena::before {
     content: '';
@@ -23,13 +22,15 @@ body.home { display: grid; grid-template-columns: minmax(0, 1fr) 23.5rem; backgr
 .arena-nav { align-self: flex-start; display: flex; gap: 1.6rem; font: 700 1.3rem/1.2 var(--head); text-shadow: 0 2px 0 #000; }
 .arena-nav > * { text-decoration: none; }
 .arena-nav > :hover { color: var(--gold-light); }
-.arena-nav [data-open-about] { color: #ffd58a; }
+.arena-footer { margin-top: 1.6rem; text-align: center; }
+.arena-footer button { font: 700 1rem/1.4 var(--body); color: #c9a77a; }
+.arena-footer button:hover { color: var(--gold-light); text-decoration: underline; }
 .arena-logo { width: min(38rem, 60%); margin-top: 0.4rem; }
 .arena-logo img { width: 100%; height: auto; filter: drop-shadow(0 4px 0 #1a0c04) drop-shadow(0 0 26px #ff9a2a66); }
 .phone-top, .phone-only, .board-title, .tabs, #friend-tab { display: none; }
 
 /* Three ways to play */
-.cards { display: grid; grid-template-columns: 1.45fr 1.2fr 1.05fr; gap: 1.2rem; }
+.cards { display: grid; grid-template-columns: 1.45fr 1.2fr 1.05fr; gap: 1.2rem; margin-top: auto; }
 .card {
     position: relative;
     display: flex;
@@ -105,6 +106,7 @@ body.home { display: grid; grid-template-columns: minmax(0, 1fr) 23.5rem; backgr
     .phone-top .account-slot { font-size: 1.35rem; }
     .arena-logo { order: 1; width: min(24rem, 94%); margin: 0.9rem auto 0; }
     .arena-nav { order: 3; align-self: stretch; justify-content: space-around; gap: 0.5rem; margin-top: 1.3rem; font-size: 1.05rem; }
+    .arena-footer { order: 4; margin-top: 0.9rem; }
     .cards { order: 2; grid-template-columns: 1fr 1fr; gap: 1rem 0.9rem; margin-top: auto; padding-top: 14rem; }
     .card { min-height: 8.6rem; border-width: 4px; border-radius: 16px; box-shadow: 0 0 0 2px var(--frame), 0 7px 0 2px #05050a; }
     .card-ai { grid-column: 1 / -1; min-height: 9.6rem; padding: 0.9rem 1rem; background-size: auto 270%; background-position: 92% 25%; }

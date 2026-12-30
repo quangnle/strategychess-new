@@ -85,6 +85,21 @@ body.war::before { background-image: url(/imgs/ui/battlefield.svg); }
 .beam-end { justify-content: flex-end; font: 700 1.12rem/1 var(--head); text-shadow: 0 2px 0 #1a0c04; white-space: nowrap; }
 .beam-end > a, .beam-end > button { text-decoration: none; }
 .beam-end > a:hover, .beam-end > button:not(.btn):hover, .beam-end > [aria-current] { color: var(--gold-light); }
+/* Menu icons, drawn beside the label */
+:where(.beam-nav, .arena-nav > *)[data-i18n="nav.rules"] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 6c-2-1.6-5-2-9-2v14c4 0 7 .4 9 2 2-1.6 5-2 9-2V4c-4 0-7 .4-9 2zm0 0v14'/%3E%3C/svg%3E"); }
+:where(.beam-nav, .arena-nav > *)[data-i18n="nav.rank"] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 4h10v5a5 5 0 01-10 0zM7 6H3.5v1.5A3.5 3.5 0 007 11m10-5h3.5v1.5A3.5 3.5 0 0117 11m-5 3v5m-4 1h8'/%3E%3C/svg%3E"); }
+:where(.beam-nav, .arena-nav > *)[data-i18n="nav.replays"] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 12a8.5 8.5 0 102.6-6.1L3.5 8.5M3.5 3.5v5h5'/%3E%3Cpath d='M10.5 9l4.5 3-4.5 3z' fill='%23000'/%3E%3C/svg%3E"); }
+:where(.beam-nav)[href="bots.html"] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4.5' y='8' width='15' height='11' rx='2.5'/%3E%3Cpath d='M12 4v4M2 12.5v2.5M22 12.5v2.5M9.5 13v1M14.5 13v1'/%3E%3C/svg%3E"); }
+:where(.beam-nav, .arena-nav > *):is([data-i18n^="nav."], [href="bots.html"]) { display: inline-flex; align-items: center; gap: 0.4rem; }
+:where(.beam-nav, .arena-nav > *):is([data-i18n^="nav."], [href="bots.html"])::before {
+    content: '';
+    flex: none;
+    width: 1.15em;
+    height: 1.15em;
+    background: currentColor;
+    -webkit-mask: var(--icon) center / contain no-repeat;
+    mask: var(--icon) center / contain no-repeat;
+}
 .beam-logo { height: 2.55rem; width: auto; filter: drop-shadow(0 3px 0 #1a0c04); }
 .beam-title { font-size: 1.5rem; text-shadow: 0 3px 0 #1a0a02; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .beam-title small { margin-left: 0.6rem; font: 800 0.72em var(--head); color: #ffd58a; }
@@ -347,7 +362,7 @@ body.war::before { background-image: url(/imgs/ui/battlefield.svg); }
 .counter ul { flex: 1 1 18rem; }
 
 /* No room for the logo between the back button and the menu */
-@media (max-width: 1240px) {
+@media (max-width: 1400px) {
     .beam:not(.battle-beam) { grid-template-columns: minmax(0, 1fr) auto; }
     .beam-logo { display: none; }
 }

@@ -415,6 +415,17 @@ function showBattleScreen() {
     
     if (selectionScreen) selectionScreen.classList.add('hidden');
     if (battleScreen) battleScreen.classList.remove('hidden');
+    moveChat(true);
+}
+
+// The one chat box follows the player into the battle and back
+function moveChat(inBattle) {
+    const chat = document.getElementById('chat-messages').closest('.chat');
+    chat.classList.toggle('pick-chat', !inBattle);
+    if (inBattle) document.getElementById('notes-close').before(chat);
+    else document.querySelector('.pick-mid').append(chat);
+    const log = document.getElementById('chat-messages');
+    log.scrollTop = log.scrollHeight;
 }
 
 function showSelectionScreen() {
@@ -427,6 +438,8 @@ function showSelectionScreen() {
     
     if (battleScreen) battleScreen.classList.add('hidden');
     if (selectionScreen) selectionScreen.classList.remove('hidden');
+    closeNotes();
+    moveChat(false);
 }
 
 let battleGraphics = null;

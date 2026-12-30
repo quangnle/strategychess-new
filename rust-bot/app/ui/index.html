@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'">
+<title>Taki Lab</title>
+<link rel="stylesheet" href="style.css">
+<script defer src="chart.js"></script>
+<script defer src="app.js"></script>
+</head>
+<body>
+<header>
+  <nav role="tablist">
+    <button role="tab" data-tab="train">Huấn luyện</button>
+    <button role="tab" data-tab="match">Đấu thử</button>
+    <button role="tab" data-tab="networks">Các bản mạng</button>
+  </nav>
+  <div id="best"></div>
+</header>
+<div id="problems"></div>
+<div id="job" hidden>
+  <b id="job-name"></b><progress max="1"></progress><span id="job-left"></span>
+  <span id="job-queue" class="note"></span><button id="job-clear">Bỏ hàng chờ</button><button id="job-stop">Dừng</button>
+</div>
+
+<main data-page="train">
+  <form id="train-form">
+    <fieldset>
+      <legend>Cấu trúc mạng</legend>
+      <label>Lớp ẩn 1
+        <select name="first"><option>32</option><option selected>64</option><option>128</option><option>256</option></select>
+      </label>
+      <label>Các lớp ẩn sau <input name="rest" value="32" pattern="\s*(\d+\s*(,\s*\d+\s*){0,2})?" title="Tối đa 3 số từ 1 đến 256, cách nhau bằng dấu phẩy"></label>
+      <label>Hàm kích hoạt
+        <select name="activation"><option value="crelu">Clipped ReLU</option><option value="screlu">Clipped ReLU bình phương</option><option value="relu">ReLU</option></select>
+      </label>
+      <div class="field">Đầu vào
+        <div class="checks" id="blocks"></div>
+      </div>
+      <div id="shape"></div>
+    </fieldset>
+    <fieldset>
+      <legend>Cách huấn luyện</legend>
+      <div class="field">Dữ liệu <div class="checks" id="files"></div>
+        <button type="button" id="open-data">Mở thư mục dữ liệu</button></div>
+      <label>Số lần huấn luyện <input name="count" type="number" min="1" max="100" value="1"></label>
+      <label>Số vòng mỗi lần <input name="epochs" type="number" min="1" max="500" value="6"></label>
+      <label>Tốc độ học <input name="rate" type="number" min="0.000001" max="1" step="any" value="0.002"></label>
+      <details>
+        <summary>Thông số khác</summary>
+        <label>Seed (lần sau cộng 1) <input name="seed" type="number" min="0" value="0"></label>
+        <label>Cỡ lô <input name="batch" type="number" min="64" max="65536" value="4096"></label>
+        <label>Weight decay <input name="decay" type="number" min="0" max="10" step="any" value="0.01"></label>
+        <label title="0: chỉ học kết quả ván. 1: chỉ học điểm tìm kiếm">Tỉ lệ điểm tìm kiếm trong nhãn <input name="search" type="number" min="0" max="1" step="any" value="0.5"></label>
+        <label title="Thế cờ dẫn từ 200 điểm">Trọng số thế đã ngã ngũ <input name="decided" type="number" min="0" max="1" step="any" value="0.5"></label>
+        <label>Phần số ván được dùng <input name="share" type="number" min="0.01" max="1" step="any" value="1"></label>
+        <label>Chạy trên <select name="device"><option value="cpu">CPU</option><option value="mps">GPU (Metal)</option></select></label>
+      </details>
+    </fieldset>
+    <p class="error" role="alert"></p>
+    <button class="primary">Bắt đầu huấn luyện</button>
+  </form>
+  <section id="training"></section>
+</main>
+
+<main data-page="match" hidden>
+  <form id="match-form">
+    <fieldset>
+      <legend>Trận đấu</legend>
+      <label>Mạng <select name="network"></select></label>
+      <label>Đối thủ <select name="against"></select></label>
+      <label>Số ván <input name="games" type="number" min="2" max="10000" step="1" value="200"></label>
+      <label>Giới hạn mỗi lượt
+        <select name="kind"><option value="ms">Cùng thời gian (ms)</option><option value="depth">Cùng số ply</option></select>
+      </label>
+      <label><span id="limit-name">Mili giây</span> <input name="limit" type="number" min="1" value="100"></label>
+      <p class="note" id="limit-note"></p>
+    </fieldset>
+    <fieldset>
+      <legend>Đội hình</legend>
+      <label>Của mạng <input name="mine" placeholder="Ngẫu nhiên" pattern="[A-Za-z]+\d{3}"></label>
+      <label>Của đối thủ <input name="other" placeholder="Ngẫu nhiên" pattern="[A-Za-z]+\d{3}"></label>
+      <p class="note">Viết hero rồi số Ranger, Tanker, Assassin, ví dụ Taki203. Để trống cả hai thì mỗi cặp đội hình đấu hai lượt, đổi bên.</p>
+    </fieldset>
+    <label class="check" id="crown-field"><input name="crown" type="checkbox" checked> Thay bản tốt nhất nếu thắng rõ</label>
+    <p class="error" role="alert"></p>
+    <button class="primary">Bắt đầu đấu</button>
+  </form>
+  <section id="matching"></section>
+</main>
+
+<main data-page="networks" class="wide" hidden>
+  <section id="networks"></section>
+</main>
+</body>
+</html>

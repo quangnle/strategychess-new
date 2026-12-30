@@ -1,15 +1,18 @@
 import express from 'express';
 import { upsertAiReplay } from '../services/replayStore.js';
 import { getCatalogReplay, listCatalogReplays } from '../services/replayCatalog.js';
+import { adminOf } from '../services/admins.js';
 
 const router = express.Router();
 
+const viewerOf = req => (req.identity && !req.identity.guest ? req.identity.userId : null);
+
 router.get('/', (req, res) => {
-    res.json({ replays: listCatalogReplays() });
+    res.json({ replays: listCatalogReplays(viewerOf(req)) });
 });
 
 router.get('/:id', (req, res) => {
-    const replay = getCatalogReplay(req.params.id);
+    const replay = getCatalogReplay(req.params.id, viewerOf(req), () => !!adminOf(req));
     if (!replay) {
         res.status(404).json({ error: 'Replay not found' });
         return;

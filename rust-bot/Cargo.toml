@@ -1,0 +1,19 @@
+[package]
+name = "taki-bot"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.88"
+
+[features]
+default = ["online"]
+# Playing on the server. The rest needs only Rust itself, no C compiler: see pack-windows.sh
+online = ["dep:tungstenite"]
+
+[dependencies]
+serde_json = "1"
+tungstenite = { version = "0.24", features = ["rustls-tls-webpki-roots"], optional = true }
+
+[profile.release]
+lto = true
+codegen-units = 1
+panic = "abort"

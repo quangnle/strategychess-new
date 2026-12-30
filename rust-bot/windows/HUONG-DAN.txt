@@ -1,0 +1,19 @@
+TAKI BOT TỰ ĐẤU TRÊN WINDOWS
+
+1. Giải nén cả gói ra một thư mục, ví dụ C:\taki. Cần Windows 10 trở lên (64-bit, chip Intel
+   hoặc AMD), mạng Internet cho lần đầu, và khoảng 3 GB ổ trống.
+2. Mở CAU-HINH.txt để chỉnh số ván (SO_VAN) nếu muốn, rồi lưu lại.
+3. Bấm đúp CHAY.bat. Lần đầu nó tự tải Rust từ rustup.rs nếu máy chưa có, rồi build bot.
+   Không cần Visual Studio. Nếu Windows hỏi có chạy file lạ không, chọn "More info" rồi
+   "Run anyway".
+4. Cứ mỗi 10 giây màn hình hiện số ván đã xong và số phút còn lại.
+5. Khi hiện XONG, chép file .bin về máy Mac. Trong Taki Lab bấm "Mở thư mục dữ liệu", bỏ
+   file vào đó, quay lại app là thấy nó trong mục Dữ liệu.
+
+- 100.000 ván ra file khoảng 900 MB.
+- Tắt chế độ Sleep trong lúc chạy, vì máy ngủ thì bot cũng dừng.
+- Dừng lúc nào cũng được: đóng cửa sổ. Bấm lại CHAY.bat là chạy tiếp từ chỗ đã dừng.
+- Muốn thêm ván: tăng SO_VAN rồi chạy lại, bot đấu tiếp phần còn thiếu.
+- Bot dùng hết CPU. Muốn chừa lại cho việc khác thì đặt SO_VAN_CUNG_LUC, ví dụ 6.
+- Đổi SEED hoặc SO_THE_CO_MOI_LUOT thì phải đổi cả FILE.
+- Nếu chép gói mới đè lên gói cũ, hãy xoá thư mục target để bot được build lại.

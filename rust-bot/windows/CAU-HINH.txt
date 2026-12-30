@@ -1,0 +1,17 @@
+# Cau hinh cho CHAY.bat. Sua so sau dau =, luu lai, roi chay CHAY.bat.
+# Dong bat dau bang # la ghi chu.
+
+# So van can co. Tang so nay roi chay lai thi bot danh tiep phan con thieu.
+SO_VAN=100000
+
+# So the co bot xet moi luot. Nhieu hon thi du lieu chinh xac hon nhung cham hon.
+SO_THE_CO_MOI_LUOT=5000
+
+# Cung seed thi ra cung cac van. Seed 1 da dung roi.
+SEED=2
+
+# So van chay cung luc. De trong la dung het CPU.
+SO_VAN_CUNG_LUC=
+
+# File ket qua, khong co dau cach. Doi SEED hoac SO_THE_CO_MOI_LUOT thi phai doi ca ten nay.
+FILE=100k-seed2.bin

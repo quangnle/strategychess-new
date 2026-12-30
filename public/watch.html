@@ -26,12 +26,16 @@
         </div>
         <h1 class="beam-title"><span id="watch-title" data-i18n="watch.title">Trận bot</span></h1>
         <div class="beam-end">
+            <button type="button" id="notes-open" class="btn blue s" aria-controls="notes" data-i18n="home.chat">Chat</button>
             <div class="live-speed beam-nav" role="group" data-i18n-label="watch.speed"><span data-i18n="watch.speed">Tốc độ xem</span><div class="seg"><button type="button" data-speed="1">1×</button><button type="button" data-speed="2">2×</button><button type="button" data-speed="4">4×</button></div></div>
             <div class="lang beam-nav"><button type="button" data-lang-set="vi">VI</button><button type="button" data-lang-set="en">EN</button></div>
         </div>
     </header>
     <main class="battle is-watch">
-        <aside class="battle-side"><section id="foe-team" class="team team-box red is-roster"></section></aside>
+        <aside class="battle-side">
+            <section id="foe-team" class="team team-box red"></section>
+            <section id="own-team" class="team team-box"></section>
+        </aside>
         <div class="battle-mid">
             <div id="watch-ai" class="ribbon blue hidden" role="status"></div>
             <button type="button" id="watch-status" class="ribbon"></button>
@@ -40,7 +44,19 @@
                 <div id="loading-overlay" class="board-wait"><div class="spinner"></div><span id="loading-text" role="status"></span></div>
             </div>
         </div>
-        <aside class="battle-side"><section id="own-team" class="team team-box is-roster"></section></aside>
+        <aside class="battle-side">
+            <div id="notes" class="notes">
+                <section class="sheet chat">
+                    <div class="sheet-head"><h3 data-i18n="play.gameChat">Chat trận</h3><span id="online-count" class="online"></span></div>
+                    <div id="chat-messages" class="chat-log" role="log"></div>
+                    <div class="field-row">
+                        <input type="text" id="chat-input" class="field" maxlength="500" data-i18n-placeholder="home.typeMessage" data-i18n-label="home.typeMessage" placeholder="Nhắn gì đó...">
+                        <button type="button" id="send-message" class="btn blue s" data-i18n="home.send">Gửi</button>
+                    </div>
+                </section>
+                <button type="button" id="notes-close" class="btn wood" data-i18n="nav.close">Đóng</button>
+            </div>
+        </aside>
         <div class="watch-bar"><div class="live-speed " role="group" data-i18n-label="watch.speed"><span data-i18n="watch.speed">Tốc độ xem</span><div class="seg"><button type="button" data-speed="1">1×</button><button type="button" data-speed="2">2×</button><button type="button" data-speed="4">4×</button></div></div></div>
     </main>
 

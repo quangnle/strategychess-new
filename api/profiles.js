@@ -2,17 +2,26 @@ import express from 'express';
 import { findBot, listOwnedBots, publicBot } from '../services/botStore.js';
 import { getRecord, listMatches } from '../services/matchLog.js';
 import { displayName, getUser } from '../services/users.js';
+import { adminOf } from '../services/admins.js';
+import { HOUSE_AI_ID } from '../services/botMatchService.js';
 
 const router = express.Router();
 
 // Profiles are public, so only names and results go out: no linked accounts
 const publicUser = user => ({ id: user.id, name: displayName(user), createdAt: user.createdAt, elo: user.elo, rated: user.rated });
 
-function sendMatches(req, res, playerId) {
+function sendMatches(req, res, playerId, ownerId = null) {
     const before = Number(req.query.before);
+    const page = listMatches(playerId, Number.isSafeInteger(before) && before > 0 ? before : Number.MAX_SAFE_INTEGER);
+    const viewer = req.identity && !req.identity.guest ? req.identity.userId : null;
+    const seesAll = (ownerId && ownerId === viewer) || !!adminOf(req);
     res.json({
         success: true,
-        ...listMatches(playerId, Number.isSafeInteger(before) && before > 0 ? before : Number.MAX_SAFE_INTEGER)
+        ...page,
+        // House AI replays are only for the bot's owner, see replayCatalog.js
+        matches: page.matches.map(match => (match.kind === 'bot' && match.opponent.id === HOUSE_AI_ID && !seesAll
+            ? { ...match, replay: false }
+            : match))
     });
 }
 
@@ -47,8 +56,9 @@ router.get('/users/:id/matches', (req, res) => {
 });
 
 router.get('/bots/:id/matches', (req, res) => {
-    if (!findBot(req.params.id)) return notFound(res);
-    sendMatches(req, res, req.params.id);
+    const bot = findBot(req.params.id);
+    if (!bot) return notFound(res);
+    sendMatches(req, res, bot.id, bot.ownerId);
 });
 
 export default router;

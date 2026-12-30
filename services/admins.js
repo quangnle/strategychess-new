@@ -67,11 +67,15 @@ export function logoutAdmin(req, res) {
     setCookie(req, res, COOKIE, '', 0);
 }
 
-export function requireAdmin(req, res, next) {
+export function adminOf(req) {
     const token = readCookie(req.headers.cookie, COOKIE);
-    req.admin = token && getDb().prepare(`
+    return (token && getDb().prepare(`
         SELECT admins.name FROM admin_sessions JOIN admins USING (name_key) WHERE token_hash = ? AND expires_at > ?
-    `).pluck().get(sha256(token), Date.now());
+    `).pluck().get(sha256(token), Date.now())) || null;
+}
+
+export function requireAdmin(req, res, next) {
+    req.admin = adminOf(req);
     if (!req.admin) return res.status(401).json({ success: false, code: 'admin_required' });
     next();
 }

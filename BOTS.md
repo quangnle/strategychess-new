@@ -176,6 +176,8 @@ Phòng đóng khi người tạo rời đi (không mở trang trong 3 phút) ho�
 
 Trận đang đánh hiện ở trang chủ và ai cũng xem được. API: `GET /api/matches/live`.
 
+Replay của trận bot đấu với bot hiện công khai ở trang Xem lại. Replay của trận bot đấu với House AI chỉ chủ bot xem được, trong mục "Của tôi".
+
 ## 4. Snapshot
 
 `publicState` gồm `seq`, `round`, `currentTurnTeamId`, `currentTurnUnitId`, `teams`, `legalActions`, `yourTurn`.
@@ -198,6 +200,8 @@ SERVER_URL=http://localhost:3999 BOT_TOKEN=scb_... MATCH_ID=match_... node rando
 ```
 
 Mỗi action có hạn 15 giây. Hết giờ server tự `end_turn`. Bot còn kết nối mà hết giờ 4 lượt liên tiếp thì xử thua (`endReason` là `bot_timeout`); một nước hợp lệ xoá số đếm. Mất kết nối quá 60 giây cũng xử thua (`bot_disconnected`).
+
+Muốn xem một bot mạnh hơn, viết bằng Rust: [rust-bot/README.md](rust-bot/README.md).
 
 Bot trong hướng dẫn được chạy thử bằng `node tools/test-bot-guide.js`.
 

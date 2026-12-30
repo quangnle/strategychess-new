@@ -1,4 +1,5 @@
-// Public replay list: drop matches of deleted bots, then attach each bot's owner.
+// Replay list: drop matches of deleted bots, then attach each bot's owner.
+// A bot's match against the House AI is private: only that bot's owner sees it.
 
 import { getDb } from './db.js';
 import { displayName } from './users.js';
@@ -31,13 +32,33 @@ function goneBot(players, owners) {
     return (players || []).some(player => isUserBot(player.userId) && !owners.has(player.userId));
 }
 
-export function listCatalogReplays() {
-    purgeOrphanBotMatches();
-    const owners = ownersByBot();
-    return listReplays().map(replay => ({ ...replay, players: withOwners(replay.players, owners) }));
+// Among bot matches, only two users' bots playing each other are public
+function isPrivate(replay) {
+    if (replay.source !== 'bot') return false;
+    const players = replay.players || [];
+    return players.length !== 2 || !players.every(player => isUserBot(player.userId));
 }
 
-export function getCatalogReplay(matchId) {
+function ownsBotIn(players, viewerId) {
+    return !!viewerId && players.some(player => player.owner?.id === viewerId);
+}
+
+// Public replays, plus the viewer's own private ones. `mine` marks matches of the viewer's bots.
+export function listCatalogReplays(viewerId = null) {
+    purgeOrphanBotMatches();
+    const owners = ownersByBot();
+    const list = [];
+    for (const replay of listReplays()) {
+        const players = withOwners(replay.players, owners);
+        const mine = replay.source === 'bot' && ownsBotIn(players, viewerId);
+        const hidden = isPrivate(replay);
+        if (hidden && !mine) continue;
+        list.push({ ...replay, players, ...(mine && { mine }), ...(hidden && { private: true }) });
+    }
+    return list;
+}
+
+export function getCatalogReplay(matchId, viewerId = null, isAdmin = () => false) {
     const replay = getReplay(matchId);
     if (!replay) return null;
     const owners = ownersByBot();
@@ -45,5 +66,7 @@ export function getCatalogReplay(matchId) {
         if (removeMatch(matchId)) rerateAll(getDb());
         return null;
     }
-    return { ...replay, players: withOwners(replay.players, owners), state: replayState(replay) };
+    const players = withOwners(replay.players, owners);
+    if (isPrivate(replay) && !ownsBotIn(players, viewerId) && !isAdmin()) return null;
+    return { ...replay, players, state: replayState(replay) };
 }

@@ -5,6 +5,7 @@ import BattleGraphics from './battle-sketch.js';
 import { applyLoggedAction } from '/core-logic/replay-actions.js';
 import { snapshotUnit } from './unit-anim.js';
 import { initAccount } from './account.js';
+import { initChat } from './chat.js';
 import { showToast } from './battle-ui.js';
 import { actionHtml, renderTeam, setupNotes } from './battle-panels.js';
 import { escapeHtml, medal, roundLabel } from './ui.js';
@@ -112,13 +113,16 @@ function sideHtml(replay, team) {
 
 let scope = 'mine';
 
+// Played on this device, or by one of my bots
+const isMine = replay => mine.has(replay.matchId) || !!replay.mine;
+
 function renderList() {
     document.querySelectorAll('[data-scope]').forEach(btn => {
         btn.setAttribute('aria-pressed', String(btn.dataset.scope === scope));
     });
     // Matches left before the first move have nothing to watch
     const shown = replays.filter(replay =>
-        (replay.actionCount > 0 || replay.state === 'live') && (scope === 'all' || mine.has(replay.matchId)));
+        (replay.actionCount > 0 || replay.state === 'live') && (scope === 'all' ? !replay.private : isMine(replay)));
     if (!shown.length) {
         listEl.innerHTML = `<p class="replay-empty">${t(scope === 'mine' ? 'replay.emptyMine' : 'replay.empty')}</p>`;
         return;
@@ -149,7 +153,7 @@ async function loadList(refresh = false) {
         const next = Array.isArray(data.replays) ? data.replays : [];
         if (refresh && JSON.stringify(next) === JSON.stringify(replays)) return;
         replays = next;
-        if (!refresh && !replays.some(replay => mine.has(replay.matchId))) scope = 'all';
+        if (!refresh && !replays.some(isMine)) scope = 'all';
         if (!current) renderList();
     } catch {
         if (!refresh) listEl.innerHTML = `<p class="replay-empty is-error">${t('replay.loadError')}</p>`;
@@ -442,9 +446,23 @@ async function openReplay(matchId) {
     setUrlId(current.matchId);
     scrubbing = false;
     following = isLive(current);
+    showChat(following);
     mountAt(following ? current.actions.length : 0);
     const run = liveRun;
     if (isLive(current)) liveTimer = setTimeout(() => pollLive(current.matchId, run), LIVE_POLL_MS);
+}
+
+// People following a match that is still being played can chat, like other spectators
+let chatStarted = false;
+function showChat(on) {
+    document.getElementById('replay-chat').hidden = !on;
+    if (!on || chatStarted) return;
+    chatStarted = true;
+    const script = document.createElement('script');
+    script.src = 'https://cdn.socket.io/4.7.4/socket.io.min.js';
+    script.onload = () => initChat();
+    script.onerror = () => { chatStarted = false; document.getElementById('replay-chat').hidden = true; };
+    document.head.append(script);
 }
 
 function showViewer(on) {
