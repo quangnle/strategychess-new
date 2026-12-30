@@ -34,7 +34,7 @@ export function renderTeam(el, { gl, team, color, name, note = '', selectedId = 
     const hero = units.find(unit => !['Ranger', 'Tanker', 'Assassin'].includes(unit.name));
     el.innerHTML = `${roster && hero ? `<img class="team-hero" src="${unitImage(hero.name, color)}" alt="">` : ''}${roster && isTurn ? `<span class="tag gold team-turn">${escapeHtml(t('watch.turnTag'))}</span>` : ''}
         <header>
-            <div class="team-name"><h2>${escapeHtml(name)}</h2><small>${escapeHtml([note, priority && t('ai.priority')].filter(Boolean).join(' · '))}</small></div>
+            <div class="team-name"><h2>${isTurn ? icon('turn') : ''}<span>${escapeHtml(name)}</span></h2><small>${priority ? `${icon('flag')}${escapeHtml(t('ai.priority'))}` : ''}${note && priority ? ' · ' : ''}${escapeHtml(note)}</small></div>
             <div class="team-mp" title="${escapeHtml(t('battle.mpLeft'))}"><b>${icon('speed')}${gl._calculateTeamMovementPoint(team.teamId)}</b><small>${escapeHtml(t('battle.mpLeft'))}</small></div>
         </header>
         <div class="team-units">${units.map(unitHtml).join('')}</div>

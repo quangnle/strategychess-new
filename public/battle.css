@@ -21,7 +21,10 @@
 .team.is-turn { box-shadow: 0 0 0 4px var(--gold-light), 0 9px 0 4px #05050a, 0 0 26px #ffd34d88; }
 .team header { display: flex; justify-content: space-between; gap: 0.6rem; }
 .team-name { min-width: 0; }
-.team h2 { overflow: hidden; font-size: 1.5rem; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
+.team h2 { display: flex; align-items: center; gap: 0.3rem; font-size: 1.5rem; line-height: 1.25; }
+.team h2 span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.team h2 .icon { width: 1.1em; height: 1.1em; }
+.team small .icon { width: 1.05em; height: 1.05em; margin-right: 0.2rem; vertical-align: -0.15em; }
 .team small { display: block; font-weight: 700; line-height: 1.1; color: #ffe2b0; }
 .team-mp { flex: none; text-align: right; }
 .team-mp b { display: inline-flex; align-items: center; gap: 0.25rem; font: 900 1.6rem/1.1 var(--head); color: var(--gold-light); }
@@ -218,7 +221,10 @@
     .team.is-turn { box-shadow: 0 0 0 3px var(--gold-light), 0 0 14px #ffd34daa; }
     .team header { display: block; flex: none; width: 4.4rem; }
     .team h2 { font-size: 1.05rem; }
-    .team small { display: none; }
+    .team small:not(:has(.icon)) { display: none; }
+    .team small { font-size: 0.85rem; }
+    .team h2 { gap: 0.15rem; }
+    .team h2 .icon { width: 0.95em; height: 0.95em; }
     .team-mp { text-align: left; }
     .team-mp b { font-size: 1.05rem; }
     .team-units { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.25rem; }

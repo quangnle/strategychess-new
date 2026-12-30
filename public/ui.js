@@ -26,7 +26,9 @@ const ICONS = {
     hp: '<path fill="#e0342b" d="M12 21C4 15 2 11 2 7.5 2 4 5 2.5 7.5 2.5c2 0 3.5 1 4.5 3 1-2 2.5-3 4.5-3C19 2.5 22 4 22 7.5 22 11 20 15 12 21z"/>',
     speed: '<path fill="#f6b91f" d="M13 1L3 14h7l-2 9 12-14h-8z"/>',
     range: '<circle cx="12" cy="12" r="9.5" fill="#fff"/><circle cx="12" cy="12" r="5.5" fill="#e0342b"/><circle cx="12" cy="12" r="1.5" fill="#fff"/>',
-    magic: '<path fill="#a77be8" d="M12 1.5l2.8 7.7 7.7 2.8-7.7 2.8L12 22.5l-2.8-7.7L1.5 12l7.7-2.8z"/>'
+    magic: '<path fill="#a77be8" d="M12 1.5l2.8 7.7 7.7 2.8-7.7 2.8L12 22.5l-2.8-7.7L1.5 12l7.7-2.8z"/>',
+    flag: '<path fill="#ffd34d" d="M5 2h2v20H5zm3 1h11l-3 4.5 3 4.5H8z"/>',
+    turn: '<path fill="#ffd34d" d="M4 10.5h10V5l7 7-7 7v-5.5H4z"/>'
 };
 
 export function escapeHtml(text) {
