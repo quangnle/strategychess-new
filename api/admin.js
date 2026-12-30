@@ -4,6 +4,7 @@ import {
     ban, bots, cancel, counts, deleteAccount, deleteAnyBot, deleteMatch, deleteMatches,
     finishedMatches, liveMatches, players
 } from '../services/adminData.js';
+import { listBotIncidents } from '../services/botIncidents.js';
 
 const router = express.Router();
 
@@ -34,6 +35,10 @@ router.get('/live', (req, res) => res.json({ success: true, admin: req.admin, co
 router.get('/matches', (req, res) => res.json({ success: true, counts: counts(), ...finishedMatches(pageOf(req.query)) }));
 router.get('/players', (req, res) => res.json({ success: true, counts: counts(), ...players(pageOf(req.query)) }));
 router.get('/bots', (req, res) => res.json({ success: true, counts: counts(), ...bots(pageOf(req.query)) }));
+router.get('/incidents', (req, res) => res.json({
+    success: true,
+    items: listBotIncidents({ matchId: req.query.matchId, limit: req.query.limit })
+}));
 
 // Does it, and leaves a line in the server log
 function action(name, run) {

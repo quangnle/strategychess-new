@@ -113,7 +113,7 @@ try {
     const admin = new Browser();
     const an = await player('Anh');
     const binh = await player('Bình');
-    for (const [method, url] of [['GET', '/live'], ['GET', '/matches'], ['GET', '/players'], ['GET', '/bots'],
+    for (const [method, url] of [['GET', '/live'], ['GET', '/matches'], ['GET', '/players'], ['GET', '/bots'], ['GET', '/incidents'],
         ['POST', '/matches/x/cancel'], ['DELETE', '/matches/x'], ['POST', '/matches/delete'],
         ['POST', `/players/${an.id}/ban`], ['POST', `/players/${an.id}/unban`], ['DELETE', `/players/${an.id}`],
         ['DELETE', `/bots/${an.bot.id}`]]) {

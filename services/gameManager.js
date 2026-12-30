@@ -110,6 +110,7 @@ class GameInstance {
             
             // Replay input is taken before oldPosition / deathAnalysis are attached.
             const replayEntry = toReplayEntry(action, actionData);
+            if (actionData?.cause === 'timeout') replayEntry.cause = 'timeout';
 
             // 🔧 PHASE 1: Capture pre-action snapshot for death analysis
             const preActionSnapshot = this.captureUnitsSnapshot(action, actionData);

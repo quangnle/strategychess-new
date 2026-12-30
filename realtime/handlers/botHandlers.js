@@ -5,6 +5,7 @@ import { dropReady, setReady } from '../../services/botLobby.js';
 import { applyBotAction, forfeitBot, seatOf } from '../../services/botMatchService.js';
 import { publicWinner } from '../../core-logic/public-state.js';
 import { publishMatchUpdate, rejectAction, seatBot } from '../../services/botMatchLoop.js';
+import { logVersusRefusal } from '../../services/botIncidents.js';
 
 const RECONNECT_GRACE_MS = Number(process.env.RECONNECT_GRACE_MS) || 60000;
 
@@ -123,6 +124,12 @@ class BotHandlers {
             });
 
             if (!result.success) {
+                logVersusRefusal(matchId, {
+                    botId: socket.botId,
+                    team: socket.currentSeat,
+                    code: result.code,
+                    seq: data.seq
+                });
                 rejectAction(socket, matchId, result);
                 return;
             }

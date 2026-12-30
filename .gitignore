@@ -6,6 +6,7 @@ data/replays/*
 !data/replays/.gitkeep
 data/bots.json
 data/game.db*
+data/bot-incidents.jsonl
 public/uploads/
 .vscode/chrome-debug-profile/
 

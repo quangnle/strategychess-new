@@ -5,6 +5,7 @@ import { botSeats } from './botMatchService.js';
 import { publicWinner } from '../core-logic/public-state.js';
 import { askAi, setAiPublisher } from './aiSeat.js';
 import { armTurnClock, clearTurnClock, getTurnClockMs } from './turnClock.js';
+import { logVersusTimeout } from './botIncidents.js';
 
 // Fast bots finish within a second. This gives the watch page time to open first.
 const VERSUS_DELAY_MS = 3000;
@@ -32,8 +33,9 @@ function tellSeats(matchId, game, extra) {
 }
 
 function runNextTurn(matchId) {
-    armTurnClock(matchId, (timeoutResult) => {
+    armTurnClock(matchId, (timeoutResult, clock) => {
         const { timeout, action } = timeoutResult;
+        logVersusTimeout(matchId, timeoutResult, clock);
         if (timeout) {
             const { team, count, limit } = timeout;
             const outcome = count >= limit ? 'the match is lost' : 'one unit was skipped';

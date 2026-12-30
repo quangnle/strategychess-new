@@ -21,15 +21,23 @@ export function armTurnClock(matchId, onTimeout) {
     if (controller?.type !== 'user_bot') return; // the House AI has its own clock, in aiSeat.js
 
     const seq = game.seq;
+    const armedAt = Date.now();
     const timer = setTimeout(() => {
         timers.delete(matchId);
+        const firedAt = Date.now();
         const latest = gameManager.getGame(matchId);
         if (!latest || latest.status !== 'active' || latest.seq !== seq) return;
         const result = applyTimeoutEndTurn(matchId);
-        if (result.success && onTimeout) onTimeout(result);
+        if (result.success && onTimeout) {
+            onTimeout(result, { seq, armedAt, firedAt, allowedMs: TURN_MS, elapsedMs: firedAt - armedAt });
+        }
     }, TURN_MS);
 
-    timers.set(matchId, { timer, seq, deadline: Date.now() + TURN_MS });
+    timers.set(matchId, { timer, seq, armedAt, deadline: armedAt + TURN_MS });
+}
+
+export function peekTurnClock(matchId) {
+    return timers.get(matchId) || null;
 }
 
 export function getTurnClockMs() {

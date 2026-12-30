@@ -215,18 +215,33 @@ export function applyTimeoutEndTurn(matchId) {
     const controller = controllerForTeam(game, teamId);
     if (!controller) return { success: false, error: 'No controller for current team' };
 
+    const unit = unitSkippedByTimeout(game);
+    const connected = controller.type === 'user_bot' && isBotSeatConnected(matchId, teamId);
+    const skip = { team: teamId, botId: controller.playerId, unitId: unit?.id || null, connected };
+
     let timeout = null;
-    if (controller.type === 'user_bot' && isBotSeatConnected(matchId, teamId)) {
+    if (connected) {
         game.timeouts[teamId] += 1;
         timeout = { team: teamId, count: game.timeouts[teamId], limit: MAX_TIMEOUTS };
         if (timeout.count >= MAX_TIMEOUTS) {
-            return { ...forfeitBot(game, controller.playerId, 'bot_timeout'), timeout };
+            return { ...forfeitBot(game, controller.playerId, 'bot_timeout'), timeout, skip };
         }
     }
 
-    const unit = game.gameLogic.currentTurnUnit;
-    const actionData = unit ? { unit: { id: unit.id } } : {};
-    return { ...gameManager.processAction(matchId, controller.playerId, 'end_turn', actionData), timeout };
+    const actionData = unit ? { unit: { id: unit.id }, cause: 'timeout' } : { cause: 'timeout' };
+    return { ...gameManager.processAction(matchId, controller.playerId, 'end_turn', actionData), timeout, skip };
+}
+
+// Same unit end_turn would skip when the bot never chose one
+function unitSkippedByTimeout(game) {
+    const logic = game.gameLogic;
+    if (logic.currentTurnUnit) return logic.currentTurnUnit;
+    const team = logic.matchInfo?.team1?.teamId === logic.currentTurnTeamId
+        ? logic.matchInfo.team1
+        : logic.matchInfo?.team2;
+    return team?.units?.find(unit =>
+        unit.hp > 0 && unit.name !== 'Base' && !logic.hasEndedTurn(unit)
+    ) || null;
 }
 
 export { HOUSE_AI_ID, applyLoggedAction };

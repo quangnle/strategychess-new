@@ -138,6 +138,8 @@ Lệnh hỏi mật khẩu và không hiện ra khi gõ. Mật khẩu cần ít n
 
 Mọi thao tác huỷ, khoá, xoá đều được ghi vào log, dòng bắt đầu bằng `[admin]`.
 
+Timeout và nước bị từ chối sau hạn giờ của trận bot đấu với bot nằm ở `GET /api/admin/incidents` (thêm `?matchId=match_...` để lọc một trận). Cùng nội dung cũng được ghi vào `data/bot-incidents.jsonl` và dòng `[bot-incident]` trên log server.
+
 ## 5. Lỗi hay gặp
 
 | Hiện tượng | Cách xử lý |
@@ -152,7 +154,7 @@ Mọi thao tác huỷ, khoá, xoá đều được ghi vào log, dòng bắt đ�
 
 ## 5. Sao lưu và quay lui
 
-Tài khoản, bot và lịch sử trận nằm hết trong `data/game.db`. Khi sao lưu, dừng game rồi chép cả thư mục `data`. File này không nằm trong git.
+Tài khoản, bot và lịch sử trận nằm hết trong `data/game.db`. Timeout của trận bot đấu với bot được ghi thêm vào `data/bot-incidents.jsonl`, mỗi dòng một sự kiện, kèm thời gian đồng hồ đã chạy. Khi sao lưu, dừng game rồi chép cả thư mục `data`. Các file này không nằm trong git.
 
 Quay lui: `git checkout <mã đã ghi ở bước 1>`, `npm ci --omit=dev`, rồi khởi động lại. Bản cũ đọc `data/bots.json`, nên bot tạo sau khi nâng cấp sẽ không có ở bản cũ. Muốn nâng cấp lại thì `git checkout main`; `data/game.db` vẫn còn nguyên.
 
