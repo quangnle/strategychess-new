@@ -1,7 +1,7 @@
 import { t, initI18n } from './i18n.js';
 import { UNITS } from './bot-common.js';
 import { hideResultScreen, renderTeam, setupNotes, showResultScreen } from './battle-panels.js';
-import { initChat } from './chat.js';
+import { initMatchChat } from './chat.js';
 import { roundLabel } from './ui.js';
 import { runAi, takeAiKey } from './ai-seat.js';
 import BattleGraphicsMultiplayer from './battle-sketch-multiplayer.js';
@@ -174,7 +174,7 @@ let closeNotes = () => {};
 
 function start() {
     closeNotes = setupNotes();
-    initChat();
+    initMatchChat(matchId);
     $('watch-replay').href = `/replay.html?id=${encodeURIComponent(matchId)}`;
     // Only the bot's owner may replay a match against the House AI
     fetch(`/api/replays/${encodeURIComponent(matchId)}`, { method: 'HEAD', cache: 'no-store' })

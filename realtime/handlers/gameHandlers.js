@@ -2,6 +2,7 @@ import { leaveAi, offerAi, playAiMove, sendAiStatus } from '../../services/aiSea
 import matchService from '../../services/matchService.js';
 import gameManager from '../../services/gameRuntime.js';
 import { broadcastViewers } from '../../services/gameBroadcast.js';
+import { closeMatchChat, joinMatchChat, sendMatchChat } from '../../services/matchChat.js';
 
 // How long a player who lost the connection (or reloaded) has to come back before forfeiting
 const RECONNECT_GRACE_MS = Number(process.env.RECONNECT_GRACE_MS) || 60000;
@@ -159,6 +160,7 @@ class GameHandlers {
             
             this.clearPendingForfeit(matchId, socket.userId);
             this.forfeitIfActive(io, matchId, socket.userId, 'opponent_left');
+            closeMatchChat(matchId);
             
             // Remove player from game instance
             this.gameManager.removePlayerFromGame(matchId, socket.userId);
@@ -225,6 +227,7 @@ class GameHandlers {
                         winner: gameInstance.winner,
                         gameState: result.gameState
                     });
+                    closeMatchChat(matchId);
                 }
 
             } else {
@@ -298,6 +301,9 @@ class GameHandlers {
         socket.on('game:spectate', (data) => {
             this.handleSpectate(socket, io, data);
         });
+
+        socket.on('match_chat:join', data => joinMatchChat(socket, data));
+        socket.on('match_chat:send', data => sendMatchChat(socket, data));
     }
 
     handleSpectate(socket, io, data) {
@@ -375,6 +381,7 @@ class GameHandlers {
         try {
             leaveAi(socket);
             if (socket.spectatingMatchId) broadcastViewers(socket.spectatingMatchId);
+            if (socket.currentGameId) closeMatchChat(socket.currentGameId);
             const matchId = socket.currentGameId;
             if (!matchId) return;
             const { userId, username } = socket;
@@ -461,6 +468,7 @@ class GameHandlers {
             gameState: gameInstance.getGameState(),
             reason
         });
+        closeMatchChat(matchId);
     }
     
     // Determine player's team for perspective rendering

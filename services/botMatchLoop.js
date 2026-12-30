@@ -1,5 +1,6 @@
 import gameManager from './gameRuntime.js';
 import { broadcastGameAction, broadcastGameEnded, emitBotRoom, emitBotSeat } from './gameBroadcast.js';
+import { closeMatchChat } from './matchChat.js';
 import { botSeats } from './botMatchService.js';
 import { publicWinner } from '../core-logic/public-state.js';
 import { askAi, setAiPublisher } from './aiSeat.js';
@@ -73,6 +74,7 @@ export function publishMatchUpdate(matchId, playerId, action, actionData, result
             publicState: game.getPublicState()
         };
         broadcastGameEnded(matchId, ended);
+        closeMatchChat(matchId);
         emitBotRoom(matchId, 'bot:ended', { ...ended, winner: publicWinner(game.winner) });
         clearTurnClock(matchId);
         askAi(matchId); // nothing to ask any more, so its clock stops

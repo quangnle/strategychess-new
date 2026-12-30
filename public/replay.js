@@ -5,7 +5,7 @@ import BattleGraphics from './battle-sketch.js';
 import { applyLoggedAction } from '/core-logic/replay-actions.js';
 import { snapshotUnit } from './unit-anim.js';
 import { initAccount } from './account.js';
-import { initChat } from './chat.js';
+import { initMatchChat } from './chat.js';
 import { showToast } from './battle-ui.js';
 import { actionHtml, renderTeam, setupNotes } from './battle-panels.js';
 import { escapeHtml, medal, roundLabel } from './ui.js';
@@ -405,6 +405,7 @@ async function pollLive(matchId, run = liveRun) {
         if (response.status === 404) {
             current.state = 'abandoned';
             stopFollow();
+            chat?.close();
             paintChrome();
             return;
         }
@@ -414,6 +415,7 @@ async function pollLive(matchId, run = liveRun) {
             if (Array.isArray(next.actions) && next.actions.length >= current.actions.length &&
                 (next.actions.length > current.actions.length || next.state !== current.state)) {
                 current = next;
+                if (!isLive(current)) chat?.close();
                 if (!isLive(current) && cursor >= current.actions.length) stopFollow();
                 paintResult();
                 paintLive();
@@ -446,22 +448,23 @@ async function openReplay(matchId) {
     setUrlId(current.matchId);
     scrubbing = false;
     following = isLive(current);
-    showChat(following);
+    showChat(following ? current.matchId : null);
     mountAt(following ? current.actions.length : 0);
     const run = liveRun;
     if (isLive(current)) liveTimer = setTimeout(() => pollLive(current.matchId, run), LIVE_POLL_MS);
 }
 
 // People following a match that is still being played can chat, like other spectators
-let chatStarted = false;
-function showChat(on) {
-    document.getElementById('replay-chat').hidden = !on;
-    if (!on || chatStarted) return;
-    chatStarted = true;
+let chat = null; // the chat of the live match being followed: { matchId, close }
+function showChat(matchId) {
+    document.getElementById('replay-chat').hidden = !matchId;
+    if (!matchId || chat?.matchId === matchId) return;
+    const start = () => { chat = { matchId, ...initMatchChat(matchId) }; };
+    if (window.io) return start();
     const script = document.createElement('script');
     script.src = 'https://cdn.socket.io/4.7.4/socket.io.min.js';
-    script.onload = () => initChat();
-    script.onerror = () => { chatStarted = false; document.getElementById('replay-chat').hidden = true; };
+    script.onload = () => { if (current?.matchId === matchId) start(); };
+    script.onerror = () => { document.getElementById('replay-chat').hidden = true; };
     document.head.append(script);
 }
 
@@ -484,6 +487,9 @@ function showList() {
     destroyBoard();
     closeNotes();
     current = null;
+    chat?.close();
+    chat = null;
+    showChat(null);
     showViewer(false);
     setUrlId(null);
     renderList();

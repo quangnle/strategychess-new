@@ -1,7 +1,7 @@
 import { t, initI18n } from './i18n.js';
 import { showDialog, showToast, showMpHelp, turnReasonText } from './battle-ui.js';
 import { rememberReplay } from './replay-recorder.js';
-import { initChat } from './chat.js';
+import { initMatchChat } from './chat.js';
 import { escapeHtml, roundLabel } from './ui.js';
 import { addLogLine, clearLog, hideResultScreen, renderTeam, renderUnitCard, setupNotes, showResultScreen } from './battle-panels.js';
 
@@ -45,7 +45,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // Initialize UI event handlers
     initializeEventHandlers();
     
-    initChat();
+    initMatchChat(matchId);
 });
 
 // Initialize multiplayer game connection

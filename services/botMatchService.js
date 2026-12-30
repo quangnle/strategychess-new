@@ -7,6 +7,7 @@ import { applyLoggedAction, toReplayEntry } from '../core-logic/replay-actions.j
 import { checkBotAction } from './botActionCheck.js';
 import { broadcastGameEvent, emitBotRoom, isBotSeatConnected, viewerCount } from './gameBroadcast.js';
 import { AI_VERSION, LEVELS } from '../ai-processor/search/levels.js';
+import { closeMatchChat } from './matchChat.js';
 
 const HOUSE_AI_ID = 'house_ai';
 // Turns in a row a connected bot may let run out before it loses. With 15 seconds
@@ -97,6 +98,7 @@ export function cancelMatch(matchId, reason) {
     game.abandon(reason);
     matchService.store.updateMatch(matchId, { status: 'finished', gameOver: true });
     gameManager.removeGame(matchId);
+    closeMatchChat(matchId);
     emitBotRoom(matchId, 'bot:cancelled', { matchId, reason });
     broadcastGameEvent(matchId, 'game:cancelled', { matchId, reason });
 }

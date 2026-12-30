@@ -3,6 +3,7 @@ import GameLogic from '../core-logic/game-logic.js';
 import { applyLoggedAction, isLoggedAction, toReplayEntry } from '../core-logic/replay-actions.js';
 import { logMatch } from './matchLog.js';
 import { saveReplay } from './replayStore.js';
+import { closeMatchChat } from './matchChat.js';
 import { RULES_VERSION } from '../core-logic/definitions.js';
 import { buildPublicState } from '../core-logic/public-state.js';
 
@@ -1044,6 +1045,7 @@ class ServerGameManager {
             // Without this a late rejoin would find the match 'in_game' and start a new game
             this.service?.store?.updateMatch?.(matchId, { status: 'finished' });
             this.removeGame(matchId);
+            closeMatchChat(matchId);
         });
         
         if (gamesToRemove.length > 0) {

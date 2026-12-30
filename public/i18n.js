@@ -46,6 +46,8 @@ const STRINGS = {
         'chat.disconnected': 'Mất kết nối chat',
         'chat.error': 'Lỗi: {msg}',
         'chat.loading': 'Đang tải tin nhắn...',
+        'chat.matchWelcome': 'Chat của trận này, chỉ người trong trận và người xem thấy. Hết trận sẽ xoá.',
+        'chat.matchOver': 'Trận đã kết thúc, chat đã được xoá.',
 
         'ai.start': 'Chơi ngay',
         'ai.none': 'Không AI',
@@ -667,6 +669,8 @@ const STRINGS = {
         'chat.disconnected': 'Disconnected from chat server',
         'chat.error': 'Error: {msg}',
         'chat.loading': 'Loading messages...',
+        'chat.matchWelcome': 'Chat of this match, seen only by its players and watchers. Cleared when the match ends.',
+        'chat.matchOver': 'The match is over and its chat was cleared.',
 
         'ai.start': 'Play now',
         'ai.none': 'No AI',
