@@ -228,6 +228,7 @@ async function testPvp(an) {
     const gameAn = await join(an, 'game', {});
     const gameGuest = await join(guest, 'game', { userId: anId });
     check('each player gets their own seat', gameAn.joined.playerInfo.userId === anId && gameGuest.joined.playerInfo.userId === guestId);
+    check('players see the think clock', gameAn.joined.clock?.kind === 'pvp' && gameAn.joined.clock.deadline > Date.now(), gameAn.joined.clock);
     lobbyAn.socket.close();
     lobbyGuest.socket.close();
 

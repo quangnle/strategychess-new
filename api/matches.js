@@ -3,6 +3,7 @@ import matchService from '../services/matchService.js';
 import gameManager from '../services/gameRuntime.js';
 import { listLiveMatches } from '../services/botMatchService.js';
 import { listViewers } from '../services/gameBroadcast.js';
+import { readMatchClock } from '../services/matchClock.js';
 import { requireIdentity } from '../services/sessions.js';
 
 const router = express.Router();
@@ -139,7 +140,8 @@ router.get('/:matchId/public-state', (req, res) => {
                 kind: match.kind || 'pvp',
                 botJoined: !!gameManager.getGame(matchId)?.botJoined
             } : null,
-            state: publicState
+            state: publicState,
+            clock: readMatchClock(matchId)
         });
     } catch (error) {
         console.error('Error getting public state:', error);

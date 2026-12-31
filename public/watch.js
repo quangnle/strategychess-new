@@ -2,6 +2,7 @@ import { t, initI18n } from './i18n.js';
 import { UNITS } from './bot-common.js';
 import { hideResultScreen, renderTeam, setupNotes, showResultScreen } from './battle-panels.js';
 import { openViewers } from './battle-ui.js';
+import { createThinkClock } from './think-clock.js';
 import { initMatchChat } from './chat.js';
 import { roundLabel } from './ui.js';
 import { runAi, takeAiKey } from './ai-seat.js';
@@ -27,6 +28,7 @@ let result = null; // winner, once the server has announced the end
 let lastAction = null; // what the ribbon says: { key, team, ...words }
 let shownResult = false;
 let view = { key: 'watch.loading' }; // what the page says now, kept so it can be re-translated
+const thinkClock = createThinkClock($('think-clock'));
 
 function teamName(team) {
     return names[team] || t(team === 'red' ? 'ai.red' : 'ai.blue');
@@ -74,6 +76,8 @@ function render() {
         $('watch-title').textContent = t('watch.title');
     }
     if (ended && shownResult) showResult();
+    if (ended) thinkClock.set(null);
+    else thinkClock.paint();
 }
 
 function showResult() {
@@ -206,6 +210,7 @@ function start() {
             spectator: true
         });
         graphics.updateGameState(data.gameState);
+        thinkClock.set(data.clock);
         ai?.offer();
         if (data.botJoined) showTurn(data.gameState);
         else show('watch.waiting');
@@ -224,6 +229,8 @@ function start() {
         schedule(0);
     });
 
+    socket.on('game:clock', ({ clock }) => thinkClock.set(clock));
+
     socket.on('game:viewers', ({ count, viewers: list }) => {
         viewers = count;
         viewerList = Array.isArray(list) ? list : [];
@@ -238,6 +245,7 @@ function start() {
     // A bot or the page that runs the AI never showed up
     socket.on('game:cancelled', ({ reason }) => {
         stopAi();
+        thinkClock.set(null);
         show({ ai_away: 'watch.cancelledAway', ai_illegal: 'watch.cancelledIllegal', admin: 'watch.cancelledAdmin' }[reason] || 'watch.cancelled');
     });
 

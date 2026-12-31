@@ -47,6 +47,24 @@
 .team-base .medal img { width: 100%; left: 0; top: 0; }
 .team-base b { display: block; line-height: 1.1; }
 
+/* Think clock: seconds left before the server acts */
+.think-clock {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.3rem;
+    margin: 0 0 0.45rem;
+    padding: 0.12rem 0.7rem 0.18rem;
+    border: 3px solid var(--ink);
+    border-radius: 7px;
+    font: 800 1rem/1.1 var(--body);
+    color: var(--brown);
+    background: var(--gold-light);
+    box-shadow: 0 3px 0 #0007;
+}
+.think-clock[hidden] { display: none; }
+.think-clock b { font: 900 1.45rem/1 var(--head); }
+.think-clock.is-low { color: #fff; background: var(--red); }
+
 /* Whose turn, and why */
 .ribbon {
     position: relative;
@@ -175,7 +193,9 @@ button.viewers { padding: 0; border: 0; background: none; color: inherit; cursor
     .watch-beam .beam-end { order: 2; }
     .watch-bar { display: block; order: 6; width: calc(100% + 1.2rem); padding: 0.6rem 0.9rem calc(0.7rem + env(safe-area-inset-bottom)); border-top: 4px solid var(--ink); background: #2b1509; }
     .watch-bar .seg { flex: 0 1 14rem; }
-    #watch-ai { order: 2; }
+    #watch-ai, .think-clock { order: 2; }
+    .think-clock { margin: 0.35rem 0 0; }
+    #opponent-away { order: 2; }
 }
 .live-speed { display: flex; align-items: center; justify-content: space-between; gap: 0.8rem; font: 800 1.1rem var(--head); }
 

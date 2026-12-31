@@ -2,6 +2,8 @@ import { leaveAi, offerAi, playAiMove, sendAiStatus } from '../../services/aiSea
 import matchService from '../../services/matchService.js';
 import gameManager from '../../services/gameRuntime.js';
 import { broadcastViewers } from '../../services/gameBroadcast.js';
+import { broadcastMatchClock, readMatchClock } from '../../services/matchClock.js';
+import { armPvpClock, clearPvpClock, peekPvpClock, unitSkippedByTimeout } from '../../services/pvpClock.js';
 import { closeMatchChat, joinMatchChat, sendMatchChat } from '../../services/matchChat.js';
 
 // How long a player who lost the connection (or reloaded) has to come back before forfeiting
@@ -102,6 +104,8 @@ class GameHandlers {
             // Determine player's team for perspective
             const playerTeamId = this.determinePlayerTeam(player, match);
             
+            this.syncPvpClock(io, matchId);
+
             // Send game state to user
             socket.emit('game:joined', {
                 matchId: matchId,
@@ -114,6 +118,7 @@ class GameHandlers {
                     teamId: this.determinePlayerTeam(p, match)
                 })),
                 opponentAwayMs: this.getOpponentAwayMs(matchId, players, socket.userId),
+                clock: readMatchClock(matchId),
                 playerInfo: {
                     userId: player.userId,
                     username: player.username,
@@ -160,6 +165,7 @@ class GameHandlers {
             
             this.clearPendingForfeit(matchId, socket.userId);
             this.forfeitIfActive(io, matchId, socket.userId, 'opponent_left');
+            this.syncPvpClock(io, matchId);
             closeMatchChat(matchId);
             
             // Remove player from game instance
@@ -229,6 +235,7 @@ class GameHandlers {
                     });
                     closeMatchChat(matchId);
                 }
+                this.syncPvpClock(io, matchId, true);
 
             } else {
                 socket.emit('game:action_error', { error: result.error });
@@ -351,6 +358,7 @@ class GameHandlers {
                 gameState,
                 publicState: gameInstance.getPublicState(),
                 botJoined: !!gameInstance.botJoined,
+                clock: readMatchClock(matchId),
                 players: players.map(p => ({
                     userId: p.userId,
                     username: p.username,
@@ -469,6 +477,54 @@ class GameHandlers {
             reason
         });
         closeMatchChat(matchId);
+        this.syncPvpClock(io, matchId);
+    }
+
+    // Keep the human think clock in step with the match
+    syncPvpClock(io, matchId, restart = false) {
+        const game = this.gameManager.getGame(matchId);
+        if (!game || game.kind === 'bot') return;
+        if (game.status !== 'active') {
+            clearPvpClock(matchId);
+            broadcastMatchClock(matchId);
+            return;
+        }
+        // A second player joining, or a reconnect, must not give extra think time
+        if (restart || !peekPvpClock(matchId)) armPvpClock(matchId, id => this.onPvpTimeout(io, id));
+        broadcastMatchClock(matchId);
+    }
+
+    onPvpTimeout(io, matchId) {
+        const game = this.gameManager.getGame(matchId);
+        if (!game || game.status !== 'active' || game.kind === 'bot') return;
+        const playerId = game.players.find(id => game.getPlayerTeam(id) === game.gameLogic.currentTurnTeamId);
+        if (!playerId) return;
+        const unit = unitSkippedByTimeout(game);
+        const actionData = unit ? { unit: { id: unit.id }, cause: 'timeout' } : { cause: 'timeout' };
+        const result = this.gameManager.processAction(matchId, playerId, 'end_turn', actionData);
+        if (!result.success) {
+            this.syncPvpClock(io, matchId);
+            return;
+        }
+        io.to(`game_${matchId}`).emit('game:action_result', {
+            matchId,
+            action: 'end_turn',
+            actionData,
+            playerId,
+            result: result.result,
+            gameState: result.gameState,
+            gameEnded: result.gameEnded,
+            actionDetails: result.actionDetails
+        });
+        if (result.gameEnded) {
+            io.to(`game_${matchId}`).emit('game:ended', {
+                matchId,
+                winner: game.winner,
+                gameState: result.gameState
+            });
+            closeMatchChat(matchId);
+        }
+        this.syncPvpClock(io, matchId, true);
     }
     
     // Determine player's team for perspective rendering

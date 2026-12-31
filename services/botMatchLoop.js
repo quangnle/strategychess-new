@@ -3,8 +3,9 @@ import { broadcastGameAction, broadcastGameEnded, emitBotRoom, emitBotSeat } fro
 import { closeMatchChat } from './matchChat.js';
 import { botSeats } from './botMatchService.js';
 import { publicWinner } from '../core-logic/public-state.js';
-import { askAi, setAiPublisher } from './aiSeat.js';
+import { askAi, setAiClockListener, setAiPublisher } from './aiSeat.js';
 import { armTurnClock, clearTurnClock, getTurnClockMs } from './turnClock.js';
+import { broadcastMatchClock } from './matchClock.js';
 import { logVersusTimeout } from './botIncidents.js';
 
 // Fast bots finish within a second. This gives the watch page time to open first.
@@ -50,6 +51,7 @@ function runNextTurn(matchId) {
         publishMatchUpdate(matchId, 'timeout', action, {}, timeoutResult);
     });
     askAi(matchId);
+    broadcastMatchClock(matchId);
 }
 
 export function publishMatchUpdate(matchId, playerId, action, actionData, result) {
@@ -80,6 +82,7 @@ export function publishMatchUpdate(matchId, playerId, action, actionData, result
         emitBotRoom(matchId, 'bot:ended', { ...ended, winner: publicWinner(game.winner) });
         clearTurnClock(matchId);
         askAi(matchId); // nothing to ask any more, so its clock stops
+        broadcastMatchClock(matchId);
         return;
     }
     runNextTurn(matchId);
@@ -127,3 +130,4 @@ export function seatBot(socket, matchId, team) {
 }
 
 setAiPublisher(publishMatchUpdate);
+setAiClockListener(broadcastMatchClock);

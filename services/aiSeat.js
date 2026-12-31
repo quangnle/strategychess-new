@@ -16,11 +16,30 @@ import { planSteps } from '../ai-processor/search/levels.js';
 const AWAY_MS = Number(process.env.AI_AWAY_MS) || 60000; // no page is open
 const THINK_MS = Number(process.env.AI_THINK_MS) || 180000; // a page is open but slow
 
-const seats = new Map(); // matchId -> { pages: [socket], timer, playing }
+const seats = new Map(); // matchId -> { pages: [socket], timer, playing, deadline, allowedMs }
 let publishMatchUpdate = () => {};
+let onClock = () => {};
 
 export function setAiPublisher(fn) {
     publishMatchUpdate = fn;
+}
+
+export function setAiClockListener(fn) {
+    onClock = fn || (() => {});
+}
+
+function stopAiClock(seat) {
+    if (!seat) return;
+    clearTimeout(seat.timer);
+    seat.timer = null;
+    seat.deadline = null;
+    seat.allowedMs = null;
+}
+
+export function peekAiClock(matchId) {
+    const seat = seats.get(matchId);
+    if (!seat?.deadline) return null;
+    return { deadline: seat.deadline, allowedMs: seat.allowedMs, kind: seat.pages.length ? 'ai' : 'ai_away' };
 }
 
 function seatOfMatch(matchId) {
@@ -41,23 +60,33 @@ function isAiTurn(game) {
 export function askAi(matchId) {
     const seat = seats.get(matchId);
     if (seat?.playing) return;
-    clearTimeout(seat?.timer);
+    stopAiClock(seat);
     const game = gameManager.getGame(matchId);
     if (game?.status !== 'active') {
         seats.delete(matchId);
+        onClock(matchId);
         return;
     }
-    if (!isAiTurn(game)) return;
+    if (!isAiTurn(game)) {
+        onClock(matchId);
+        return;
+    }
 
-    const { pages } = seatOfMatch(matchId);
+    const current = seatOfMatch(matchId);
+    const { pages } = current;
+    const allowedMs = pages.length ? THINK_MS : AWAY_MS;
     broadcastGameEvent(matchId, 'ai:status', { matchId, away: !pages.length });
     pages[0]?.emit('ai:your_turn', {
         matchId, seq: game.seq, level: game.houseLevel, snapshot: snapshotFromGameLogic(game.gameLogic)
     });
-    seatOfMatch(matchId).timer = setTimeout(() => {
+    current.allowedMs = allowedMs;
+    current.deadline = Date.now() + allowedMs;
+    current.timer = setTimeout(() => {
         seats.delete(matchId);
         cancelMatch(matchId, 'ai_away');
-    }, pages.length ? THINK_MS : AWAY_MS);
+        onClock(matchId);
+    }, allowedMs);
+    onClock(matchId);
 }
 
 // For someone who starts watching while the match is waiting for a page
@@ -110,9 +139,10 @@ export function playAiMove(socket, { matchId, seq, plan } = {}) {
         askAi(matchId); // the AI may move several units in a row
         return;
     }
-    clearTimeout(seat.timer);
+    stopAiClock(seat);
     seats.delete(matchId);
     cancelMatch(matchId, 'ai_illegal');
+    onClock(matchId);
 }
 
 function play(matchId, { action, unitId, targetId, row, col }) {

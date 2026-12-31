@@ -4,11 +4,19 @@ import { AI_LEVELS } from './ai-driver.js';
 import P5BattleGraphics from './battle-sketch.js';
 import { unitSkillText, unitSkillNames, unitStats } from './unit-info.js';
 import { showToast, showMpHelp, turnReasonText } from './battle-ui.js';
+import { createThinkClock } from './think-clock.js';
 import { createReplayRecorder, winnerFromResult } from './replay-recorder.js';
 import { initAccount } from './account.js';
 import { initChat } from './chat.js';
 import { medal, roundLabel, unitImage } from './ui.js';
 import { actionHtml, addLogLine, clearLog, hideResultScreen, renderTeam, renderUnitCard, setupNotes, showResultScreen } from './battle-panels.js';
+
+// Each human action has this long. Running out skips one unit, like a bot timeout.
+const HUMAN_THINK_MS = 30000;
+const thinkClock = createThinkClock(document.getElementById('think-clock'));
+let localThinkKey = '';
+let localThinkTimer = null;
+let localThinkMoves = 0;
 
 // Team state management
 class TeamManager {
@@ -571,7 +579,49 @@ function initializeBattleGraphics(matchInfo) {
     }
 }
 
+function stopLocalThink() {
+    localThinkKey = '';
+    clearTimeout(localThinkTimer);
+    localThinkTimer = null;
+    thinkClock.set(null);
+}
+
+function syncLocalThink() {
+    const gl = battleGraphics?.gameLogic;
+    if (!gl || gl.isGameEnd() !== 0 || tutorialStep || battleGraphics.isAiTurn()) {
+        stopLocalThink();
+        return;
+    }
+    const key = `${gl.roundNo}|${gl.currentTurnTeamId}|${localThinkMoves}`;
+    if (key === localThinkKey) {
+        thinkClock.paint();
+        return;
+    }
+    localThinkKey = key;
+    thinkClock.set({ deadline: Date.now() + HUMAN_THINK_MS, allowedMs: HUMAN_THINK_MS, serverNow: Date.now(), kind: 'human' });
+    clearTimeout(localThinkTimer);
+    localThinkTimer = setTimeout(onLocalThinkOut, HUMAN_THINK_MS);
+}
+
+function onLocalThinkOut() {
+    if (!battleGraphics || battleGraphics.isAiTurn() || tutorialStep) return;
+    const gl = battleGraphics.gameLogic;
+    if (gl.isGameEnd() !== 0) return;
+    if (!gl.currentTurnUnit) {
+        const team = gl.matchInfo.team1.teamId === gl.currentTurnTeamId ? gl.matchInfo.team1 : gl.matchInfo.team2;
+        gl.currentTurnUnit = team.units.find(unit => unit.hp > 0 && unit.name !== 'Base' && !gl.hasEndedTurn(unit)) || null;
+    }
+    if (!gl.currentTurnUnit) return;
+    const endedId = gl.currentTurnUnit.id;
+    gl.endTurn();
+    gl.newTurn();
+    recordActions([{ action: 'end_turn', unitId: endedId }]);
+    renderBattleHud(battleGraphics);
+}
+
 function destroyBattleGraphics() {
+    stopLocalThink();
+    localThinkMoves = 0;
     if (replayRecorder) replayRecorder.abandon();
     replayRecorder = null;
     if (!battleGraphics) return;
@@ -583,6 +633,7 @@ function destroyBattleGraphics() {
 
 // Every action goes into the replay and the log
 function recordActions(entries) {
+    localThinkMoves += entries.length;
     replayRecorder?.log(entries);
     const units = battleGraphics?.gameLogic._getAllUnits() || [];
     const unitOf = id => {
@@ -630,6 +681,7 @@ function renderBattleHud(graphics) {
         : turnReasonText(gl, teamLabel(gl.currentTurnTeamId === 'blue' ? 'blue' : 'red'));
     document.getElementById('turn-reason').classList.toggle('is-foe', !over && aiTurn);
     advanceTutorial();
+    syncLocalThink();
 }
 
 // ----- Result: covers the board, and can be put aside to see the final position
@@ -685,12 +737,14 @@ function startTutorial() {
     tutorialStep = 1;
     tutorialMark = playerProgress();
     renderTutorial();
+    syncLocalThink();
 }
 
 function endTutorial(done = true) {
     if (tutorialStep && done) localStorage.setItem(TUTORIAL_KEY, '1');
     tutorialStep = 0;
     renderTutorial();
+    syncLocalThink();
 }
 
 function advanceTutorial() {

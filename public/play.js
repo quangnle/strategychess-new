@@ -4,6 +4,7 @@ import { rememberReplay } from './replay-recorder.js';
 import { initMatchChat } from './chat.js';
 import { escapeHtml, roundLabel } from './ui.js';
 import { addLogLine, clearLog, hideResultScreen, renderTeam, renderUnitCard, setupNotes, showResultScreen } from './battle-panels.js';
+import { createThinkClock } from './think-clock.js';
 
 // Multiplayer game client - chỉ render và gửi actions, không xử lý game logic
 let gameSocket = null;
@@ -14,6 +15,7 @@ let battleGraphics = null;
 let opponent = null;
 let gameResult = null; // set when the match is over
 let closeNotes = () => {};
+const thinkClock = createThinkClock(document.getElementById('think-clock'));
 
 // Game timing
 let gameStartTime = null;
@@ -25,6 +27,7 @@ document.addEventListener('DOMContentLoaded', () => {
     window.addEventListener('sc:lang', () => {
         updateTeamPanels();
         updateTurnReason();
+        thinkClock.paint();
         if (!battleGraphics?.selectedUnit) updateActionInfo(t(isMyTurn() ? 'play.selectHint' : 'play.oppTurnHint'));
     });
     console.log('🎮 Initializing multiplayer game...');
@@ -94,6 +97,7 @@ function initializeGame(matchId) {
         hideConnectionLostModal();
         hideOpponentAway();
         if (data.opponentAwayMs > 0) showOpponentAway(data.opponentAwayMs);
+        thinkClock.set(data.clock);
         
         // Initialize battle graphics
         initializeBattleGraphics(data.matchInfo);
@@ -105,6 +109,8 @@ function initializeGame(matchId) {
         startGameTimer();
     });
     
+    gameSocket.on('game:clock', ({ clock }) => thinkClock.set(clock));
+
     // Game state updates
     gameSocket.on('game:state', (data) => {
         console.log('🔄 Game state updated:', data);
@@ -198,6 +204,7 @@ function initializeGame(matchId) {
     gameSocket.on('game:ended', (data) => {
         console.log('🏁 Game ended:', data);
         hideOpponentAway();
+        thinkClock.set(null);
         gameResult = data;
         stopGameTimer();
         updateGameDisplay();
@@ -208,6 +215,7 @@ function initializeGame(matchId) {
     // Stopped by an admin, with no result
     gameSocket.on('game:cancelled', async () => {
         hideOpponentAway();
+        thinkClock.set(null);
         stopGameTimer();
         gameSocket.disconnect();
         await showDialog({ title: t('play.cancelledTitle'), body: t('play.cancelledBody'), confirm: t('play.cancelledOk') });

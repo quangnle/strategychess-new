@@ -7,6 +7,7 @@ import { snapshotUnit } from './unit-anim.js';
 import { initAccount } from './account.js';
 import { initMatchChat } from './chat.js';
 import { showToast } from './battle-ui.js';
+import { createThinkClock } from './think-clock.js';
 import { actionHtml, renderTeam, setupNotes } from './battle-panels.js';
 import { escapeHtml, medal, roundLabel } from './ui.js';
 
@@ -40,6 +41,7 @@ const stepEl = document.getElementById('replay-step');
 const sliderEl = document.getElementById('replay-slider');
 const movesEl = document.getElementById('replay-moves');
 const liveEl = document.getElementById('replay-live');
+const thinkClock = createThinkClock(document.getElementById('think-clock'));
 
 const isLive = replay => replay?.state === 'live' && !replay.winner;
 
@@ -377,6 +379,7 @@ function stopLive() {
     stopFollow();
     clearTimeout(liveTimer);
     liveTimer = null;
+    thinkClock.set(null);
 }
 
 function followStep() {
@@ -412,6 +415,7 @@ async function pollLive(matchId, run = liveRun) {
         if (response.ok) {
             const next = await response.json();
             if (run !== liveRun) return;
+            thinkClock.set(next.state === 'live' && !next.winner ? next.clock : null);
             if (Array.isArray(next.actions) && next.actions.length >= current.actions.length &&
                 (next.actions.length > current.actions.length || next.state !== current.state)) {
                 current = next;
@@ -444,6 +448,7 @@ async function openReplay(matchId) {
     stopPlay();
     stopLive();
     current = replay;
+    thinkClock.set(isLive(current) ? current.clock : null);
     showViewer(true);
     setUrlId(current.matchId);
     scrubbing = false;
@@ -552,6 +557,7 @@ movesEl.addEventListener('click', event => {
 window.addEventListener('sc:lang', () => {
     renderList();
     paintChrome();
+    thinkClock.paint();
     const playBtn = document.getElementById('replay-play');
     if (playBtn) playBtn.textContent = playing ? t('replay.pause') : t('replay.play');
 });

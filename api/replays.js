@@ -1,6 +1,7 @@
 import express from 'express';
 import { upsertAiReplay } from '../services/replayStore.js';
 import { getCatalogReplay, listCatalogReplays } from '../services/replayCatalog.js';
+import { readMatchClock } from '../services/matchClock.js';
 import { adminOf } from '../services/admins.js';
 
 const router = express.Router();
@@ -17,7 +18,7 @@ router.get('/:id', (req, res) => {
         res.status(404).json({ error: 'Replay not found' });
         return;
     }
-    res.json(replay);
+    res.json(replay.state === 'live' ? { ...replay, clock: readMatchClock(req.params.id) } : replay);
 });
 
 router.post('/', (req, res) => {

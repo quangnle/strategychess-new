@@ -80,9 +80,10 @@ function runBot(token, go = true) {
 function watch(matchId) {
     const socket = io(`${origin}/game`, { forceNew: true });
     sockets.push(socket);
-    const seen = { socket, viewers: 0, board: null, error: null };
+    const seen = { socket, viewers: 0, board: null, clock: null, error: null };
     socket.on('connect', () => socket.emit('game:spectate', { matchId }));
     socket.on('game:spectating', (data) => { seen.board = data; });
+    socket.on('game:clock', ({ clock }) => { seen.clock = clock; });
     socket.on('game:viewers', ({ count }) => { seen.viewers = count; });
     for (const name of ['error', 'game:action_error']) socket.on(name, (data) => { seen.error = data; });
     return seen;
@@ -150,6 +151,9 @@ try {
     const other = watch(matchId);
     await until(() => first.viewers === 2 && other.board);
     check('anyone can watch without an account', first.board.matchId === matchId);
+    const clock = await until(async () => first.board.clock || first.clock || (await get(`/api/matches/${matchId}/public-state`)).clock);
+    check('watchers see the think clock', clock?.kind === 'bot' && clock.deadline > Date.now() && clock.allowedMs > 0, clock);
+    check('the public state carries the same clock', (await get(`/api/matches/${matchId}/public-state`)).clock?.kind === 'bot');
     check('the lobby counts the viewers', (await get('/api/matches/live')).matches[0].viewers === 2);
     const watching = await get(`/api/matches/${matchId}/viewers`);
     check('the viewer list matches the count', watching.count === 2 && watching.viewers.length === 2, watching);
