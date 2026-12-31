@@ -14,6 +14,8 @@ let gameState = null;
 let battleGraphics = null;
 let opponent = null;
 let gameResult = null; // set when the match is over
+let practice = false;
+let canUndo = false;
 let closeNotes = () => {};
 const thinkClock = createThinkClock(document.getElementById('think-clock'));
 
@@ -98,6 +100,9 @@ function initializeGame(matchId) {
         hideOpponentAway();
         if (data.opponentAwayMs > 0) showOpponentAway(data.opponentAwayMs);
         thinkClock.set(data.clock);
+        practice = !!data.practice;
+        canUndo = !!data.canUndo;
+        updateUndoButton();
         
         // Initialize battle graphics
         initializeBattleGraphics(data.matchInfo);
@@ -134,6 +139,10 @@ function initializeGame(matchId) {
             gameState = data.gameState;
             updateGameDisplay();
         }
+        if (practice) {
+            canUndo = !!data.canUndo;
+            updateUndoButton();
+        }
         
         // Show action in game log
         logAction(data);
@@ -166,6 +175,7 @@ function initializeGame(matchId) {
             
             // Update skip turn button after game state changes
             updateEndTurnButton();
+            updateUndoButton();
             updateTurnReason();
             updateTeamPanels();
             
@@ -195,6 +205,22 @@ function initializeGame(matchId) {
     });
     
     // Action errors
+    gameSocket.on('game:undone', (data) => {
+        if (data.gameState) {
+            gameState = data.gameState;
+            if (battleGraphics) battleGraphics.updateGameState(data.gameState);
+        }
+        canUndo = !!data.canUndo;
+        thinkClock.set(data.clock);
+        clearLog(document.getElementById('game-log'));
+        addLogLine(document.getElementById('game-log'), escapeHtml(t('play.undone')));
+        updateGameDisplay();
+        updateEndTurnButton();
+        updateUndoButton();
+        updateTurnReason();
+        updateTeamPanels();
+    });
+
     gameSocket.on('game:action_error', (data) => {
         console.error('❌ Action error:', data);
         showError(t('play.actionFailed', { msg: data.error || data.message }));
@@ -205,6 +231,8 @@ function initializeGame(matchId) {
         console.log('🏁 Game ended:', data);
         hideOpponentAway();
         thinkClock.set(null);
+        canUndo = false;
+        updateUndoButton();
         gameResult = data;
         stopGameTimer();
         updateGameDisplay();
@@ -296,6 +324,10 @@ function initializeEventHandlers() {
     if (skipTurnBtn) {
         skipTurnBtn.addEventListener('click', skipTurn);
     }
+    document.getElementById('undo-btn')?.addEventListener('click', () => {
+        if (!practice || !canUndo || gameResult) return;
+        gameSocket.emit('game:undo', { matchId: currentMatch.matchId });
+    });
     
     // Leave game / header back
     const confirmLeave = async () => {
@@ -454,6 +486,13 @@ function isMyTurn() {
 
 function updateEndTurnButton() {
     document.getElementById('skip-turn-btn').disabled = !!gameResult || !isMyTurn();
+}
+
+function updateUndoButton() {
+    const button = document.getElementById('undo-btn');
+    if (!button) return;
+    button.classList.toggle('hidden', !practice);
+    button.disabled = !practice || !canUndo || !!gameResult;
 }
 
 // Game timer functions

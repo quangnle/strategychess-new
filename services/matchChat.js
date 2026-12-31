@@ -4,6 +4,7 @@
 import matchService from './matchService.js';
 import gameManager from './gameRuntime.js';
 import { newGuest } from './sessions.js';
+import { isPractice, practiceOwner } from './botMatchService.js';
 
 // Looked up when needed: gameBroadcast and gameManager lead back to this file
 const namespace = async () => (await import('./gameBroadcast.js')).getGameNamespace();
@@ -21,7 +22,11 @@ function isOver(matchId) {
 function mayChat(socket, matchId) {
     const match = matchService.getMatch(matchId);
     if (!match || match.status !== 'in_game' || isOver(matchId)) return false;
-    if (match.kind === 'bot') return true;
+    if (match.kind === 'bot') {
+        const game = gameManager.getGame(matchId);
+        if (isPractice(game)) return practiceOwner(game) === socket.userId;
+        return true;
+    }
     return matchService.store.getMatchPlayers(matchId).some(player => player.userId === socket.userId);
 }
 

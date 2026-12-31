@@ -4,14 +4,14 @@ import {
     listOwnedBots, publicBot, rotateToken, updateBot
 } from '../services/botStore.js';
 import { createBotMatch, readBotToken, watchUrl } from '../services/botMatchService.js';
-import { isOnline, kickBot, matchOf, startHouse } from '../services/botLobby.js';
+import { isOnline, kickBot, matchOf, startHouse, startPractice } from '../services/botLobby.js';
 import { requireUser } from '../services/sessions.js';
 
 const router = express.Router();
 
 const STATUS = {
     not_found: 404, too_many_bots: 409, bot_owned: 409,
-    bot_offline: 409, bot_busy: 409
+    bot_offline: 409, bot_busy: 409, active_match: 409
 };
 
 // Runs the handler and turns its errors into the API's JSON shape
@@ -38,6 +38,24 @@ router.get('/', requireUser, reply(req => ({
 router.post('/', requireUser, reply(req => createBot(req.identity.userId, req.body?.name, req.body?.roster)));
 
 router.post('/claim', requireUser, reply(req => ({ bot: claimBot(req.identity.userId, req.body?.token) })));
+
+router.post('/practice', requireUser, (req, res) => {
+    const bot = findOwnedBot(req.identity.userId, req.body?.botId);
+    if (!bot) return res.status(404).json({ success: false, error: 'Bot not found', code: 'not_found' });
+    try {
+        const created = startPractice(req.identity.userId, bot, req.body || {});
+        res.json({
+            success: true,
+            matchId: created.matchId,
+            botTeam: created.botTeam,
+            humanTeam: created.humanTeam,
+            playUrl: created.playUrl,
+            state: created.publicState
+        });
+    } catch (error) {
+        res.status(STATUS[error.code] || 400).json({ success: false, error: error.message, code: error.code });
+    }
+});
 
 router.post('/:botId/token', requireUser, reply(req => {
     const token = rotateToken(req.identity.userId, req.params.botId);

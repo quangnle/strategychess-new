@@ -48,10 +48,10 @@ function sendPublicHtml(fileName, req, res, source = fileName) {
 app.use('/api', attachIdentity);
 
 // Every page visit gets an identity, so sockets and API calls never have to trust the browser
-app.get(['/', '/index.html', '/play-with-ai.html', '/lobby.html', '/play.html', '/replay.html', '/bots.html', '/bots-ai.html', '/bots-versus.html', '/room.html', '/watch.html', '/profile.html', '/leaderboard.html', '/admin.html'], attachIdentity, (req, res) => {
+app.get(['/', '/index.html', '/play-with-ai.html', '/lobby.html', '/play.html', '/replay.html', '/bots.html', '/bots-ai.html', '/bots-versus.html', '/bots-self.html', '/room.html', '/watch.html', '/profile.html', '/leaderboard.html', '/admin.html'], attachIdentity, (req, res) => {
     const file = (req.path === '/' || req.path === '/index.html') ? 'index.html' : req.path.replace(/^\//, '');
     ensureIdentity(req, res);
-    sendPublicHtml(file, req, res, /^bots-(ai|versus)\.html$/.test(file) ? 'bot-mode.html' : file);
+    sendPublicHtml(file, req, res, /^bots-(ai|versus|self)\.html$/.test(file) ? 'bot-mode.html' : file);
 });
 
 // Enhanced CORS configuration

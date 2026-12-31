@@ -2,13 +2,14 @@
 import { t } from './i18n.js';
 import { showDialog } from './battle-ui.js';
 import {
-    UNITS, api, copyText, countUnits, onRun, replaceToken, savedTokens, saveToken, setStatus
+    api, copyText, onRun, replaceToken, savedTokens, saveToken, setStatus
 } from './bot-common.js';
+import { armyPickMarkup, mountArmyPick } from './army-pick.js';
+import { applyI18n } from './i18n.js';
 import { escapeHtml, medal } from './ui.js';
 
 const $ = id => document.getElementById(id);
 const OLD_TOKEN_KEY = 'sc_bot_token';
-const HEROES = ['Trezdin', 'Trarex', 'Taki', 'Ara', 'Nizza', 'Wizzi'];
 const DEFAULT_ROSTER = { hero: 'Trezdin', units: ['Ranger', 'Ranger', 'Tanker', 'Tanker', 'Assassin'] };
 const ERRORS = {
     bad_name: 'bots.badName', bad_roster: 'bots.badRoster', too_many_bots: 'bots.tooMany',
@@ -19,6 +20,7 @@ const MAX_BOTS = 3;
 let form = null; // { botId, hero, units }
 let current = null; // { type, profile, mine, reload }
 let bound = false;
+let botArmyPick = null;
 
 const ownedBots = () => current?.type === 'user' ? (current.profile.bots || []) : current?.profile.bot ? [current.profile.bot] : [];
 const managedBot = () => current?.type === 'bot' ? current.profile.bot : null;
@@ -38,23 +40,12 @@ function fillToken(botId) {
 function renderForm() {
     const isNew = !form.botId;
     $('save-bot-btn').textContent = t(isNew ? 'bots.create' : 'bots.save');
-    document.querySelectorAll('input[name="hero"]').forEach(input => { input.checked = input.value === form.hero; });
-    const total = Object.values(form.units).reduce((sum, n) => sum + n, 0);
-    $('unit-count').textContent = `(${total}/5)`;
-    document.querySelectorAll('.unit-step').forEach(row => {
-        const { unit } = row.dataset;
-        row.querySelector('b').textContent = form.units[unit];
-        const [less, more] = row.querySelectorAll('button');
-        less.disabled = form.units[unit] === 0;
-        more.disabled = total >= 5;
-        less.setAttribute('aria-label', t('bots.less', { unit }));
-        more.setAttribute('aria-label', t('bots.more', { unit }));
-    });
+    botArmyPick?.refresh();
 }
 
 function openForm(bot = null) {
     const roster = bot?.roster || DEFAULT_ROSTER;
-    form = { botId: bot?.id || null, hero: roster.hero, units: countUnits(roster.units) };
+    form = { botId: bot?.id || null, hero: roster.hero, units: [...roster.units] };
     $('bot-name').value = bot?.name || '';
     setStatus('bot-status');
     renderManage();
@@ -62,9 +53,13 @@ function openForm(bot = null) {
 }
 
 async function saveBot() {
+    if (form.units.length !== 5) {
+        setStatus('bot-status', t('bots.badRoster'), true);
+        return;
+    }
     const body = {
         name: $('bot-name').value.trim(),
-        roster: { hero: form.hero, units: UNITS.flatMap(unit => Array(form.units[unit]).fill(unit)) }
+        roster: { hero: form.hero, units: [...form.units] }
     };
     const { botId } = form;
     const { ok, data } = botId
@@ -112,10 +107,9 @@ async function claimBot() {
 function bind() {
     if (bound) return;
     bound = true;
-    $('hero-picker').innerHTML = HEROES.map(hero =>
-        `<label><input type="radio" name="hero" value="${hero}"><span>${medal(hero)}<small>${hero}</small></span></label>`).join('');
-    $('unit-picker').innerHTML = UNITS.map(unit =>
-        `<div class="unit-step" data-unit="${unit}">${medal(unit)}<span>${unit}</span><button type="button" class="btn wood s" data-step="-1">−</button><b></b><button type="button" class="btn s" data-step="1">+</button></div>`).join('');
+    $('bot-army').innerHTML = armyPickMarkup();
+    applyI18n($('bot-army'));
+    botArmyPick = mountArmyPick($('bot-army'), () => form, () => botArmyPick.render());
     $('token-input').value = localStorage.getItem(OLD_TOKEN_KEY) || '';
 
     onRun($('bot-form'), 'submit', $('save-bot-btn'), 'bot-status', 'bots.failed', saveBot);
@@ -134,13 +128,6 @@ function bind() {
         form = null;
         setStatus('bot-status');
         renderManage();
-    });
-    $('hero-picker').addEventListener('change', (e) => { form.hero = e.target.value; });
-    $('unit-picker').addEventListener('click', (e) => {
-        const step = Number(e.target.dataset.step);
-        if (!step) return;
-        form.units[e.target.closest('.unit-step').dataset.unit] += step;
-        renderForm();
     });
     $('bot-cards').addEventListener('click', async (e) => {
         const copy = e.target.closest('[data-copy-bot]');

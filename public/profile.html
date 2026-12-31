@@ -10,6 +10,7 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@500;700;800&family=Grenze:wght@700;800;900&display=swap">
     <link rel="stylesheet" href="/brand.css">
     <link rel="stylesheet" href="/profile.css">
+    <link rel="stylesheet" href="/army.css">
     <link rel="stylesheet" href="/bots.css">
     <meta name="description" content="Strategy Chess — thành tích và lịch sử trận.">
     <meta property="og:type" content="website">
@@ -81,14 +82,7 @@
                     <form id="bot-form" hidden>
                         <label for="bot-name" data-i18n="bots.nameLabel">Tên bot</label>
                         <input id="bot-name" type="text" maxlength="40" autocomplete="off" data-i18n-placeholder="bots.namePlaceholder" placeholder="VD: Rồng Lửa">
-                        <fieldset>
-                            <legend>Hero</legend>
-                            <div id="hero-picker" class="hero-picker"></div>
-                        </fieldset>
-                        <fieldset>
-                            <legend><span data-i18n="bots.units">5 quân</span> <span id="unit-count"></span></legend>
-                            <div id="unit-picker"></div>
-                        </fieldset>
+                        <div id="bot-army"></div>
                         <button id="save-bot-btn" class="btn wide"></button>
                         <div class="bot-foot">
                             <button type="button" id="cancel-form-btn" class="link" data-i18n="dialog.cancel">Hủy</button>

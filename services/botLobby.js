@@ -5,7 +5,8 @@
 
 import gameManager from './gameRuntime.js';
 import matchService from './matchService.js';
-import { cancelMatch, createBotMatch, createVersusMatch, seatOf } from './botMatchService.js';
+import { cancelMatch, createBotMatch, createPracticeMatch, createVersusMatch, seatOf } from './botMatchService.js';
+import { getUser, displayName } from './users.js';
 
 const JOIN_MS = Number(process.env.BOT_JOIN_MS) || 15000;
 
@@ -78,6 +79,17 @@ export function startHouse(bot, options) {
     if (!ready.has(bot.id)) fail('bot_offline', 'Your bot is not online');
     if (currentMatch(bot.id)) fail('bot_busy', 'Your bot is in a match');
     const created = createBotMatch(bot, options);
+    seatOnline(created.matchId, [bot.id]);
+    return created;
+}
+
+// The owner plays this bot. The bot must be online and free, and the owner free too.
+export function startPractice(ownerId, bot, options) {
+    if (!ready.has(bot.id)) fail('bot_offline', 'Your bot is not online');
+    if (currentMatch(bot.id)) fail('bot_busy', 'Your bot is in a match');
+    if (matchService.getUserActiveMatch(ownerId)) fail('active_match', 'User already has an active match');
+    const user = getUser(ownerId);
+    const created = createPracticeMatch({ id: ownerId, name: displayName(user || { id: ownerId }) }, bot, options);
     seatOnline(created.matchId, [bot.id]);
     return created;
 }

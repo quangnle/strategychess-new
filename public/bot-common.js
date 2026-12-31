@@ -52,10 +52,6 @@ export function saveToken(botId, token) {
     localStorage.setItem(TOKENS_KEY, JSON.stringify(tokens));
 }
 
-export function countUnits(units) {
-    return Object.fromEntries(UNITS.map(unit => [unit, units.filter(name => name === unit).length]));
-}
-
 // The five units as small pictures
 export function unitRow(units, team = 'blue') {
     return `<span class="unit-row" role="img" aria-label="${escapeHtml(units.join(', '))}">${units.map(unit => `<img src="${unitImage(unit, team)}" alt="">`).join('')}</span>`;

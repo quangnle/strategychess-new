@@ -7,6 +7,9 @@ import { askAi, setAiClockListener, setAiPublisher } from './aiSeat.js';
 import { armTurnClock, clearTurnClock, getTurnClockMs } from './turnClock.js';
 import { broadcastMatchClock } from './matchClock.js';
 import { logVersusTimeout } from './botIncidents.js';
+import { armPvpClock, clearPvpClock, peekPvpClock } from './pvpClock.js';
+import { humanTeam, isPractice } from './botMatchService.js';
+import { canUndoPractice, skipHumanTimeout } from './practiceMatch.js';
 
 // Fast bots finish within a second. This gives the watch page time to open first.
 const VERSUS_DELAY_MS = 3000;
@@ -51,7 +54,29 @@ function runNextTurn(matchId) {
         publishMatchUpdate(matchId, 'timeout', action, {}, timeoutResult);
     });
     askAi(matchId);
+    syncPracticeClock(matchId);
     broadcastMatchClock(matchId);
+}
+
+// The person in a practice match gets the same 30 seconds as a PvP turn
+function syncPracticeClock(matchId, restart = false) {
+    const game = gameManager.getGame(matchId);
+    if (!isPractice(game)) return;
+    if (game.status !== 'active' || game.gameLogic.currentTurnTeamId !== humanTeam(game)) {
+        clearPvpClock(matchId);
+        return;
+    }
+    if (restart || !peekPvpClock(matchId)) {
+        armPvpClock(matchId, id => {
+            const skipped = skipHumanTimeout(id);
+            if (!skipped.success) {
+                syncPracticeClock(id, true);
+                broadcastMatchClock(id);
+                return;
+            }
+            publishMatchUpdate(id, skipped.playerId, 'end_turn', skipped.actionData, skipped);
+        });
+    }
 }
 
 export function publishMatchUpdate(matchId, playerId, action, actionData, result) {
@@ -66,7 +91,8 @@ export function publishMatchUpdate(matchId, playerId, action, actionData, result
         result: result.result,
         gameState: result.gameState,
         gameEnded: result.gameEnded,
-        actionDetails: result.actionDetails
+        actionDetails: result.actionDetails,
+        canUndo: canUndoPractice(game)
     });
     tellSeats(matchId, game, { action, actionData, playerId, gameEnded: !!result.gameEnded });
 
@@ -81,6 +107,7 @@ export function publishMatchUpdate(matchId, playerId, action, actionData, result
         closeMatchChat(matchId);
         emitBotRoom(matchId, 'bot:ended', { ...ended, winner: publicWinner(game.winner) });
         clearTurnClock(matchId);
+        clearPvpClock(matchId);
         askAi(matchId); // nothing to ask any more, so its clock stops
         broadcastMatchClock(matchId);
         return;
@@ -127,6 +154,14 @@ export function seatBot(socket, matchId, team) {
     const payload = seatPayload(matchId, game, team);
     socket.emit('bot:state', payload);
     if (payload.yourTurn) socket.emit('bot:your_turn', payload);
+}
+
+// After a rewind the bot must see the new seq, and whoever is to move is asked again
+export function afterPracticeUndo(matchId) {
+    const game = gameManager.getGame(matchId);
+    if (!game || game.status !== 'active') return;
+    tellSeats(matchId, game);
+    runNextTurn(matchId);
 }
 
 setAiPublisher(publishMatchUpdate);

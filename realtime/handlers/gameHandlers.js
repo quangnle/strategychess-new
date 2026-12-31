@@ -5,6 +5,9 @@ import { broadcastViewers } from '../../services/gameBroadcast.js';
 import { broadcastMatchClock, readMatchClock } from '../../services/matchClock.js';
 import { armPvpClock, clearPvpClock, peekPvpClock, unitSkippedByTimeout } from '../../services/pvpClock.js';
 import { closeMatchChat, joinMatchChat, sendMatchChat } from '../../services/matchChat.js';
+import { humanTeam, isPractice, practiceOwner } from '../../services/botMatchService.js';
+import { canUndoPractice, skipHumanTimeout, undoPractice } from '../../services/practiceMatch.js';
+import { afterPracticeUndo, publishMatchUpdate } from '../../services/botMatchLoop.js';
 
 // How long a player who lost the connection (or reloaded) has to come back before forfeiting
 const RECONNECT_GRACE_MS = Number(process.env.RECONNECT_GRACE_MS) || 60000;
@@ -119,6 +122,8 @@ class GameHandlers {
                 })),
                 opponentAwayMs: this.getOpponentAwayMs(matchId, players, socket.userId),
                 clock: readMatchClock(matchId),
+                practice: isPractice(gameInstance),
+                canUndo: canUndoPractice(gameInstance),
                 playerInfo: {
                     userId: player.userId,
                     username: player.username,
@@ -208,10 +213,21 @@ class GameHandlers {
                 return;
             }
 
+            const game = this.gameManager.getGame(matchId);
+            if (isPractice(game) && !game.botJoined) {
+                socket.emit('game:action_error', { error: 'The bot has not joined yet' });
+                return;
+            }
+
             // Process action through game manager
             const result = this.gameManager.processAction(matchId, socket.userId, action, actionData);
             
             if (result.success) {
+                if (isPractice(game)) {
+                    publishMatchUpdate(matchId, socket.userId, action, actionData, result);
+                    this.syncPvpClock(io, matchId, true);
+                    return;
+                }
                 // Broadcast action result to all players in the game
                 io.to(`game_${matchId}`).emit('game:action_result', {
                     matchId: matchId,
@@ -246,6 +262,31 @@ class GameHandlers {
         } catch (error) {
             console.error('Error handling game action:', error);
             socket.emit('game:action_error', { message: error.message });
+        }
+    }
+
+    handleUndo(socket, io, data) {
+        try {
+            const matchId = data?.matchId || socket.currentGameId;
+            if (!socket.userId || socket.currentGameId !== matchId) {
+                socket.emit('game:action_error', { error: 'You are not in this game' });
+                return;
+            }
+            const result = undoPractice(matchId, socket.userId);
+            if (!result.success) {
+                socket.emit('game:action_error', { error: result.error });
+                return;
+            }
+            io.to(`game_${matchId}`).emit('game:undone', {
+                matchId,
+                gameState: result.gameState,
+                canUndo: result.canUndo,
+                clock: readMatchClock(matchId)
+            });
+            afterPracticeUndo(matchId);
+            this.syncPvpClock(io, matchId, true);
+        } catch (error) {
+            socket.emit('game:action_error', { error: error.message });
         }
     }
 
@@ -297,6 +338,10 @@ class GameHandlers {
             this.handleGameAction(socket, io, data);
         });
 
+        socket.on('game:undo', (data) => {
+            this.handleUndo(socket, io, data);
+        });
+
         socket.on('game:get_state', (data) => {
             this.handleGetGameState(socket, io, data);
         });
@@ -328,6 +373,11 @@ class GameHandlers {
             }
             if (match.kind !== 'bot') {
                 socket.emit('error', { message: 'Spectating is only available for bot matches' });
+                return;
+            }
+            const watching = this.gameManager.getGame(matchId);
+            if (isPractice(watching) && practiceOwner(watching) !== socket.userId) {
+                socket.emit('error', { message: 'This match is private' });
                 return;
             }
             if (match.status !== 'in_game' && match.status !== 'finished') {
@@ -483,9 +533,28 @@ class GameHandlers {
     // Keep the human think clock in step with the match
     syncPvpClock(io, matchId, restart = false) {
         const game = this.gameManager.getGame(matchId);
-        if (!game || game.kind === 'bot') return;
+        if (!game || (game.kind === 'bot' && !isPractice(game))) return;
         if (game.status !== 'active') {
             clearPvpClock(matchId);
+            broadcastMatchClock(matchId);
+            return;
+        }
+        if (isPractice(game)) {
+            if (game.gameLogic.currentTurnTeamId !== humanTeam(game)) {
+                clearPvpClock(matchId);
+                broadcastMatchClock(matchId);
+                return;
+            }
+            if (restart || !peekPvpClock(matchId)) {
+                armPvpClock(matchId, id => {
+                    const skipped = skipHumanTimeout(id);
+                    if (!skipped.success) {
+                        this.syncPvpClock(io, id);
+                        return;
+                    }
+                    publishMatchUpdate(id, skipped.playerId, 'end_turn', skipped.actionData, skipped);
+                });
+            }
             broadcastMatchClock(matchId);
             return;
         }

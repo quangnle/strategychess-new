@@ -512,6 +512,34 @@ class GameInstance {
         );
     }
     
+    // Put the board back to the first `keep` logged actions. Seq still moves forward,
+    // so a bot answer meant for the old position is refused.
+    rewindTo(keep) {
+        const side = (teamId, data) => ({
+            teamId,
+            teamName: teamId === 'blue' ? 'Blue Team' : 'Red Team',
+            hero: data.hero,
+            units: [...data.units]
+        });
+        this.matchInfo = MatchInfo.createNewMatch(
+            this.matchId, this.matchName,
+            side('blue', this.replay.teams.blue),
+            side('red', this.replay.teams.red)
+        );
+        this.gameLogic = new GameLogic(this.matchInfo);
+        this.gameLogic.startMatch();
+        const kept = this.replay.actions.slice(0, keep);
+        for (const entry of kept) {
+            const applied = applyLoggedAction(this.gameLogic, entry);
+            if (!applied.ok) throw new Error(applied.error || 'Could not rebuild the match');
+        }
+        this.replay.actions = kept;
+        this.seq += 1;
+        this.timeouts = { blue: 0, red: 0 };
+        this._writeReplay();
+        return this.getGameState();
+    }
+
     // Lấy game state for client synchronization
     getGameState() {
         return {
@@ -926,6 +954,7 @@ class ServerGameManager {
             gameInstance.kind = options.kind || 'pvp';
             gameInstance.controllers = options.controllers || {};
             gameInstance.houseLevel = options.houseLevel || null;
+            gameInstance.practice = !!options.practice;
             if (gameInstance.replay) {
                 gameInstance.replay.source = gameInstance.kind === 'bot' ? 'bot' : 'pvp';
                 gameInstance._writeReplay();

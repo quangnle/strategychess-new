@@ -4,27 +4,31 @@ import { rulesText } from './bot-rules.js';
 import { showDialog } from './battle-ui.js';
 import { getAccount, initAccount, onAccount } from './account.js';
 import {
-    $, SELECTED_KEY, UNITS, api, botChoices, copyText, countUnits, onRun,
+    $, SELECTED_KEY, api, botChoices, copyText, onRun,
     replaceToken, runCommand, savedTokens, saveToken, setStatus, showOnline
 } from './bot-common.js';
-import { escapeHtml, face, medal } from './ui.js';
+import { armyPickMarkup, mountArmyPick } from './army-pick.js';
+import { escapeHtml, face } from './ui.js';
 
-const MODE = document.documentElement.dataset.mode; // 'ai' or 'versus'
+const MODE = document.documentElement.dataset.mode; // 'ai', 'versus' or 'self'
 const OLD_TOKEN_KEY = 'sc_bot_token'; // from before accounts existed
 const POLL_MS = 3000;
-const HEROES = ['Trezdin', 'Trarex', 'Taki', 'Ara', 'Nizza', 'Wizzi'];
 const DEFAULT_ROSTER = { hero: 'Trezdin', units: ['Ranger', 'Ranger', 'Tanker', 'Tanker', 'Assassin'] };
 const ERRORS = {
     bot_offline: 'bots.offline', bot_busy: 'bots.busy',
     bad_name: 'bots.badName', bad_roster: 'bots.badRoster', too_many_bots: 'bots.tooMany',
-    bad_token: 'bots.badToken', bot_owned: 'bots.owned', name_required: 'bots.nameNote', login_required: 'bots.loginNote'
+    bad_token: 'bots.badToken', bot_owned: 'bots.owned', name_required: 'bots.nameNote', login_required: 'bots.loginNote',
+    active_match: 'home.activeMatch'
 };
 
 let bots = null; // null until the list has loaded
 let maxBots = 3;
 let selectedId = localStorage.getItem(SELECTED_KEY);
 let rooms = null; // null until the list has loaded
-let form = null; // { botId (null for a new bot), hero, units: { Ranger: 2, ... } }
+let form = null; // { botId (null for a new bot), hero, units: ['Ranger', ...] in stand order }
+let humanArmy = { hero: DEFAULT_ROSTER.hero, units: [...DEFAULT_ROSTER.units] };
+let botArmyPick = null;
+let humanArmyPick = null;
 
 const selectedBot = () => bots?.find(bot => bot.id === selectedId) || null;
 const picked = name => document.querySelector(`input[name="${name}"]:checked`)?.value;
@@ -60,8 +64,14 @@ function renderOnline() {
     $('online-setup').classList.toggle('hidden', !bot || bot.online);
     $('playing-link').classList.toggle('hidden', !bot?.watchUrl);
     if (bot?.watchUrl) $('playing-link').href = bot.watchUrl;
-    $('start-match-btn').disabled = !bot?.online || !!bot.watchUrl;
+    if ($('start-match-btn')) $('start-match-btn').disabled = !bot?.online || !!bot.watchUrl;
+    if ($('start-practice-btn')) $('start-practice-btn').disabled = !bot?.online || !!bot.watchUrl;
+    if (MODE === 'self' && bot?.watchUrl) {
+        $('playing-link').textContent = t('mode.selfResume');
+        $('playing-link').href = bot.watchUrl;
+    }
     renderCommand();
+    if (MODE === 'self') renderHumanArmy();
 }
 
 function renderList() {
@@ -81,26 +91,14 @@ function renderForm() {
     $('save-bot-btn').textContent = t(isNew ? 'bots.create' : 'bots.save');
     $('delete-bot-btn').classList.toggle('hidden', isNew);
     $('cancel-form-btn').classList.toggle('hidden', isNew && !bots.length);
-    document.querySelectorAll('input[name="hero"]').forEach(input => { input.checked = input.value === form.hero; });
-
-    const total = Object.values(form.units).reduce((sum, n) => sum + n, 0);
-    $('unit-count').textContent = `(${total}/5)`;
-    document.querySelectorAll('.unit-step').forEach(row => {
-        const { unit } = row.dataset;
-        row.querySelector('b').textContent = form.units[unit];
-        const [less, more] = row.querySelectorAll('button');
-        less.disabled = form.units[unit] === 0;
-        more.disabled = total >= 5;
-        less.setAttribute('aria-label', t('bots.less', { unit }));
-        more.setAttribute('aria-label', t('bots.more', { unit }));
-    });
+    botArmyPick?.render();
 }
 
 // ---- Bots
 
 function openForm(bot = null) {
     const roster = bot?.roster || DEFAULT_ROSTER;
-    form = { botId: bot?.id || null, hero: roster.hero, units: countUnits(roster.units) };
+    form = { botId: bot?.id || null, hero: roster.hero, units: [...roster.units] };
     $('bot-name').value = bot?.name || '';
     setStatus('bot-status');
     render();
@@ -126,9 +124,13 @@ function showBotError(data) {
 }
 
 async function saveBot() {
+    if (form.units.length !== 5) {
+        setStatus('bot-status', t('bots.badRoster'), true);
+        return;
+    }
     const body = {
         name: $('bot-name').value.trim(),
-        roster: { hero: form.hero, units: UNITS.flatMap(unit => Array(form.units[unit]).fill(unit)) }
+        roster: { hero: form.hero, units: [...form.units] }
     };
     const { botId } = form;
     const { ok, data } = botId
@@ -224,6 +226,25 @@ async function startMatch() {
     else setStatus('match-status', t(ERRORS[data.code] || 'bots.startError'), true);
 }
 
+function renderHumanArmy() {
+    humanArmyPick?.render();
+}
+
+async function startPractice() {
+    setStatus('practice-status', t('bots.starting'));
+    if (humanArmy.units.length !== 5) {
+        setStatus('practice-status', t('bots.badRoster'), true);
+        return;
+    }
+    const { ok, data } = await api('POST', '/api/bots/practice', {
+        botId: selectedId,
+        botTeam: picked('self-side'),
+        roster: { hero: humanArmy.hero, units: [...humanArmy.units] }
+    });
+    if (ok) window.location.href = data.playUrl;
+    else setStatus('practice-status', t(ERRORS[data.code] || 'bots.startError'), true);
+}
+
 // ---- Guide
 
 function renderGuide() {
@@ -244,12 +265,15 @@ function openGuide(hash) {
 
 const renderCommand = runCommand($('run-command'), selectedBot, render, () => setStatus('run-status', t('bots.failed'), true));
 
-$('hero-picker').innerHTML = HEROES.map(hero =>
-    `<label><input type="radio" name="hero" value="${hero}"><span>${medal(hero)}<small>${hero}</small></span></label>`).join('');
-$('unit-picker').innerHTML = UNITS.map(unit =>
-    `<div class="unit-step" data-unit="${unit}">${medal(unit)}<span>${unit}</span><button type="button" class="btn wood s" data-step="-1">−</button><b></b><button type="button" class="btn s" data-step="1">+</button></div>`).join('');
-
 initI18n();
+$('bot-army').innerHTML = armyPickMarkup();
+applyI18n($('bot-army'));
+botArmyPick = mountArmyPick($('bot-army'), () => form, () => botArmyPick.render());
+if ($('human-army')) {
+    $('human-army').innerHTML = armyPickMarkup();
+    applyI18n($('human-army'));
+    humanArmyPick = mountArmyPick($('human-army'), () => humanArmy, () => humanArmyPick.render());
+}
 renderGuide();
 render();
 $('token-input').value = localStorage.getItem(OLD_TOKEN_KEY) || '';
@@ -279,6 +303,8 @@ window.addEventListener('sc:lang', () => {
     setStatus('match-status');
     setStatus('run-status');
     renderRooms();
+    botArmyPick?.refresh();
+    humanArmyPick?.refresh();
     render();
 });
 
@@ -286,9 +312,14 @@ onRun($('bot-form'), 'submit', $('save-bot-btn'), 'bot-status', 'bots.failed', s
 onRun($('claim-form'), 'submit', $('claim-form').querySelector('button'), 'bot-status', 'bots.failed', claimBot);
 onRun($('delete-bot-btn'), 'click', $('delete-bot-btn'), 'bot-status', 'bots.failed', deleteBot);
 onRun($('delete-bot-manage-btn'), 'click', $('delete-bot-manage-btn'), 'bot-status', 'bots.failed', deleteBot);
-$('start-match-btn').addEventListener('click', async () => {
+$('start-match-btn')?.addEventListener('click', async () => {
     $('start-match-btn').disabled = true;
     await startMatch().catch(() => setStatus('match-status', t('bots.startError'), true));
+    renderOnline();
+});
+$('start-practice-btn')?.addEventListener('click', async () => {
+    $('start-practice-btn').disabled = true;
+    await startPractice().catch(() => setStatus('practice-status', t('bots.startError'), true));
     renderOnline();
 });
 onRun($('copy-token-btn'), 'click', $('copy-token-btn'), 'bot-status', 'bots.failed', async () => {
@@ -305,13 +336,6 @@ $('bot-list').addEventListener('change', (e) => {
     setStatus('match-status');
     render();
     document.querySelector('input[name="bot"]:checked')?.focus();
-});
-$('hero-picker').addEventListener('change', (e) => { form.hero = e.target.value; });
-$('unit-picker').addEventListener('click', (e) => {
-    const step = Number(e.target.dataset.step);
-    if (!step) return;
-    form.units[e.target.closest('.unit-step').dataset.unit] += step;
-    renderForm();
 });
 $('edit-bot-btn').addEventListener('click', () => openForm(selectedBot()));
 $('add-bot-btn').addEventListener('click', () => {

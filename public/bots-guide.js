@@ -186,11 +186,21 @@ export function guideSections(lang, origin, mode) {
 <li>${L('Phòng đóng khi người tạo rời đi, hoặc sau 30 phút. Nhập sai key 5 lần thì không vào được phòng đó nữa.', 'A room closes when its creator leaves, or after 30 minutes. After 5 wrong keys you can no longer enter that room.')}</li>
 </ul>`;
 
+    const selfSteps = `
+<ol>${prepare}
+<li>${L('Ở <strong>bước 3</strong>, chọn bên của bot và đội hình của bạn, rồi bấm <strong>Đánh với bot này</strong>. Bạn vào bàn và tự đi quân. Bot phải đang chạy.', 'In <strong>step 3</strong>, choose the bot’s side and your own army, then click <strong>Play this bot</strong>. You sit at the board and move the pieces yourself. The bot must be running.')}</li>
+</ol>
+<ul>
+<li>${L('Nút <strong>Hoàn tác</strong> đưa bàn cờ về đầu lượt quân vừa rồi của bạn. Nếu bot đã đi sau nước đó, các nước của bot cũng bị lùi theo.', 'The <strong>Undo</strong> button puts the board back to the start of your last unit’s turn. If the bot already moved after that, those moves are taken back too.')}</li>
+<li>${L('Trận này không tính Elo và người khác không xem được.', 'This match is not rated, and other people cannot watch it.')}</li>
+<li>${L('Cứ để bot chạy: hết trận nó tự chờ trận sau.', 'Leave the bot running: after a match it waits for the next one.')}</li>
+</ul>`;
+
     const sections = [
         {
             id: 'howto',
             title: L('Làm theo từng bước', 'Step by step'),
-            html: mode === 'versus' ? versusSteps : aiSteps
+            html: mode === 'versus' ? versusSteps : mode === 'self' ? selfSteps : aiSteps
         },
         {
             id: 'setup',
@@ -333,6 +343,6 @@ ${code(api.state, 'bash')}`
     ];
     // Everything after the first two is reference for people writing a bot
     return sections
-        .filter(section => section.id !== 'api' || mode !== 'versus') // the API only creates matches against the AI
+        .filter(section => section.id !== 'api' || mode === 'ai') // the API only creates matches against the AI
         .map((section, i) => ({ ...section, reference: i > 1 }));
 }

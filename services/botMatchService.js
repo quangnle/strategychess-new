@@ -81,8 +81,23 @@ export function createBotMatch(bot, body = {}) {
 }
 
 // Only for the person who started the match: the key lets their page run the AI
+export function isPractice(game) {
+    return Object.values(game?.controllers || {}).some(controller => controller.type === 'human');
+}
+
+export function humanTeam(game) {
+    return Object.keys(game?.controllers || {}).find(team => game.controllers[team].type === 'human') || null;
+}
+
+export function practiceOwner(game) {
+    const team = humanTeam(game);
+    return team ? game.controllers[team].playerId : null;
+}
+
 export function watchUrl(matchId) {
-    const key = gameManager.getGame(matchId)?.aiKey;
+    const game = gameManager.getGame(matchId);
+    if (isPractice(game)) return `/play.html?matchId=${encodeURIComponent(matchId)}`;
+    const key = game?.aiKey;
     return `/watch.html?matchId=${encodeURIComponent(matchId)}${key ? `#ai=${key}` : ''}`;
 }
 
@@ -108,10 +123,30 @@ export function createVersusMatch(blue, red) {
     return seatMatch({ blue: side(blue), red: side(red) }).matchId;
 }
 
+// The owner sits at the board; their bot plays the other side
+export function createPracticeMatch(owner, bot, body = {}) {
+    const botTeam = body.botTeam === 'red' ? 'red' : 'blue';
+    const humanTeamId = botTeam === 'blue' ? 'red' : 'blue';
+    const humanRoster = sanitizeRoster(body.roster, DEFAULT_ROSTERS[humanTeamId]);
+    const botRoster = bot.roster || DEFAULT_ROSTERS[botTeam];
+    const human = { id: owner.id, name: owner.name, type: 'human', roster: humanRoster };
+    const own = { id: bot.id, name: bot.name, type: 'user_bot', roster: botRoster };
+    const { matchId, game } = seatMatch(botTeam === 'blue' ? { blue: own, red: human } : { blue: human, red: own });
+    game.practice = true;
+    return {
+        matchId,
+        botId: bot.id,
+        botTeam,
+        humanTeam: humanTeamId,
+        playUrl: watchUrl(matchId),
+        publicState: game.getPublicState(humanTeamId)
+    };
+}
+
 // Bot matches being played now, newest first, for the lobby
 export function listLiveMatches() {
     return gameManager.listGames()
-        .filter(game => game.kind === 'bot' && game.status === 'active' && (game.botJoined || game.starting))
+        .filter(game => game.kind === 'bot' && !isPractice(game) && game.status === 'active' && (game.botJoined || game.starting))
         .sort((a, b) => b.createdAt - a.createdAt)
         .map(game => {
             const players = matchService.store.getMatchPlayers(game.matchId);

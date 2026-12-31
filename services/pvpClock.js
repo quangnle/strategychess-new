@@ -15,7 +15,12 @@ export function clearPvpClock(matchId) {
 export function armPvpClock(matchId, onTimeout) {
     clearPvpClock(matchId);
     const game = gameManager.getGame(matchId);
-    if (!game || game.kind === 'bot' || game.status !== 'active') return;
+    if (!game || game.status !== 'active') return;
+    // Bot matches have their own clock, except when a person is the one to move
+    if (game.kind === 'bot') {
+        const team = game.gameLogic.currentTurnTeamId;
+        if (game.controllers?.[team]?.type !== 'human') return;
+    }
 
     const seq = game.seq;
     const armedAt = Date.now();
