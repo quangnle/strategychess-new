@@ -71,7 +71,13 @@ html { scroll-behavior: smooth; }
 .fold form { display: grid; gap: 0.6rem; margin-top: 0.7rem; }
 .fold label { margin: 0 !important; }
 .army-pick { display: grid; gap: 0.7rem; margin: 0.4rem 0 0.8rem; }
-.army-pick .hero-cards { grid-template-columns: minmax(0, 1fr); }
+.army-pick .hero-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; }
+.army-pick .hero-card { flex-direction: column; gap: 0; padding: 0.3rem 0.1rem 0.45rem; text-align: center; }
+.army-pick .hero-card img { width: 3.6rem; margin: 0; }
+.army-pick .hero-card b { font-size: 1.05rem; }
+.army-pick .hero-card .stats { flex-wrap: nowrap; justify-content: center; gap: 0.2rem; font-size: 0.82rem; }
+.army-pick .hero-card .stats > span { gap: 0.1rem; }
+.army-pick .hero-card small { display: none; }
 .army-pick .hero-note { min-height: 0; margin-top: 0; }
 .army-pick-head { display: flex; align-items: baseline; justify-content: space-between; gap: 0.6rem; }
 .army-pick-head h3, .army-pick .chosen-title { margin: 0; font-size: 1.25rem; }
@@ -83,10 +89,9 @@ html { scroll-behavior: smooth; }
 .army-pick .count-text { flex: 1; text-align: left; }
 .army-pick .count-step { margin: 0; }
 #bot-form .army-pick .hero-card, #bot-form .army-pick .count-card { color: var(--brown); }
+.profile-card #bot-form .army-pick .count-card { padding: 0.35rem 0.5rem; border: 4px solid var(--ink); border-radius: 12px; background: var(--cream); }
+.profile-card #bot-form .army-pick .count-card + .count-card { margin-top: 0.4rem; }
 #human-army .army-pick { margin-top: 0.2rem; }
-@media (max-width: 720px) {
-    .army-pick .hero-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-}
 
 /* Running the bot */
 .live-status { display: flex; align-items: center; gap: 0.6rem; padding: 0.6rem 0.8rem; border: 4px solid var(--ink); border-radius: 12px; font-weight: 800; background: var(--cream); }
