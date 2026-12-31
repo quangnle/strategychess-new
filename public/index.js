@@ -1,5 +1,5 @@
 import { t, initI18n } from './i18n.js';
-import { showDialog, showToast } from './battle-ui.js';
+import { openViewers, showDialog, showToast } from './battle-ui.js';
 import { initAccount } from './account.js';
 import { initChat } from './chat.js';
 import { escapeHtml, face, roundLabel } from './ui.js';
@@ -98,8 +98,7 @@ function renderLive() {
             title: `${match.blue.name} vs ${match.red.name}`,
             detail: [
                 roundLabel(match.round),
-                match.level && t(`bots.${match.level}`),
-                match.viewers && t('watch.viewers', { n: match.viewers })
+                match.level && t(`bots.${match.level}`)
             ].filter(Boolean).join(' · '),
             href: `watch.html?matchId=${encodeURIComponent(match.id)}`,
             button: t('home.watch'),
@@ -109,6 +108,15 @@ function renderLive() {
         bar.className = 'round-bar';
         bar.style.setProperty('--done', `${Math.min(100, 5 * (match.round + 1))}%`);
         row.querySelector('.row-text').append(bar);
+        if (match.viewers) {
+            const people = document.createElement('button');
+            people.type = 'button';
+            people.className = 'viewers-link';
+            people.textContent = t('watch.viewers', { n: match.viewers });
+            people.setAttribute('aria-label', t('watch.viewersOpen', { n: match.viewers }));
+            people.addEventListener('click', () => openViewers(match.id));
+            row.querySelector('.row-text').append(people);
+        }
         return row;
     }) : [emptyNote(t('home.noLive'))]));
 }

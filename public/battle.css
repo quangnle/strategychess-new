@@ -142,6 +142,7 @@
 
 /* Watching */
 .viewers { font: 700 1.05rem var(--body); white-space: nowrap; }
+button.viewers { padding: 0; border: 0; background: none; color: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 0.15em; }
 .live-tag > span::before { content: '●'; margin-right: 0.3rem; }
 .ribbon.blue { color: #fff; background: var(--blue); }
 .watch-bar { display: none; }
@@ -168,7 +169,7 @@
 }
 @media (max-width: 720px) {
     .team-hero, .team-turn, .is-roster .unit > b, .live-tag, .beam .live-speed { display: none; }
-    .viewers:not(:empty) { order: 1; margin-left: auto; padding: 0.2rem 0.5rem 0.25rem; border: 3px solid var(--ink); border-radius: 7px; font: 800 0.88rem/1.1 var(--body); background: var(--red); }
+    .viewers:not([hidden]) { order: 1; margin-left: auto; padding: 0.2rem 0.5rem 0.25rem; border: 3px solid var(--ink); border-radius: 7px; font: 800 0.88rem/1.1 var(--body); background: var(--red); text-decoration: none; }
     .watch-beam { display: flex; }
     .watch-beam .beam-start { display: contents; }
     .watch-beam .beam-end { order: 2; }

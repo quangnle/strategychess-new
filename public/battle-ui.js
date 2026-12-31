@@ -46,6 +46,68 @@ export function showDialog({ title, body, confirm, cancel, image, danger = false
     });
 }
 
+// Names of the people watching a live match. Logged-in names open that profile.
+export function showViewers(viewers) {
+    const wrap = document.createElement('div');
+    wrap.className = 'scrim';
+    wrap.innerHTML = `
+        <div role="dialog" aria-modal="true" aria-labelledby="viewers-title" class="sheet note-dialog viewers-dialog">
+            <h2 id="viewers-title"></h2>
+            <ul class="viewers-list"></ul>
+            <div class="dialog-actions">
+                <button type="button" data-close class="btn wood"></button>
+            </div>
+        </div>
+    `;
+    wrap.querySelector('h2').textContent = t('watch.viewersTitle');
+    wrap.querySelector('[data-close]').textContent = t('nav.close');
+    const list = wrap.querySelector('ul');
+    if (!viewers.length) {
+        const empty = document.createElement('li');
+        empty.className = 'muted';
+        empty.textContent = t('watch.viewersEmpty');
+        list.append(empty);
+    } else {
+        for (const viewer of viewers) {
+            const item = document.createElement('li');
+            const label = viewer.name || t('watch.guest');
+            if (viewer.userId) {
+                const link = document.createElement('a');
+                link.href = `/profile.html?user=${encodeURIComponent(viewer.userId)}`;
+                link.textContent = label;
+                item.append(link);
+            } else {
+                item.textContent = viewer.guest && !viewer.name ? t('watch.guest') : label;
+            }
+            list.append(item);
+        }
+    }
+    const close = () => {
+        document.removeEventListener('keydown', onKey, true);
+        wrap.remove();
+    };
+    const onKey = (e) => {
+        e.stopPropagation();
+        if (e.key === 'Escape') close();
+    };
+    document.addEventListener('keydown', onKey, true);
+    wrap.querySelector('[data-close]').addEventListener('click', close);
+    wrap.addEventListener('click', (e) => { if (e.target === wrap) close(); });
+    document.body.appendChild(wrap);
+    wrap.querySelector('[data-close]').focus();
+    return { close, wrap };
+}
+
+export async function openViewers(matchId, viewers) {
+    if (viewers) return showViewers(viewers);
+    try {
+        const data = await fetch(`/api/matches/${encodeURIComponent(matchId)}/viewers`).then(res => res.json());
+        return showViewers(data.viewers || []);
+    } catch {
+        return showViewers([]);
+    }
+}
+
 let toastTimer = null;
 
 export function showToast(message) {

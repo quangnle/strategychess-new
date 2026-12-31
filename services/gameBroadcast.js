@@ -32,13 +32,34 @@ export function broadcastGameEvent(matchId, event, payload) {
     gameNamespace?.to(`game_${matchId}`).emit(event, payload);
 }
 
-// People on the watch page. Bots connect to another namespace, so they do not count.
+// People in the match room on /game. Bots use another namespace, so they do not count.
+// The same person in two tabs is listed once.
+export function listViewers(matchId) {
+    const room = gameNamespace?.adapter?.rooms?.get(`game_${matchId}`);
+    if (!room) return [];
+    const seen = new Map();
+    for (const socketId of room) {
+        const socket = gameNamespace.sockets.get(socketId);
+        if (!socket) continue;
+        const key = socket.userId || socketId;
+        if (seen.has(key)) continue;
+        const guest = !socket.userId || !!socket.isGuest || String(socket.userId).startsWith('guest_');
+        seen.set(key, {
+            userId: guest ? null : socket.userId,
+            name: socket.username || null,
+            guest
+        });
+    }
+    return [...seen.values()];
+}
+
 export function viewerCount(matchId) {
-    return gameNamespace?.adapter?.rooms?.get(`game_${matchId}`)?.size || 0;
+    return listViewers(matchId).length;
 }
 
 export function broadcastViewers(matchId) {
-    broadcastGameEvent(matchId, 'game:viewers', { matchId, count: viewerCount(matchId) });
+    const viewers = listViewers(matchId);
+    broadcastGameEvent(matchId, 'game:viewers', { matchId, count: viewers.length, viewers });
 }
 
 function disconnectWhere(namespace, matches) {

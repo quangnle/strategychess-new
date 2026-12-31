@@ -281,6 +281,12 @@ body.war::before { background-image: url(/imgs/ui/battlefield.svg); }
 .note-dialog > img { width: 6rem; margin: -0.4rem auto 0.4rem; }
 .note-dialog h2 { font-size: 1.9rem; margin-bottom: 0.5rem; }
 .note-dialog p { margin-bottom: 1.1rem; white-space: pre-line; line-height: 1.4; }
+.viewers-dialog { text-align: left; }
+.viewers-dialog h2 { text-align: center; }
+.viewers-list { margin: 0 0 1.1rem; padding: 0; list-style: none; max-height: 16rem; overflow: auto; }
+.viewers-list li { padding: 0.35rem 0; border-top: 2px solid #0002; font-weight: 700; overflow-wrap: anywhere; }
+.viewers-list a { color: inherit; }
+.viewers-link { display: inline; margin: 0.15rem 0 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 800; cursor: pointer; text-decoration: underline; text-underline-offset: 0.15em; }
 .dialog-actions { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 0.7rem; }
 .dialog-actions .btn { padding-inline: 0.6rem; font-size: 1.2rem; }
 

@@ -2,6 +2,7 @@ import express from 'express';
 import matchService from '../services/matchService.js';
 import gameManager from '../services/gameRuntime.js';
 import { listLiveMatches } from '../services/botMatchService.js';
+import { listViewers } from '../services/gameBroadcast.js';
 import { requireIdentity } from '../services/sessions.js';
 
 const router = express.Router();
@@ -97,6 +98,15 @@ router.post('/join', requireIdentity, requireNoActiveMatch, (req, res) => {
             error: error.message
         });
     }
+});
+
+// Who is on the watch page of a live match. Names only: no guest ids.
+router.get('/:matchId/viewers', (req, res) => {
+    const { matchId } = req.params;
+    const game = gameManager.getGame(matchId);
+    if (!game) return res.status(404).json({ success: false, error: 'Match not found' });
+    const viewers = listViewers(matchId);
+    res.json({ success: true, count: viewers.length, viewers });
 });
 
 // Public snapshot for bots, spectators, and tools. Does not include GameLogic methods.

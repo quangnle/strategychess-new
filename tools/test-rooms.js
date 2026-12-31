@@ -151,12 +151,14 @@ try {
     await until(() => first.viewers === 2 && other.board);
     check('anyone can watch without an account', first.board.matchId === matchId);
     check('the lobby counts the viewers', (await get('/api/matches/live')).matches[0].viewers === 2);
+    const watching = await get(`/api/matches/${matchId}/viewers`);
+    check('the viewer list matches the count', watching.count === 2 && watching.viewers.length === 2, watching);
     first.socket.emit('game:action', { matchId, action: 'end_turn', actionData: {} });
     await until(() => first.error);
     check('viewers cannot play', (await get(`/api/matches/${matchId}/public-state`)).state.seq === 0, first.error);
     other.socket.close();
     await until(() => first.viewers === 1);
-    check('leaving lowers the count', true);
+    check('leaving lowers the count', (await get(`/api/matches/${matchId}/viewers`)).count === 1);
 
     // A room whose bot is still playing waits for it
     const next = (await an.create(an.bot.id)).room;

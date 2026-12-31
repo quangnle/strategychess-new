@@ -1,6 +1,7 @@
 import { t, initI18n } from './i18n.js';
 import { UNITS } from './bot-common.js';
 import { hideResultScreen, renderTeam, setupNotes, showResultScreen } from './battle-panels.js';
+import { openViewers } from './battle-ui.js';
 import { initMatchChat } from './chat.js';
 import { roundLabel } from './ui.js';
 import { runAi, takeAiKey } from './ai-seat.js';
@@ -19,6 +20,7 @@ let queue = [];
 let stepTimer = null;
 let speed = 1;
 let viewers = 0;
+let viewerList = [];
 let ai = null; // set when this page runs the House AI
 let aiAway = false; // nobody is running it
 let result = null; // winner, once the server has announced the end
@@ -55,7 +57,9 @@ function render() {
     $('loading-overlay').hidden = !!graphics;
     document.querySelector('#loading-overlay .spinner').hidden = view.key !== 'watch.loading';
     document.querySelector('.live-tag').hidden = !graphics || ended;
+    $('viewers').hidden = !viewers;
     $('viewers').textContent = viewers ? t('watch.viewers', { n: viewers }) : '';
+    $('viewers').setAttribute('aria-label', viewers ? t('watch.viewersOpen', { n: viewers }) : '');
     document.title = names.blue ? `${names.red} vs ${names.blue} — Strategy Chess` : 'Strategy Chess';
     document.querySelectorAll('[data-speed]').forEach(btn =>
         btn.setAttribute('aria-pressed', String(Number(btn.dataset.speed) === speed)));
@@ -220,8 +224,9 @@ function start() {
         schedule(0);
     });
 
-    socket.on('game:viewers', ({ count }) => {
+    socket.on('game:viewers', ({ count, viewers: list }) => {
         viewers = count;
+        viewerList = Array.isArray(list) ? list : [];
         render();
     });
 
@@ -261,6 +266,7 @@ $('watch-status').addEventListener('click', () => {
     shownResult = true;
     showResult();
 });
+$('viewers').addEventListener('click', () => openViewers(matchId, viewerList.length ? viewerList : null));
 
 if (matchId) {
     render();
