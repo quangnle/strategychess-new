@@ -178,7 +178,16 @@ html { scroll-behavior: smooth; }
 .room-entry > p { font-weight: 700; }
 .room-entry > p:empty { display: none; }
 .room-entry > .btn { margin-top: 1rem; }
-#seat-form { display: grid; margin-top: 1rem; }
+#seat-form { display: grid; gap: 0.7rem; margin-top: 1rem; }
+#create-fields { display: grid; gap: 0.35rem; }
+#create-fields label { margin-top: 0.45rem; }
+#room-welcome-input { width: 100%; min-height: 5.2rem; padding: 0.55rem 0.85rem; border: 4px solid var(--ink); border-radius: 12px; resize: vertical; font-weight: 700; color: var(--brown); background: var(--cream); box-shadow: inset 0 4px 0 #dcbc85; }
+#room-welcome-input:focus { outline: 3px solid var(--blue); outline-offset: 1px; }
+.key-create-row { display: flex; align-items: stretch; gap: 0.5rem; }
+.key-create-row .btn { flex: none; }
+#room-create-key { text-transform: uppercase; letter-spacing: 0.08em; }
+.room-welcome { margin: 0.8rem 0 0; padding: 0.7rem 0.9rem; border: 4px solid var(--ink); border-radius: 12px; font-weight: 700; background: var(--parch); white-space: pre-wrap; }
+.room-welcome.hidden { display: none; }
 .key-input { text-align: center; text-transform: uppercase; letter-spacing: 0.25em; font: 900 2rem var(--head) !important; }
 .room-seats { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 2rem; }
 .room-seat { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.6rem; align-self: stretch; min-height: clamp(16rem, 42vh, 24rem); padding: 1.2rem; text-align: center; }
@@ -192,7 +201,7 @@ html { scroll-behavior: smooth; }
 .ribbon.room-status { display: flex; justify-content: center; width: fit-content; margin: 1.4rem auto 0.3rem; }
 .room-notes { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: center; gap: 1.6rem; margin-top: 1.4rem; }
 .room-notes .sheet { flex: 1 1 24rem; }
-.room-notes #key-box { flex: 2 1 36rem; }
+.room-notes #key-box, .room-notes #open-box { flex: 2 1 36rem; }
 .room-notes .room-more { display: flex; flex-direction: column; justify-content: space-between; gap: 1rem; max-width: 32rem; }
 .room-notes h2 { margin-bottom: 0.7rem; font-size: 1.6rem; }
 .room-notes p { font-weight: 700; }
@@ -241,5 +250,7 @@ html { scroll-behavior: smooth; }
     .room-notes .sheet, .room-notes #key-box { flex: 1 1 100%; max-width: none; }
     .room-key { width: 100%; gap: 0.35rem; }
     .room-key span { flex: 1; width: auto; min-width: 0; height: 3.4rem; font-size: 2rem; }
+    .key-create-row { flex-wrap: wrap; }
+    .key-create-row .btn { width: 100%; }
 }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }

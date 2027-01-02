@@ -68,8 +68,12 @@ function renderWaiting() {
         const rows = [
             ...rooms.map(room => listRow({
                 picture: face(room.host.user.name),
-                title: t('home.botRoom', { bot: room.host.bot?.name || '?' }),
-                detail: t(room.isMember ? 'home.yourRoom' : 'home.createdBy', { name: room.host.user.name }),
+                title: room.title || t('home.botRoom', { bot: room.host.bot?.name || '?' }),
+                detail: room.welcome || t(room.isMember ? 'home.yourRoom' : 'home.createdBy', { name: room.host.user.name }),
+                hint: [
+                    t(room.isMember ? 'home.yourRoom' : 'home.createdBy', { name: room.host.user.name }),
+                    t(room.hasKey ? 'home.roomLocked' : 'home.roomOpen')
+                ].join(' · '),
                 href: `room.html?id=${encodeURIComponent(room.id)}`,
                 button: t('home.joinBtn')
             })),

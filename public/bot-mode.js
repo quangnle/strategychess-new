@@ -183,8 +183,8 @@ function renderRooms() {
         const row = document.createElement('div');
         row.className = 'row';
         row.innerHTML = `${face(room.host.user.name)}
-            <div class="row-text"><b>${escapeHtml(room.host.bot?.name || '?')}</b><small>${escapeHtml(t(room.isMember ? 'home.yourRoom' : 'home.createdBy', { name: room.host.user.name }))}</small></div>
-            <a class="btn s" href="/room.html?id=${encodeURIComponent(room.id)}">${escapeHtml(t(room.isMember ? 'home.backToRoom' : 'mode.enterKey'))}</a>`;
+            <div class="row-text"><b>${escapeHtml(room.title || room.host.bot?.name || '?')}</b><small>${escapeHtml(room.welcome || t(room.isMember ? 'home.yourRoom' : 'home.createdBy', { name: room.host.user.name }))}</small></div>
+            <a class="btn s" href="/room.html?id=${encodeURIComponent(room.id)}">${escapeHtml(t(room.isMember ? 'home.backToRoom' : room.hasKey ? 'mode.enterKey' : 'home.joinBtn'))}</a>`;
         return row;
     }));
 }

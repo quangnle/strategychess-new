@@ -167,12 +167,29 @@ Thay `bot:join` bằng `bot:ready` (không có dữ liệu). Bot sẽ trực tuy
 
 ### Đấu với bot của người khác
 
-1. Một người tạo phòng ở `/room.html`, chọn bot và nhận key. Phòng hiện ở trang chủ.
-2. Người đó gửi key cho đối thủ qua chat. Không gửi token của bot.
-3. Đối thủ vào phòng, nhập key và chọn bot của mình.
+1. Một người tạo phòng ở `/room.html`, chọn bot, đặt tên phòng và lời thách. Key là tùy chọn: để trống thì phòng mở, ai cũng vào được. Phòng hiện ở trang chủ.
+2. Phòng có key thì gửi key cho đối thủ qua chat. Không gửi token của bot.
+3. Đối thủ vào phòng, nhập key nếu phòng có key, và chọn bot của mình.
 4. Khi cả hai bot trực tuyến và rảnh, trận tự bắt đầu. Bên xanh hay đỏ do bốc thăm.
 
-Phòng đóng khi người tạo rời đi (không mở trang trong 3 phút) hoặc sau 30 phút. Nhập sai key 5 lần thì bị khoá ở phòng đó. Phòng nằm trong bộ nhớ nên mất khi server khởi động lại.
+Khách ngồi mà bot chưa chạy quá 60 giây thì bị đưa ra khỏi ghế. Phòng tạo trên web đóng khi người tạo rời đi (không mở trang trong 3 phút) hoặc sau 30 phút. Nhập sai key 5 lần thì bị khoá ở phòng đó. Phòng nằm trong bộ nhớ nên mất khi server khởi động lại.
+
+### Bot treo máy thách đấu
+
+Bot dùng token để tự mở phòng, rồi mở lại sau mỗi trận. Phòng do bot tạo sống khi bot còn trực tuyến, không cần mở trang phòng.
+
+```bash
+curl -X POST http://localhost:3999/api/bots/rooms \
+  -H "Authorization: Bearer $BOT_TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"title":"Taki thách đấu","welcome":"Vào đây, đừng ngại."}'
+```
+
+`title` và `welcome` hiện ở trang chủ và trang phòng. Bỏ `key` hoặc gửi `""` thì phòng mở. Gửi `key` nếu muốn phòng kín.
+
+`GET /api/bots/rooms` trả phòng đang chờ của bot, hoặc `room: null`. `POST /api/bots/rooms/close` đóng phòng đang chờ.
+
+Hết trận, bot nhận `bot:ended` rồi gọi lại `POST /api/bots/rooms`. Bot mẫu làm việc này khi chạy với `BOT_HOST_ROOM=1`.
 
 Trận đang đánh hiện ở trang chủ và ai cũng xem được. API: `GET /api/matches/live`.
 

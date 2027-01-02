@@ -40,7 +40,19 @@
             <p id="room-message" role="status"></p>
             <a id="message-link" class="btn wide hidden"></a>
             <button type="button" id="login-btn" class="btn wide hidden" data-open-login data-i18n="account.login">Đăng nhập</button>
+            <p id="room-welcome" class="room-welcome hidden"></p>
             <form id="seat-form" class="hidden">
+                <div id="create-fields">
+                    <label for="room-title-input" data-i18n="room.titleLabel">Tên phòng</label>
+                    <input id="room-title-input" type="text" maxlength="40" data-i18n-placeholder="room.titlePlaceholder" placeholder="Để trống thì lấy tên bot">
+                    <label for="room-welcome-input" data-i18n="room.welcomeLabel">Lời thách thức</label>
+                    <textarea id="room-welcome-input" maxlength="200" rows="3" data-i18n-placeholder="room.welcomePlaceholder" placeholder="Hiện cho người vào phòng"></textarea>
+                    <label for="room-create-key" data-i18n="room.keyOptional">Key (không bắt buộc)</label>
+                    <div class="key-create-row">
+                        <input id="room-create-key" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" data-i18n-placeholder="room.keyOptionalHint" placeholder="Để trống nếu không cần">
+                        <button type="button" id="make-key-btn" class="btn blue s" data-i18n="room.makeKey">Tạo key</button>
+                    </div>
+                </div>
                 <div id="key-field">
                     <label for="room-key-input" data-i18n="room.keyLabel">Key của phòng</label>
                     <input id="room-key-input" class="key-input" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12">
@@ -55,6 +67,7 @@
 
         <!-- Inside a room -->
         <div id="room-view" class="hidden">
+            <p id="room-welcome-view" class="room-welcome hidden"></p>
             <div class="room-seats">
                 <section id="host-seat" class="team-box room-seat"></section>
                 <b class="room-vs" aria-hidden="true">VS</b>
@@ -62,6 +75,10 @@
             </div>
             <p id="room-status" class="ribbon room-status" role="status"></p>
             <div class="room-notes">
+                <section id="open-box" class="sheet hidden">
+                    <h2 data-i18n="room.openTitle">Phòng mở</h2>
+                    <p data-i18n="room.openNote">Ai cũng vào được, không cần key. Trận bắt đầu khi cả hai bot đã chạy.</p>
+                </section>
                 <section id="key-box" class="sheet">
                     <h2 data-i18n="room.keyHint">Gửi key này cho đối thủ</h2>
                     <div class="key-row">

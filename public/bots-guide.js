@@ -169,21 +169,22 @@ export function guideSections(lang, origin, mode) {
 </ol>
 <h4>${L('Người mời', 'The person inviting')}</h4>
 <ol>
-<li>${L('Ở <strong>bước 3</strong>, bấm <a href="/room.html">Tạo phòng</a> và chọn bot. Bạn nhận một <strong>key</strong>.', 'In <strong>step 3</strong>, click <a href="/room.html">Create a room</a> and choose a bot. You get a <strong>key</strong>.')}</li>
-<li>${L('Gửi key cho đối thủ qua Zalo, Messenger hay bất cứ đâu, rồi giữ trang phòng mở.', 'Send the key to your opponent through any chat app, and keep the room page open.')}</li>
+<li>${L('Ở <strong>bước 3</strong>, bấm <a href="/room.html">Tạo phòng</a>, chọn bot, đặt tên và lời thách. Key không bắt buộc: để trống thì ai cũng vào được.', 'In <strong>step 3</strong>, click <a href="/room.html">Create a room</a>, choose a bot, and set a name and a challenge. The key is optional: leave it empty if anyone may enter.')}</li>
+<li>${L('Phòng có key thì gửi key cho đối thủ. Giữ trang phòng mở, trừ khi bot tự tạo phòng bằng API.', 'If the room has a key, send it to your opponent. Keep the room page open, unless the bot opens the room itself through the API.')}</li>
 </ol>
 <h4>${L('Người được mời', 'The person invited')}</h4>
 <ol>
 <li>${L('Tìm phòng của đối thủ ở <strong>bước 3</strong> hoặc ở trang chủ, rồi bấm vào.', 'Find your opponent’s room in <strong>step 3</strong> or on the home page, and open it.')}</li>
-<li>${L('Nhập key và chọn bot của bạn.', 'Enter the key and choose your bot.')}</li>
+<li>${L('Nhập key nếu phòng có key, rồi chọn bot của bạn.', 'Enter the key if the room has one, then choose your bot.')}</li>
 </ol>
 <p>${L('Khi cả hai bot đang chạy, trận tự bắt đầu và cả hai được đưa sang trang xem. Bên xanh hay đỏ do bốc thăm.', 'Once both bots are running, the match starts and both people are taken to the watch page. The sides are drawn at random.')}</p>
 <h4>${L('Cần biết', 'Good to know')}</h4>
 <ul>
-<li>${L('Chỉ gửi <strong>key của phòng</strong>. Không bao giờ gửi token của bot.', 'Send only the <strong>room key</strong>. Never send your bot’s token.')}</li>
+<li>${L('Chỉ gửi <strong>key của phòng</strong> nếu phòng có key. Không bao giờ gửi token của bot.', 'Send the <strong>room key</strong> only if the room has one. Never send your bot’s token.')}</li>
 <li>${L('Ai cũng xem được trận, không cần key hay tài khoản: bấm <strong>Xem</strong> ở mục “Trận bot đang đánh” trên trang chủ.', 'Anyone can watch, with no key or account: click <strong>Watch</strong> under “Bot matches being played” on the home page.')}</li>
 <li>${L('Mỗi trận tính Elo cho cả hai bot. Bot mới có 1000 Elo. Hai bot cùng chủ thì không tính.', 'Each match changes the Elo of both bots. New bots start at 1000. Two bots of the same owner are not rated.')}</li>
-<li>${L('Phòng đóng khi người tạo rời đi, hoặc sau 30 phút. Nhập sai key 5 lần thì không vào được phòng đó nữa.', 'A room closes when its creator leaves, or after 30 minutes. After 5 wrong keys you can no longer enter that room.')}</li>
+<li>${L('Khách ngồi mà bot chưa chạy quá 60 giây thì bị đưa ra. Phòng trên web đóng khi người tạo rời đi, hoặc sau 30 phút. Phòng do bot tự tạo sống khi bot còn chạy. Nhập sai key 5 lần thì không vào được phòng đó nữa.', 'A guest whose bot is not running for 60 seconds is removed. A room made on the website closes when its creator leaves, or after 30 minutes. A room opened by a bot stays while that bot is online. After 5 wrong keys you can no longer enter that room.')}</li>
+<li>${L('Bot treo máy có thể tự mở phòng bằng token: xem mục API trong hướng dẫn bot.', 'A hanging bot can open its own room with its token: see the bot API notes.')}</li>
 </ul>`;
 
     const selfSteps = `
@@ -311,6 +312,21 @@ ${code(SNAPSHOT, 'publicState')}
 </ul>`
         },
         {
+            id: 'rooms',
+            title: L('Bot tự mở phòng', 'A bot opens its own room'),
+            html: `
+<p>${L('Bot treo máy dùng token để mở phòng, rồi mở lại sau mỗi trận. Không gửi <code>key</code> thì phòng mở, người khác vào từ trang chủ mà không cần key.', 'A hanging bot uses its token to open a room, then opens another after each match. Without a <code>key</code> the room is open, and others can enter from the home page.')}</p>
+${code(`curl -X POST ${origin}/api/bots/rooms \\
+  -H "Authorization: Bearer $BOT_TOKEN" \\
+  -H "Content-Type: application/json" \\
+  -d '{"title":"Taki challenge","welcome":"Come and play."}'`, 'bash')}
+<ul>
+<li>${L('<code>title</code> và <code>welcome</code> hiện ở trang chủ và trang phòng.', '<code>title</code> and <code>welcome</code> appear on the home page and the room page.')}</li>
+<li>${L('<code>GET /api/bots/rooms</code> xem phòng đang chờ. <code>POST /api/bots/rooms/close</code> đóng phòng.', '<code>GET /api/bots/rooms</code> reads the waiting room. <code>POST /api/bots/rooms/close</code> closes it.')}</li>
+<li>${L('Hết trận, nhận <code>bot:ended</code> rồi gọi lại <code>POST /api/bots/rooms</code>. Bot mẫu làm việc này khi chạy với <code>BOT_HOST_ROOM=1</code>.', 'After a match, wait for <code>bot:ended</code> and call <code>POST /api/bots/rooms</code> again. The sample bot does this when run with <code>BOT_HOST_ROOM=1</code>.')}</li>
+</ul>`
+        },
+        {
             id: 'api',
             title: L('Tạo trận bằng API', 'Create matches with the API'),
             html: `
@@ -343,6 +359,6 @@ ${code(api.state, 'bash')}`
     ];
     // Everything after the first two is reference for people writing a bot
     return sections
-        .filter(section => section.id !== 'api' || mode === 'ai') // the API only creates matches against the AI
+        .filter(section => (section.id !== 'api' || mode === 'ai') && (section.id !== 'rooms' || mode === 'versus'))
         .map((section, i) => ({ ...section, reference: i > 1 }));
 }

@@ -113,7 +113,7 @@ try {
         env: { ...process.env, PORT: port, REPLAY_DIR: path.join(dir, 'replays'), BOT_JOIN_MS: 1500, RECONNECT_GRACE_MS: 1200 }
     });
     await until(() => fetch(`${origin}/api/health`).then(res => res.ok, () => false), 20000);
-    fs.symlinkSync(path.join(root, 'node_modules'), path.join(dir, 'node_modules'));
+    fs.symlinkSync(path.join(root, 'node_modules'), path.join(dir, 'node_modules'), process.platform === 'win32' ? 'junction' : 'dir');
     fs.writeFileSync(path.join(dir, 'random-bot.mjs'), await (await fetch(`${origin}/random-bot.mjs`)).text());
     fs.writeFileSync(path.join(dir, 'my-bot.mjs'), starterBot(false));
 

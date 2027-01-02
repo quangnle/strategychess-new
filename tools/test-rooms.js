@@ -49,7 +49,7 @@ function person(name) {
     }).then(res => res.json());
     return {
         id, call, ...createBot(id, `${name} Bot`),
-        create: botId => call('POST', '/api/rooms', { botId }),
+        create: (botId, extra = {}) => call('POST', '/api/rooms', { botId, ...extra }),
         join: (roomId, key, botId) => call('POST', `/api/rooms/${roomId}/join`, { key, botId }),
         leave: roomId => call('POST', `/api/rooms/${roomId}/leave`, {}),
         room: async roomId => (await call('GET', `/api/rooms/${roomId}`)).room,
@@ -98,7 +98,7 @@ const second = createBot(an.id, 'An Second');
 const log = fs.openSync(path.join(dir, 'log.txt'), 'w');
 const server = spawn('node', ['server.js'], {
     cwd: root, stdio: ['ignore', log, log],
-    env: { ...process.env, PORT: port, REPLAY_DIR: path.join(dir, 'replays'), ROOM_AWAY_MS: 2500 }
+    env: { ...process.env, PORT: port, REPLAY_DIR: path.join(dir, 'replays'), ROOM_AWAY_MS: 2500, ROOM_GUEST_MS: 4000 }
 });
 
 let key;
@@ -109,12 +109,22 @@ try {
     const guest = await fetch(`${origin}/api/rooms`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).then(res => res.json());
     check('a room needs a login', guest.code === 'login_required', guest);
     check('a room needs a bot of your own', (await an.create(binh.bot.id)).code === 'no_bot');
-    const { room } = await an.create(an.bot.id);
+    check('a title that is too long is refused', (await an.create(an.bot.id, { title: 'x'.repeat(41) })).code === 'bad_title');
+    const open = (await an.create(an.bot.id, { title: 'Open challenge', welcome: 'Come and play.' })).room;
+    check('an empty key makes an open room', open.hasKey === false && !open.key && open.title === 'Open challenge' && open.welcome === 'Come and play.', open);
+    check('one room per person', (await an.create(an.bot.id)).roomId === open.id);
+    const listedOpen = [await binh.rooms(), (await get('/api/rooms')).rooms];
+    check('everyone sees the open room title and challenge', listedOpen.every(rooms => rooms.length === 1 && rooms[0].title === 'Open challenge' && rooms[0].welcome === 'Come and play.' && rooms[0].hasKey === false));
+    const openJoin = await binh.join(open.id, '', binh.bot.id);
+    check('anyone can enter an open room without a key', openJoin.success && openJoin.room.guest.bot.name === 'Binh Bot', openJoin);
+    await binh.leave(open.id);
+    await an.leave(open.id);
+
+    const { room } = await an.create(an.bot.id, { key: 'ab-12cd', title: 'Private', welcome: 'Bring the key.' });
     ({ key } = room);
-    check('the host gets a key', /^[A-Z2-9]{6}$/.test(key) && room.isHost && !room.guest, room);
-    check('one room per person', (await an.create(an.bot.id)).roomId === room.id);
+    check('the host gets the key they typed', key === 'AB12CD' && room.hasKey && room.isHost && !room.guest, room);
     const listed = [await binh.rooms(), (await get('/api/rooms')).rooms];
-    check('everyone sees the room, nobody else the key', listed.every(rooms => rooms.length === 1 && rooms[0].host.bot.name === 'An An Bot') &&
+    check('everyone sees the room, nobody else the key', listed.every(rooms => rooms.length === 1 && rooms[0].host.bot.name === 'An An Bot' && rooms[0].hasKey) &&
         !JSON.stringify([listed, await binh.room(room.id)]).includes(key));
 
     // Keys
@@ -165,7 +175,7 @@ try {
     check('leaving lowers the count', (await get(`/api/matches/${matchId}/viewers`)).count === 1);
 
     // A room whose bot is still playing waits for it
-    const next = (await an.create(an.bot.id)).room;
+    const next = (await an.create(an.bot.id, { key: 'NEXT01' })).room;
     await dung.join(next.id, next.key, dung.bot.id);
     const four = runBot(dung.token);
     await until(async () => (await an.room(next.id)).guest.state === 'online');
@@ -194,6 +204,38 @@ try {
     check('a room stays while its host is away for a moment', (await get('/api/rooms')).rooms.length === 1);
     await until(async () => (await get('/api/rooms')).rooms.length === 0, 6000);
     check('a room closes when its host is gone', (await chi.call('GET', `/api/rooms/${left.id}`)).code === 'room_closed');
+
+    // A guest who never starts the bot loses the seat
+    const idle = (await an.create(an.bot.id, { title: 'Idle guest' })).room;
+    await chi.join(idle.id, '', chi.bot.id);
+    await until(async () => (await an.room(idle.id)).guest === null, 7000);
+    check('a guest whose bot stays offline is removed', (await an.room(idle.id)).guest === null && (await chi.rooms()).some(item => item.id === idle.id));
+    await an.leave(idle.id);
+
+    // A hanging bot opens its own room and keeps it while it is online
+    const botCall = (token, method, url, body) => fetch(origin + url, {
+        method,
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: body && JSON.stringify(body)
+    }).then(res => res.json());
+    check('a room API needs a bot token', (await botCall('scb_nope', 'POST', '/api/bots/rooms', { title: 'Nope' })).code === 'bad_token');
+    const hostBot = runBot(an.token, false);
+    await until(async () => (await an.call('GET', '/api/bots')).bots.find(bot => bot.id === an.bot.id)?.online);
+    const hosted = await botCall(an.token, 'POST', '/api/bots/rooms', { title: 'Hangout', welcome: 'I am waiting.' });
+    check('a bot can open an open room', hosted.success && hosted.room.hasKey === false && hosted.room.title === 'Hangout' && hosted.room.hostedByBot, hosted);
+    await wait(3000);
+    check('a bot-hosted room stays without the host page', (await get('/api/rooms')).rooms.some(item => item.id === hosted.room.id));
+    check('the bot can read its waiting room', (await botCall(an.token, 'GET', '/api/bots/rooms')).room?.id === hosted.room.id);
+    const taken = await chi.join(hosted.room.id, '', chi.bot.id);
+    check('someone can sit in the bot room without a key', taken.success, taken);
+    await chi.leave(hosted.room.id);
+    const closed = await botCall(an.token, 'POST', '/api/bots/rooms/close');
+    const afterClose = await botCall(an.token, 'GET', '/api/bots/rooms');
+    check('the bot can close its room', closed.success && afterClose.room === null, { closed, afterClose });
+    const again = await botCall(an.token, 'POST', '/api/bots/rooms', { title: 'Hangout again', key: 'OPEN99' });
+    check('after closing, the bot can open another room', again.success && again.room.key === 'OPEN99' && again.room.hasKey, again);
+    await botCall(an.token, 'POST', '/api/bots/rooms/close');
+    hostBot.socket.close();
 } catch (error) {
     check('test crashed', false, error.stack);
 } finally {
@@ -201,8 +243,8 @@ try {
     server.kill();
     closeDb();
     const text = fs.readFileSync(path.join(dir, 'log.txt'), 'utf8');
-    check('no server errors', !/TypeError|ReferenceError|Match log failed|could not start|Room request failed/.test(text), text.match(/.*(TypeError|ReferenceError|Match log failed|could not start|Room request failed).*/)?.[0]);
-    check('room keys stay out of the log', !!key && !text.includes(key));
+    check('no server errors', !/TypeError|ReferenceError|Match log failed|could not start|Room request failed|Bot room request failed/.test(text), text.match(/.*(TypeError|ReferenceError|Match log failed|could not start|Room request failed|Bot room request failed).*/)?.[0]);
+    check('room keys stay out of the log', !!key && !text.includes(key) && !text.includes('OPEN99'));
     fs.rmSync(dir, { recursive: true, force: true });
 }
 process.exit(fail ? 1 : 0);

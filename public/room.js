@@ -1,5 +1,5 @@
-// One page for the whole life of a bot room: create it, enter it with the key,
-// wait for both bots, then move on to the match.
+// One page for the whole life of a bot room: create it, enter it with or without
+// a key, wait for both bots, then move on to the match.
 import { t, initI18n } from './i18n.js';
 import { getAccount, initAccount, onAccount } from './account.js';
 import { $, SELECTED_KEY, api, botChoices, copyText, runCommand, setStatus, showOnline, unitRow } from './bot-common.js';
@@ -7,9 +7,11 @@ import { escapeHtml, unitImage } from './ui.js';
 
 const POLL_MS = 2000;
 const AFTER_LOGIN_KEY = 'sc_room_after_login'; // logging in drops the ?id= of the page
+const KEY_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const ERRORS = {
     no_bot: 'room.noBot', room_full: 'room.full', room_closed: 'room.closed', key_locked: 'room.keyLocked',
-    same_bot: 'room.sameBot', login_required: 'room.login', name_required: 'bots.nameNote'
+    same_bot: 'room.sameBot', login_required: 'room.login', name_required: 'bots.nameNote',
+    bad_title: 'room.badTitle', bad_welcome: 'room.badWelcome', bad_key: 'room.badKey'
 };
 
 let roomId = new URLSearchParams(window.location.search).get('id');
@@ -28,6 +30,12 @@ function showError(data) {
     setStatus('action-status', text, true);
 }
 
+function setWelcome(el, text) {
+    const value = text || '';
+    el.classList.toggle('hidden', !value);
+    if (el.textContent !== value) el.textContent = value;
+}
+
 function setRoom(next) {
     room = next;
     if (roomId !== next.id) {
@@ -37,6 +45,12 @@ function setRoom(next) {
     if (next.matchId) window.location.replace(`/watch.html?matchId=${encodeURIComponent(next.matchId)}`);
 }
 
+function roomHeading() {
+    if (room?.title) return room.title;
+    if (!roomId) return t('room.create');
+    return room ? t('home.botRoom', { bot: room.host.bot?.name || '?' }) : t('room.title');
+}
+
 // ---- Drawing
 
 function render() {
@@ -44,9 +58,10 @@ function render() {
     const inside = !!room?.isMember && !closed;
     const full = !!room?.guest && !inside;
     const canSeat = !closed && !inside && !full && isUser() && bots?.length > 0 && (!roomId || !!room);
+    const creating = canSeat && !roomId;
+    const joining = canSeat && !!roomId;
 
-    $('room-title').textContent = inside || !roomId ? t(inside ? 'room.title' : 'room.create')
-        : room ? t('home.botRoom', { bot: room.host.bot?.name || '?' }) : t('room.title');
+    $('room-title').textContent = roomHeading();
 
     let message = '';
     let link = null;
@@ -61,16 +76,20 @@ function render() {
     } else if (bots?.length === 0) {
         message = t('room.needBot');
         link = ['/bots-versus.html', t('bots.create')];
-    } else if (canSeat) {
-        message = roomId ? t('room.joinHint', { name: room.host.user.name }) : t('room.createHint');
+    } else if (creating) {
+        message = t('room.createHint');
+    } else if (joining) {
+        message = t(room.hasKey ? 'room.joinHint' : 'room.joinOpenHint', { name: room.host.user.name });
     }
     if ($('room-message').textContent !== message) $('room-message').textContent = message;
     $('message-link').classList.toggle('hidden', !link);
     if (link) [$('message-link').href, $('message-link').textContent] = link;
     $('login-btn').classList.toggle('hidden', closed || full || !account?.user?.guest);
 
+    setWelcome($('room-welcome'), !inside && room?.welcome);
     $('seat-form').classList.toggle('hidden', !canSeat);
-    $('key-field').classList.toggle('hidden', !roomId);
+    $('create-fields').classList.toggle('hidden', !creating);
+    $('key-field').classList.toggle('hidden', !joining || !room?.hasKey);
     $('seat-btn').textContent = t(roomId ? 'room.join' : 'room.create');
 
     $('room-view').classList.toggle('hidden', !inside);
@@ -81,8 +100,9 @@ function render() {
 
 function renderSeat(el, seat, team) {
     const owner = seat && t('room.botOf', { name: seat.user.name });
+    const emptyHint = t(room.hasKey ? 'room.emptyHint' : 'room.emptyOpenHint');
     const html = !seat
-        ? `<span class="seat-empty">?</span><div><h2>${escapeHtml(t('room.emptySeat'))}</h2><small>${escapeHtml(t('room.emptyHint'))}</small></div>`
+        ? `<span class="seat-empty">?</span><div><h2>${escapeHtml(t('room.emptySeat'))}</h2><small>${escapeHtml(emptyHint)}</small></div>`
         : `${seat.bot ? `<img class="seat-hero" src="${unitImage(seat.bot.roster.hero, team)}" alt="${seat.bot.roster.hero}">` : '<span class="seat-empty">?</span>'}
             <div><h2>${escapeHtml(seat.bot?.name || '?')}</h2><small>${escapeHtml(seat.bot ? `${owner} · ${seat.bot.elo} Elo` : owner)}</small>
             ${seat.bot ? unitRow(seat.bot.roster.units, team) : ''}
@@ -94,15 +114,17 @@ const mySeats = () => [room.host, room.guest].filter(seat => seat && seat.user.i
 const myOfflineBot = () => mySeats().find(seat => seat.state === 'offline')?.bot || null;
 
 function renderRoom() {
-    $('key-box').classList.toggle('hidden', !room.isHost || !!room.guest);
-    if ($('room-key').textContent !== room.key) {
+    setWelcome($('room-welcome-view'), room.welcome);
+    $('key-box').classList.toggle('hidden', !room.isHost || !!room.guest || !room.hasKey);
+    $('open-box').classList.toggle('hidden', !room.isHost || !!room.guest || room.hasKey);
+    if (room.hasKey && $('room-key').textContent !== room.key) {
         $('room-key').innerHTML = [...(room.key || '')].map(char => `<span>${escapeHtml(char)}</span>`).join('');
     }
     renderSeat($('host-seat'), room.host, 'blue');
     renderSeat($('guest-seat'), room.guest, 'red');
 
     const seats = [room.host, room.guest];
-    const status = !room.guest ? 'room.waitGuest'
+    const status = !room.guest ? (room.hasKey ? 'room.waitGuest' : 'room.waitOpen')
         : seats.every(seat => seat.state === 'online') ? 'room.starting'
             : seats.some(seat => seat.state === 'offline') ? 'room.waitBots' : 'room.waitBusy';
     if ($('room-status').textContent !== t(status)) $('room-status').textContent = t(status);
@@ -147,7 +169,12 @@ async function takeSeat(botId) {
     setStatus('action-status');
     const { ok, data } = roomId
         ? await api('POST', `/api/rooms/${encodeURIComponent(roomId)}/join`, { key: $('room-key-input').value, botId })
-        : await api('POST', '/api/rooms', { botId });
+        : await api('POST', '/api/rooms', {
+            botId,
+            title: $('room-title-input').value,
+            welcome: $('room-welcome-input').value,
+            key: $('room-create-key').value
+        });
     if (ok) {
         localStorage.setItem(SELECTED_KEY, room?.isHost ? room.host.bot.id : botId);
         setRoom(data.room);
@@ -182,6 +209,9 @@ onAction($('own-bots'), 'click', button => takeSeat(button.value));
 onAction($('leave-btn'), 'click', leave);
 $('copy-key-btn').addEventListener('click', () => copyText(room.key));
 $('copy-invite-btn').addEventListener('click', () => copyText(t('room.invite', { url: window.location.href, key: room.key })));
+$('make-key-btn').addEventListener('click', () => {
+    $('room-create-key').value = Array.from({ length: 6 }, () => KEY_LETTERS[Math.floor(Math.random() * KEY_LETTERS.length)]).join('');
+});
 
 initI18n();
 window.addEventListener('sc:lang', () => {

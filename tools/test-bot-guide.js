@@ -76,7 +76,7 @@ try {
         await new Promise(resolve => setTimeout(resolve, 100));
     }
     // Bots belong to accounts now. The server shares this database file.
-    fs.symlinkSync(path.join(root, 'node_modules'), path.join(dir, 'node_modules'));
+    fs.symlinkSync(path.join(root, 'node_modules'), path.join(dir, 'node_modules'), process.platform === 'win32' ? 'junction' : 'dir');
     fs.writeFileSync(path.join(dir, 'random-bot.mjs'), await (await fetch(`${origin}/random-bot.mjs`)).text());
     fs.writeFileSync(path.join(dir, 'my-bot.mjs'), starterBot(true));
 

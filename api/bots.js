@@ -5,13 +5,15 @@ import {
 } from '../services/botStore.js';
 import { createBotMatch, readBotToken, watchUrl } from '../services/botMatchService.js';
 import { isOnline, kickBot, matchOf, startHouse, startPractice } from '../services/botLobby.js';
+import { closeRoomForBot, createRoomForBot, getRoomForBot } from '../services/botRooms.js';
 import { requireUser } from '../services/sessions.js';
 
 const router = express.Router();
 
 const STATUS = {
     not_found: 404, too_many_bots: 409, bot_owned: 409,
-    bot_offline: 409, bot_busy: 409, active_match: 409
+    bot_offline: 409, bot_busy: 409, active_match: 409, room_closed: 404, room_started: 409,
+    in_room: 409, no_owner: 403, bad_title: 400, bad_welcome: 400, bad_key: 400
 };
 
 // Runs the handler and turns its errors into the API's JSON shape
@@ -20,7 +22,7 @@ function reply(handler) {
         try {
             res.json({ success: true, ...handler(req) });
         } catch (error) {
-            res.status(STATUS[error.code] || 400).json({ success: false, error: error.message, code: error.code });
+            res.status(STATUS[error.code] || 400).json({ success: false, error: error.message, code: error.code, ...error.extra });
         }
     };
 }
@@ -73,11 +75,42 @@ router.delete('/:botId', requireUser, reply(req => {
 
 // ---- Called with a bot token, from anywhere
 
+function requireBot(req, res) {
+    const bot = findBotByToken(readBotToken(req));
+    if (!bot) {
+        res.status(401).json({ success: false, error: 'Invalid bot token', code: 'bad_token' });
+        return null;
+    }
+    return bot;
+}
+
+function botReply(handler) {
+    return (req, res) => {
+        const bot = requireBot(req, res);
+        if (!bot) return;
+        try {
+            res.json({ success: true, ...handler(bot, req) });
+        } catch (error) {
+            if (!error.code) console.error('Bot room request failed:', error);
+            res.status(STATUS[error.code] || 400)
+                .json({ success: false, error: error.message, code: error.code, ...error.extra });
+        }
+    };
+}
+
 router.get('/me', (req, res) => {
     const bot = findBotByToken(readBotToken(req));
     if (!bot) return res.status(401).json({ success: false, error: 'Invalid bot token' });
     res.json({ success: true, bot: publicBot(bot) });
 });
+
+// A hanging bot opens a waiting room, then opens another after each match.
+router.get('/rooms', botReply(bot => ({ room: getRoomForBot(bot) })));
+router.post('/rooms', botReply((bot, req) => ({ room: createRoomForBot(bot, req.body || {}) })));
+router.post('/rooms/close', botReply(bot => {
+    closeRoomForBot(bot);
+    return {};
+}));
 
 // With a token: the match waits for the bot to join by its id.
 // With `botId`, from the website: the bot must be online and is called into the match.
